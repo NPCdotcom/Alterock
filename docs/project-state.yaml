@@ -1,0 +1,57 @@
+# Control plane — update on gate pass / phase change
+# Session navigation: .agents/memory/state/nav.yaml
+
+current_phase: P0
+phase_note: "Charter agreed — project setting / next P1 requirements"
+
+scope_focus:
+  level: H0
+  path: docs/design/product/charter.md
+
+active_pdca:
+  plan_path: ""
+  scope_level: ""
+  pdca_class: ""
+
+gate_status:
+  current: passed
+  proposal: "P0 charter agreed"
+  last_decision: "pass"
+  last_decided_at: "2026-12-09"
+  conditions:
+    - "Non-engineer stakeholder roles/permissions still TBD"
+    - "Enterprise connector values remain provisional (§12 D)"
+  gate_keeper: user
+
+last_gate_passed: "P0-charter"
+allowed_actions:
+  - design-deliberate
+  - design-record
+  - doc-record
+  - maintain-adhoc
+
+open_blockers: []
+
+lifecycle_plan:
+  profile: ""
+  brownfield: false
+  last_planned_at: ""
+  executed_phases: [P0]
+  skipped_phases: []
+  skipped_stages: []
+  recommended_cursor_mode: ""
+  requirements_depth: standard
+  unit_scope: ""
+  notes: "After project scaffold, open P1 requirements for inquiry flow + knowledge maintenance"
+
+git_policy:
+  enabled: true
+  default_branch: main
+  auto_commit: ask
+  auto_push: false
+  remote: "github.com/NPCdotcom/Alterock"
+
+linear_sync:
+  issue_state: ""
+  issue_id: ""
+  map_doc: docs/LINEAR_PHASE_MAP.md

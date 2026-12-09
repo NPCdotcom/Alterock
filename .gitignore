@@ -1,0 +1,43 @@
+# --- Agent kit (local only; not published to product remote) ---
+.agents/
+AGENTS.md
+
+# Cursor junctions / local IDE notes
+.cursor/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# --- Stack (Alterock TypeScript monorepo) ---
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+.azure/
+local.settings.json
+.vscode/*.log
+
+# Local scratch / presentation dumps
+temp/
+*.pptx
+*.pdf
+
+# Playwright
+playwright-report/
+test-results/
+
+# Drizzle / local DB
+*.db
+*.db-journal

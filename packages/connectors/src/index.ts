@@ -1,0 +1,52 @@
+import type { IngestWebhookInput } from "@alterock/contracts";
+
+export interface BacklogConnector {
+  readonly mode: "mock" | "live";
+  fetchIssue(project: string, issueKey: string): Promise<IngestWebhookInput>;
+  reflectAnswer(project: string, issueKey: string, body: string): Promise<void>;
+}
+
+export interface GitHubConnector {
+  ensureIssue(input: {
+    title: string;
+    body: string;
+    labels: string[];
+  }): Promise<{ number: number; url: string }>;
+}
+
+export class MockBacklogConnector implements BacklogConnector {
+  readonly mode = "mock" as const;
+
+  async fetchIssue(project: string, issueKey: string): Promise<IngestWebhookInput> {
+    return {
+      tenantId: "alterbooth",
+      backlogProject: project,
+      backlogIssueKey: issueKey,
+      title: `[mock] ${issueKey}`,
+      body: "Synthetic backlog issue for local development.",
+      sourceEventId: `mock-${issueKey}`,
+    };
+  }
+
+  async reflectAnswer(project: string, issueKey: string, body: string): Promise<void> {
+    void project;
+    void issueKey;
+    void body;
+  }
+}
+
+export class MockGitHubConnector implements GitHubConnector {
+  private next = 1;
+
+  async ensureIssue(input: {
+    title: string;
+    body: string;
+    labels: string[];
+  }): Promise<{ number: number; url: string }> {
+    const number = this.next++;
+    return {
+      number,
+      url: `https://github.com/NPCdotcom/Alterock/issues/${number}?title=${encodeURIComponent(input.title)}`,
+    };
+  }
+}

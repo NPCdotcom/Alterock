@@ -1,0 +1,21 @@
+{
+  "name": "alterock",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @alterock/web dev",
+    "dev:api": "pnpm --filter @alterock/api start",
+    "dev:worker": "pnpm --filter @alterock/worker start",
+    "build": "pnpm -r run build",
+    "test": "pnpm -r run test",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "pnpm -r run lint"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}
