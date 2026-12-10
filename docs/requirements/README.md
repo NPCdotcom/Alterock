@@ -47,6 +47,7 @@ docs/requirements/
 | 種類 | パス |
 |------|------|
 | 空テンプレ | `_template/要求.md`, `要件.md` |
-| 記入済み中立サンプル | `../_example/requirements/sample-capability/`（**リネーム必須**） |
+| 記入済み | [`product-mvp/`](product-mvp/) · [`inquiry-intake/`](inquiry-intake/) |
 
-起動: [FIRST_PROJECT_START.md](../FIRST_PROJECT_START.md)
+キット中立サンプル（必要なときだけ）: [`.agents/docs/_example/`](../../.agents/docs/_example/)  
+現状マップ: [`../STATUS.md`](../STATUS.md)

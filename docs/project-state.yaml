@@ -2,23 +2,26 @@
 # Session navigation: .agents/memory/state/nav.yaml
 
 current_phase: P6
-phase_note: "operations cancel poison job Check pass"
+phase_note: "Phase 0 agreed: Azure visible + one live webhook (Sikuttar debug product)"
 
 scope_focus:
-  level: H5
-  path: .agents/plans/algorithms/operations-cancel-poison-job.md
+  level: H3
+  path: docs/operations/debug-deploy/phase0-roadmap.md
 
 active_pdca:
-  plan_path: .agents/plans/algorithms/operations-cancel-poison-job.md
-  scope_level: algorithm
-  pdca_class: S1
+  plan_path: docs/operations/debug-deploy/phase0-roadmap.md
+  scope_level: program
+  pdca_class: ""
 
 gate_status:
   current: pass
-  proposal: "Choose next: commit (strongly recommended)"
-  last_decision: "operations cancel poison job Check → pass"
+  proposal: "Fill O-2 Backlog space/project and O-3 GitHub transfer target; then Bicep 0a"
+  last_decision: "Phase 0 agreed 2026-12-10; account boundaries documented"
   last_decided_at: "2026-12-10"
-  conditions: []
+  conditions:
+    - "O-2 Backlog spaceKey/projectKey not chosen"
+    - "O-3 GitHub transfer target confirmation pending (recommend NPCdotcom/Sikuttar)"
+    - "infra/ Bicep not implemented"
   gate_keeper: user
 
 last_gate_passed: "P6-operations-cancel-poison-job-check-pass"
@@ -42,8 +45,8 @@ lifecycle_plan:
   skipped_stages: []
   recommended_cursor_mode: ""
   requirements_depth: standard
-  unit_scope: "operations-dashboard"
-  notes: "operations cancel poison Check pass. MVP capability chain largely covered; commit banked work next."
+  unit_scope: "debug-deploy-phase0"
+  notes: "MVP capability chain committed (695f904). Phase 0 = AlterBooth Azure deploy + Sikuttar debug ops. Agent has no live Azure/Backlog/GitHub session."
 
 git_policy:
   enabled: true

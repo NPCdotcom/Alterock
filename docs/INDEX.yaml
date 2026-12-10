@@ -1,0 +1,107 @@
+# Product docs tag index — pick ≤1 L3 per turn (see .agents/docs/CONTEXT_TIERS.md).
+# Kit canon stays in .agents/docs/INDEX.yaml. This file indexes consumer docs/ only.
+version: 1
+updated: "2026-12-10"
+
+docs:
+  - path: docs/STATUS.md
+    tier: L2
+    tags: [status, map, capability, overview, organize]
+    when: "プロジェクト現状 · どこまで実装したか · 次に何を読むか"
+    lines: 120
+
+  - path: docs/design/product/charter.md
+    tier: L3
+    tags: [charter, product, H0, agreed, stakeholders]
+    when: "プロダクト目的 · 利用者 · 期間 · 制約の正本"
+    lines: 548
+
+  - path: docs/requirements/product-mvp/要求.md
+    tier: L3
+    tags: [requirements, P1, MVP, capability, priority]
+    when: "MVP capability 一覧 · PR-xx · 優先度 Must/Should"
+    lines: 160
+
+  - path: docs/requirements/inquiry-intake/要求.md
+    tier: L3
+    tags: [requirements, inquiry-intake, P1, backlog, webhook]
+    when: "intake 要求の詳細"
+    lines: 200
+
+  - path: docs/requirements/inquiry-intake/要件.md
+    tier: L3
+    tags: [requirements, inquiry-intake, P2, acceptance]
+    when: "intake 検証可能条件"
+    lines: 200
+
+  - path: docs/design/elements/inquiry-intake.md
+    tier: L3
+    tags: [design, H1, inquiry-intake, elements]
+    when: "intake 要素設計"
+    lines: 150
+
+  - path: docs/design/systems/inquiry-intake-pipeline.md
+    tier: L3
+    tags: [design, H2, pipeline, async, outbox]
+    when: "intake パイプライン設計"
+    lines: 200
+
+  - path: docs/design/programs/inquiry-intake-receipt.md
+    tier: L3
+    tags: [design, H4, receipt, program]
+    when: "受理 program 設計"
+    lines: 150
+
+  - path: docs/operations/debug-deploy/phase0-roadmap.md
+    tier: L3
+    tags: [operations, phase0, deploy, azure, webhook, sikuttar]
+    when: "Phase 0 デプロイ · webhook · 次の人間判断"
+    lines: 200
+
+  - path: docs/operations/debug-deploy/account-boundaries.md
+    tier: L3
+    tags: [operations, accounts, secrets, azure, backlog, github]
+    when: "アカウント境界 · エージェントが持てないセッション"
+    lines: 120
+
+  - path: docs/glossary/README.md
+    tier: L2
+    tags: [glossary, terms, product, generation, poison]
+    when: "用語の定義確認"
+    lines: 80
+
+  - path: docs/reviews/README.md
+    tier: L2
+    tags: [reviews, check, P6, index]
+    when: "Check 記録の一覧"
+    lines: 80
+
+  - path: docs/PROJECT_LIFECYCLE.md
+    tier: L3
+    tags: [lifecycle, phase, P0-P6, gate, pdca]
+    when: "フェーズ・ゲート規則（プロジェクトコピー）"
+    lines: 171
+
+  - path: docs/adr/README.md
+    tier: L2
+    tags: [adr, decisions]
+    when: "ADR 一覧 · 起票手順"
+    lines: 40
+
+  - path: docs/adr/0001-outbox-queue-async.md
+    tier: L3
+    tags: [adr, async, outbox, queue]
+    when: "非同期 outbox/queue 決定の正本"
+    lines: 60
+
+  - path: docs/adr/0004-single-tenant-multi-product.md
+    tier: L3
+    tags: [adr, tenant, product, scope]
+    when: "単一企業・複数プロダクト境界"
+    lines: 60
+
+  - path: docs/adr/0005-phase0-debug-account-boundary.md
+    tier: L3
+    tags: [adr, phase0, azure, sikuttar, operations]
+    when: "Phase 0 アカウント境界"
+    lines: 60
