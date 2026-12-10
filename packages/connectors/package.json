@@ -11,14 +11,20 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "echo \"test: deferred\"",
+    "test": "node --import tsx --test src/**/*.test.ts",
+    "test:smoke": "node --import tsx --test src/azure-job-queue-azurite.smoke.ts",
     "lint": "echo \"lint: deferred\""
   },
   "dependencies": {
     "@alterock/contracts": "workspace:*",
-    "@alterock/domain": "workspace:*"
+    "@alterock/domain": "workspace:*",
+    "@azure/identity": "^4.14.1",
+    "@azure/storage-queue": "^12.32.0"
   },
   "devDependencies": {
+    "@types/node": "^24.0.0",
+    "azurite": "^3.38.0",
+    "tsx": "^4.19.3",
     "typescript": "^5.8.2"
   }
 }

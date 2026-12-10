@@ -1,5 +1,34 @@
 import type { IngestWebhookInput } from "@alterock/contracts";
 
+export {
+  MockBacklogIssueReader,
+  type MockBacklogIssueSeed,
+} from "./backlog-issue-reader.js";
+export {
+  MockBacklogAnswerReflector,
+  type MockBacklogAnswerReflection,
+} from "./backlog-answer-reflector.js";
+export {
+  MockGitHubAnswerReflector,
+  type MockGitHubAnswerReflection,
+} from "./github-answer-reflector.js";
+export { MockGitHubIssueWriter } from "./github-issue-writer.js";
+export {
+  AzureJobQueueTransport,
+  createAzureJobQueueTransport,
+  createAzureJobQueueTransportFromEnv,
+  type AzureJobQueueTransportOptions,
+  type AzureQueueEnv,
+  type AzureQueueSender,
+  type AzureQueueSenderResolver,
+  type CreateAzureJobQueueTransportInput,
+} from "./azure-job-queue-transport.js";
+export {
+  AZURITE_CONNECTION_STRING,
+  AZURITE_QUEUE_HOST,
+  AZURITE_QUEUE_PORT,
+} from "./azurite-connection.js";
+
 export interface BacklogConnector {
   readonly mode: "mock" | "live";
   fetchIssue(project: string, issueKey: string): Promise<IngestWebhookInput>;
@@ -29,6 +58,7 @@ export class MockBacklogConnector implements BacklogConnector {
   }
 
   async reflectAnswer(project: string, issueKey: string, body: string): Promise<void> {
+    // Prefer MockBacklogAnswerReflector for domain reflection S1+.
     void project;
     void issueKey;
     void body;

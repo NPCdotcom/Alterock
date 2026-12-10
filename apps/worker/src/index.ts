@@ -1,5 +1,15 @@
 import { app, InvocationContext, Timer } from "@azure/functions";
 import { createMaintenanceJob } from "@alterock/knowledge-maintenance";
+import {
+  handleFetchCanonicalIssueMessage,
+  type FetchCanonicalIssueQueueMessage,
+} from "./fetch-canonical-issue-handler.js";
+import {
+  handleEnsureGitHubLinkMessage,
+  type EnsureGitHubLinkQueueMessage,
+} from "./ensure-github-link-handler.js";
+import { handleClassifyQueueMessage } from "./classify-queue-handler.js";
+import { runOutboxRelay } from "./outbox-relay.js";
 
 app.timer("driftScan", {
   schedule: "0 */30 * * * *",
@@ -13,10 +23,51 @@ app.timer("driftScan", {
   },
 });
 
+app.timer("outboxRelay", {
+  schedule: "*/10 * * * * *",
+  handler: async (_timer: Timer, context: InvocationContext): Promise<void> => {
+    const result = await runOutboxRelay();
+    context.log("outbox relay", result);
+  },
+});
+
 app.storageQueue("classifyQueue", {
   queueName: "alterock-classify",
   connection: "AzureWebJobsStorage",
   handler: async (queueItem: unknown, context: InvocationContext): Promise<void> => {
-    context.log("classify queue item", queueItem);
+    const result = await handleClassifyQueueMessage(queueItem);
+    context.log("classify result", {
+      kind: result.kind,
+      inquiryId:
+        result.kind === "classified" || result.kind === "already_classified"
+          ? result.inquiry.inquiryId
+          : undefined,
+    });
+  },
+});
+
+app.storageQueue("fetchCanonicalIssueQueue", {
+  queueName: "alterock-fetch-canonical-issue",
+  connection: "AzureWebJobsStorage",
+  handler: async (queueItem: unknown, context: InvocationContext): Promise<void> => {
+    const message = queueItem as FetchCanonicalIssueQueueMessage;
+    const result = await handleFetchCanonicalIssueMessage(message);
+    context.log("fetch-canonical-issue result", {
+      jobId: message.jobId,
+      kind: result.kind,
+    });
+  },
+});
+
+app.storageQueue("ensureGitHubLinkQueue", {
+  queueName: "alterock-ensure-github-link",
+  connection: "AzureWebJobsStorage",
+  handler: async (queueItem: unknown, context: InvocationContext): Promise<void> => {
+    const message = queueItem as EnsureGitHubLinkQueueMessage;
+    const result = await handleEnsureGitHubLinkMessage(message);
+    context.log("ensure-github-link result", {
+      jobId: message.jobId,
+      kind: result.kind,
+    });
   },
 });

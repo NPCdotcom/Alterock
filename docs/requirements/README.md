@@ -24,6 +24,13 @@ docs/requirements/
 | `要求.md` | P1 | H0 プロダクト概要が存在 |
 | `要件.md` | P2 | 要求.md がレビュー可能；検証可能な条件 |
 
+## 現在の成果物
+
+| Scope | P1 要求 | P2 要件 | 状態 |
+|---|---|---|---|
+| Product MVP | [`product-mvp/要求.md`](product-mvp/要求.md) | capability ごとに分割 | agreed |
+| inquiry-intake | [`inquiry-intake/要求.md`](inquiry-intake/要求.md) | [`inquiry-intake/要件.md`](inquiry-intake/要件.md) | agreed |
+
 ## 推敲
 
 `>` 行はユーザー・PM の思考メモ。エージェントは草案後、ユーザー入力を `>` に反映してから本文へ昇格。

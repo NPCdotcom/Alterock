@@ -1,0 +1,140 @@
+export type OperationsJobView = {
+  jobId: string;
+  type: "fetch-canonical-issue" | "ensure-github-link";
+  state:
+    | "queued"
+    | "claimed"
+    | "succeeded"
+    | "retry_wait"
+    | "poison"
+    | "cancelled";
+  attempts: number;
+  lastErrorCategory?: string;
+  nextAttemptAt?: string;
+};
+
+export type OperationsInquiryRow = {
+  inquiryId: string;
+  tenantId: string;
+  issueKey: string;
+  title: string;
+  state: string;
+  classificationStatus: "pending" | "classified" | "failed";
+  labelConfirmationStatus: "none" | "proposed" | "confirmed";
+  productIds: string[];
+  attention: "none" | "stuck" | "failed";
+  jobs: OperationsJobView[];
+  createdAt: string;
+  updatedAt?: string;
+};
+
+export type ListOperationsInquiriesResponse = {
+  tenantId: string;
+  productId?: string;
+  focus: "all" | "attention";
+  rows: OperationsInquiryRow[];
+};
+
+export type RetryPoisonJobResponse = {
+  status: "retried" | "not_poison";
+  job: OperationsJobView;
+};
+
+export function operationsInquiriesPath(input?: {
+  productId?: string;
+  focus?: "all" | "attention";
+}): string {
+  const params = new URLSearchParams();
+  if (input?.productId) {
+    params.set("productId", input.productId);
+  }
+  if (input?.focus && input.focus !== "all") {
+    params.set("focus", input.focus);
+  }
+  const query = params.toString();
+  return query ? `/api/operations/inquiries?${query}` : "/api/operations/inquiries";
+}
+
+export function retryPoisonJobPath(jobId: string): string {
+  return `/api/operations/jobs/${encodeURIComponent(jobId)}/retry`;
+}
+
+export function cancelPoisonJobPath(jobId: string): string {
+  return `/api/operations/jobs/${encodeURIComponent(jobId)}/cancel`;
+}
+
+export async function fetchOperationsInquiries(
+  input?: { productId?: string; focus?: "all" | "attention" },
+  fetchImpl: typeof fetch = fetch,
+): Promise<
+  | { ok: true; body: ListOperationsInquiriesResponse }
+  | { ok: false; status: number; message: string }
+> {
+  const response = await fetchImpl(operationsInquiriesPath(input));
+  const body = (await response.json()) as ListOperationsInquiriesResponse & {
+    message?: string;
+  };
+  if (!response.ok) {
+    return {
+      ok: false,
+      status: response.status,
+      message: body.message ?? `GET failed (${response.status})`,
+    };
+  }
+  return { ok: true, body };
+}
+
+export async function postRetryPoisonJob(
+  input: { jobId: string; actor: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<
+  | { ok: true; body: RetryPoisonJobResponse }
+  | { ok: false; status: number; message: string }
+> {
+  const response = await fetchImpl(retryPoisonJobPath(input.jobId), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ actor: input.actor }),
+  });
+  const body = (await response.json()) as RetryPoisonJobResponse & {
+    message?: string;
+  };
+  if (!response.ok) {
+    return {
+      ok: false,
+      status: response.status,
+      message: body.message ?? `POST failed (${response.status})`,
+    };
+  }
+  return { ok: true, body };
+}
+
+export type CancelPoisonJobResponse = {
+  status: "cancelled" | "not_poison";
+  job: OperationsJobView;
+};
+
+export async function postCancelPoisonJob(
+  input: { jobId: string; actor: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<
+  | { ok: true; body: CancelPoisonJobResponse }
+  | { ok: false; status: number; message: string }
+> {
+  const response = await fetchImpl(cancelPoisonJobPath(input.jobId), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ actor: input.actor }),
+  });
+  const body = (await response.json()) as CancelPoisonJobResponse & {
+    message?: string;
+  };
+  if (!response.ok) {
+    return {
+      ok: false,
+      status: response.status,
+      message: body.message ?? `POST failed (${response.status})`,
+    };
+  }
+  return { ok: true, body };
+}

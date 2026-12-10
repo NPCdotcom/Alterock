@@ -1,4 +1,8 @@
 import './App.css'
+import { AnswerDraftPanel } from './AnswerDraftPanel.tsx'
+import { AnswerReflectionPanel } from './AnswerReflectionPanel.tsx'
+import { LabelConfirmPanel } from './LabelConfirmPanel.tsx'
+import { OperationsDashboardPanel } from './OperationsDashboardPanel.tsx'
 
 function App() {
   return (
@@ -16,6 +20,10 @@ function App() {
         <li>Stack: TypeScript · React+Vite · Azure Functions</li>
         <li>Mode: mock connectors until enterprise credentials arrive</li>
       </ul>
+      <OperationsDashboardPanel />
+      <LabelConfirmPanel />
+      <AnswerDraftPanel />
+      <AnswerReflectionPanel />
     </main>
   )
 }

@@ -13,8 +13,10 @@
     "lint": "echo \"lint: deferred\""
   },
   "dependencies": {
+    "@alterock/connectors": "workspace:*",
     "@alterock/domain": "workspace:*",
     "@alterock/knowledge-maintenance": "workspace:*",
+    "@alterock/persistence": "workspace:*",
     "@azure/functions": "^4.7.2"
   },
   "devDependencies": {

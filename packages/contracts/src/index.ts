@@ -9,6 +9,21 @@ export const HealthResponseSchema = z.object({
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
+export const BacklogWebhookSchema = z.object({
+  tenantId: z.string().min(1).optional(),
+  spaceKey: z.string().min(1),
+  projectKey: z.string().min(1),
+  issueKey: z.string().min(1),
+  eventType: z.string().min(1).default("issue.created"),
+  notificationId: z.string().min(1).optional(),
+  title: z.string().min(1),
+  body: z.string().default(""),
+  createdAt: z.string().optional(),
+});
+
+export type BacklogWebhookInput = z.infer<typeof BacklogWebhookSchema>;
+
+/** @deprecated Prefer BacklogWebhookSchema /webhooks/backlog */
 export const IngestWebhookSchema = z.object({
   tenantId: z.string().min(1).default("alterbooth"),
   backlogProject: z.string().min(1),
@@ -20,6 +35,7 @@ export const IngestWebhookSchema = z.object({
 
 export type IngestWebhookInput = z.infer<typeof IngestWebhookSchema>;
 
+/** @deprecated Prefer DecideAnswerDraftReviewRequestSchema */
 export const ApproveDraftSchema = z.object({
   inquiryId: z.string().uuid(),
   draftId: z.string().uuid(),
@@ -27,3 +43,385 @@ export const ApproveDraftSchema = z.object({
 });
 
 export type ApproveDraftInput = z.infer<typeof ApproveDraftSchema>;
+
+export const AnswerDraftSegmentSchema = z.object({
+  segmentId: z.string().min(1),
+  kind: z.enum(["fact", "inference", "missing"]),
+  text: z.string().min(1),
+  citationDocumentIds: z.array(z.string().min(1)).default([]),
+});
+
+export type AnswerDraftSegmentDto = z.infer<typeof AnswerDraftSegmentSchema>;
+
+export const AnswerDraftViewSchema = z.object({
+  draftId: z.string().min(1),
+  inquiryId: z.string().min(1),
+  tenantId: z.string().min(1),
+  status: z.enum(["draft", "in_review", "approved", "rejected"]),
+  title: z.string(),
+  segments: z.array(AnswerDraftSegmentSchema),
+  searchCriteriaLabelKeys: z.array(z.string()),
+  createdBy: z.string(),
+  updatedBy: z.string(),
+  decidedBy: z.string().optional(),
+  decisionNote: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type AnswerDraftView = z.infer<typeof AnswerDraftViewSchema>;
+
+export const GenerateAnswerDraftRequestSchema = z.object({
+  actor: z.string().min(1),
+  homeId: z.string().min(1).optional(),
+  limit: z.number().int().positive().max(100).optional(),
+});
+
+export type GenerateAnswerDraftRequest = z.infer<
+  typeof GenerateAnswerDraftRequestSchema
+>;
+
+export const GenerateAnswerDraftResponseSchema = z.object({
+  status: z.enum(["generated", "updated"]),
+  created: z.boolean(),
+  draft: AnswerDraftViewSchema,
+});
+
+export type GenerateAnswerDraftResponse = z.infer<
+  typeof GenerateAnswerDraftResponseSchema
+>;
+
+export const EditAnswerDraftRequestSchema = z
+  .object({
+    actor: z.string().min(1),
+    title: z.string().min(1).optional(),
+    segments: z.array(AnswerDraftSegmentSchema).min(1).optional(),
+  })
+  .refine((value) => value.title !== undefined || value.segments !== undefined, {
+    message: "title or segments is required",
+  });
+
+export type EditAnswerDraftRequest = z.infer<typeof EditAnswerDraftRequestSchema>;
+
+export const EditAnswerDraftResponseSchema = z.object({
+  status: z.literal("edited"),
+  draft: AnswerDraftViewSchema,
+});
+
+export type EditAnswerDraftResponse = z.infer<typeof EditAnswerDraftResponseSchema>;
+
+export const SubmitAnswerDraftRequestSchema = z.object({
+  actor: z.string().min(1),
+});
+
+export type SubmitAnswerDraftRequest = z.infer<
+  typeof SubmitAnswerDraftRequestSchema
+>;
+
+export const SubmitAnswerDraftResponseSchema = z.object({
+  status: z.enum(["submitted", "already_submitted"]),
+  draft: AnswerDraftViewSchema,
+});
+
+export type SubmitAnswerDraftResponse = z.infer<
+  typeof SubmitAnswerDraftResponseSchema
+>;
+
+export const DecideAnswerDraftReviewRequestSchema = z.object({
+  actor: z.string().min(1),
+  decision: z.enum(["approve", "reject"]),
+  note: z.string().optional(),
+});
+
+export type DecideAnswerDraftReviewRequest = z.infer<
+  typeof DecideAnswerDraftReviewRequestSchema
+>;
+
+export const DecideAnswerDraftReviewResponseSchema = z.object({
+  status: z.enum([
+    "approved",
+    "rejected",
+    "already_approved",
+    "already_rejected",
+  ]),
+  draft: AnswerDraftViewSchema,
+});
+
+export type DecideAnswerDraftReviewResponse = z.infer<
+  typeof DecideAnswerDraftReviewResponseSchema
+>;
+
+export const AnswerReflectionViewSchema = z.object({
+  reflectionId: z.string().min(1),
+  naturalKey: z.string().min(1),
+  draftId: z.string().min(1),
+  inquiryId: z.string().min(1),
+  tenantId: z.string().min(1),
+  target: z.enum(["backlog", "github"]),
+  status: z.enum(["succeeded", "failed"]),
+  body: z.string(),
+  actor: z.string(),
+  externalCommentId: z.string().optional(),
+  lastError: z.string().optional(),
+  attemptCount: z.number().int().positive(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type AnswerReflectionView = z.infer<typeof AnswerReflectionViewSchema>;
+
+export const ReflectAnswerDraftRequestSchema = z.object({
+  actor: z.string().min(1),
+});
+
+export type ReflectAnswerDraftRequest = z.infer<
+  typeof ReflectAnswerDraftRequestSchema
+>;
+
+export const ReflectAnswerDraftResponseSchema = z.object({
+  status: z.enum(["reflected", "already_reflected", "failed"]),
+  created: z.boolean().optional(),
+  reflection: AnswerReflectionViewSchema,
+});
+
+export type ReflectAnswerDraftResponse = z.infer<
+  typeof ReflectAnswerDraftResponseSchema
+>;
+
+export const IntakeReceiptResponseSchema = z.object({
+  receiptId: z.string().uuid().optional(),
+  correlationId: z.string().optional(),
+  status: z.enum(["accepted", "duplicate"]).optional(),
+  productIds: z.array(z.string()).optional(),
+  shareScope: z.literal("company").optional(),
+  githubTarget: z
+    .object({
+      provider: z.literal("github"),
+      repository: z.string(),
+    })
+    .optional(),
+  error: z.string().optional(),
+  category: z.string().optional(),
+  message: z.string().optional(),
+});
+
+export type IntakeReceiptResponse = z.infer<typeof IntakeReceiptResponseSchema>;
+
+export const InquiryLabelAssignmentSchema = z.object({
+  labelId: z.string().min(1),
+  labelKey: z.string().min(1),
+  confidence: z.number(),
+});
+
+export type InquiryLabelAssignmentDto = z.infer<typeof InquiryLabelAssignmentSchema>;
+
+export const ConfirmLabelsRequestSchema = z.object({
+  actor: z.string().min(1),
+  labels: z.array(InquiryLabelAssignmentSchema).optional(),
+  correlationId: z.string().min(1).optional(),
+});
+
+export type ConfirmLabelsRequest = z.infer<typeof ConfirmLabelsRequestSchema>;
+
+export const InquiryLabelsViewSchema = z.object({
+  inquiryId: z.string().min(1),
+  tenantId: z.string().min(1),
+  issueKey: z.string().min(1),
+  title: z.string(),
+  classificationStatus: z.enum(["pending", "classified", "failed"]),
+  labelConfirmationStatus: z.enum(["none", "proposed", "confirmed"]),
+  state: z.string().min(1),
+  labels: z.array(InquiryLabelAssignmentSchema),
+});
+
+export type InquiryLabelsView = z.infer<typeof InquiryLabelsViewSchema>;
+
+export const ConfirmLabelsResponseSchema = z.object({
+  status: z.enum(["confirmed", "already_confirmed"]),
+  revised: z.boolean().optional(),
+  inquiry: InquiryLabelsViewSchema,
+});
+
+export type ConfirmLabelsResponse = z.infer<typeof ConfirmLabelsResponseSchema>;
+
+export const KnowledgeDocumentSourceInputSchema = z.object({
+  type: z.enum(["manual", "backlog", "github", "wiki"]),
+  externalId: z.string().min(1),
+  url: z.string().optional(),
+  title: z.string().optional(),
+});
+
+export const KnowledgeDocumentSourceViewSchema = z.object({
+  type: z.enum(["manual", "backlog", "github", "wiki"]),
+  externalId: z.string().optional(),
+  url: z.string().optional(),
+  title: z.string().optional(),
+});
+
+export const IndexKnowledgeDocumentRequestSchema = z.object({
+  tenantId: z.string().min(1).optional(),
+  homeId: z.string().min(1).default("_company"),
+  generationId: z.string().min(1).optional(),
+  title: z.string().min(1),
+  body: z.string().default(""),
+  labelKeys: z.array(z.string().min(1)).min(1),
+  shareScope: z.literal("company").optional(),
+  sensitivity: z.enum(["internal", "confidential"]).optional(),
+  source: KnowledgeDocumentSourceInputSchema,
+});
+
+export type IndexKnowledgeDocumentRequest = z.infer<
+  typeof IndexKnowledgeDocumentRequestSchema
+>;
+
+export const KnowledgeDocumentViewSchema = z.object({
+  documentId: z.string().min(1),
+  naturalKey: z.string().min(1),
+  tenantId: z.string().min(1),
+  homeId: z.string().min(1),
+  generationId: z.string().min(1),
+  title: z.string(),
+  labelKeys: z.array(z.string()),
+  shareScope: z.literal("company"),
+  source: KnowledgeDocumentSourceViewSchema,
+});
+
+export type KnowledgeDocumentView = z.infer<typeof KnowledgeDocumentViewSchema>;
+
+export const IndexKnowledgeDocumentResponseSchema = z.object({
+  status: z.enum(["created", "updated"]),
+  document: KnowledgeDocumentViewSchema,
+});
+
+export type IndexKnowledgeDocumentResponse = z.infer<
+  typeof IndexKnowledgeDocumentResponseSchema
+>;
+
+export const SearchByLabelsRequestSchema = z.object({
+  tenantId: z.string().min(1).optional(),
+  homeId: z.string().min(1).optional(),
+  generationId: z.string().min(1).optional(),
+  labelKeys: z.array(z.string().min(1)).min(1),
+  limit: z.number().int().positive().max(100).optional(),
+});
+
+export type SearchByLabelsRequest = z.infer<typeof SearchByLabelsRequestSchema>;
+
+export const LabelSearchHitViewSchema = z.object({
+  documentId: z.string().min(1),
+  title: z.string(),
+  matchedLabels: z.array(z.string()),
+  score: z.number(),
+  citation: z.object({
+    documentId: z.string().min(1),
+    title: z.string(),
+    source: KnowledgeDocumentSourceViewSchema,
+    excerpt: z.string(),
+  }),
+  shareBasis: z.object({
+    scope: z.literal("company"),
+    reason: z.literal("company_share_default"),
+  }),
+});
+
+export const SearchByLabelsResponseSchema = z.object({
+  criteria: z.object({
+    mode: z.literal("label_any"),
+    tenantId: z.string(),
+    homeId: z.string().optional(),
+    generationId: z.string().min(1),
+    labelKeys: z.array(z.string()),
+    limit: z.number(),
+  }),
+  hits: z.array(LabelSearchHitViewSchema),
+});
+
+export type SearchByLabelsResponse = z.infer<typeof SearchByLabelsResponseSchema>;
+
+export const AuditRecordViewSchema = z.object({
+  auditId: z.string().min(1),
+  tenantId: z.string().min(1),
+  inquiryId: z.string().min(1),
+  correlationId: z.string().min(1),
+  category: z.enum(["state", "decision", "side_effect", "failure", "retry"]),
+  action: z.string().min(1),
+  actor: z.string().min(1),
+  objectType: z.string().min(1),
+  objectId: z.string().min(1),
+  productIds: z.array(z.string()),
+  fromState: z.string().optional(),
+  toState: z.string().optional(),
+  detail: z.record(z.string(), z.unknown()).optional(),
+  createdAt: z.string().min(1),
+});
+
+export const ListAuditRecordsResponseSchema = z.object({
+  inquiryId: z.string().min(1),
+  productId: z.string().min(1).optional(),
+  records: z.array(AuditRecordViewSchema),
+});
+
+export type AuditRecordView = z.infer<typeof AuditRecordViewSchema>;
+export type ListAuditRecordsResponse = z.infer<typeof ListAuditRecordsResponseSchema>;
+
+export const OperationsJobViewSchema = z.object({
+  jobId: z.string().min(1),
+  type: z.enum(["fetch-canonical-issue", "ensure-github-link"]),
+  state: z.enum([
+    "queued",
+    "claimed",
+    "succeeded",
+    "retry_wait",
+    "poison",
+    "cancelled",
+  ]),
+  attempts: z.number().int().nonnegative(),
+  lastErrorCategory: z.string().optional(),
+  nextAttemptAt: z.string().optional(),
+});
+
+export const OperationsInquiryRowSchema = z.object({
+  inquiryId: z.string().min(1),
+  tenantId: z.string().min(1),
+  issueKey: z.string().min(1),
+  title: z.string(),
+  state: z.string().min(1),
+  classificationStatus: z.enum(["pending", "classified", "failed"]),
+  labelConfirmationStatus: z.enum(["none", "proposed", "confirmed"]),
+  productIds: z.array(z.string()),
+  attention: z.enum(["none", "stuck", "failed"]),
+  jobs: z.array(OperationsJobViewSchema),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().optional(),
+});
+
+export const ListOperationsInquiriesResponseSchema = z.object({
+  tenantId: z.string().min(1),
+  productId: z.string().min(1).optional(),
+  focus: z.enum(["all", "attention"]),
+  rows: z.array(OperationsInquiryRowSchema),
+});
+
+export const RetryPoisonJobRequestSchema = z.object({
+  actor: z.string().min(1),
+  correlationId: z.string().min(1).optional(),
+});
+
+export const RetryPoisonJobResponseSchema = z.object({
+  status: z.enum(["retried", "not_poison"]),
+  job: OperationsJobViewSchema,
+});
+
+export const CancelPoisonJobRequestSchema = RetryPoisonJobRequestSchema;
+
+export const CancelPoisonJobResponseSchema = z.object({
+  status: z.enum(["cancelled", "not_poison"]),
+  job: OperationsJobViewSchema,
+});
+
+export type OperationsInquiryRowView = z.infer<typeof OperationsInquiryRowSchema>;
+export type ListOperationsInquiriesResponse = z.infer<
+  typeof ListOperationsInquiriesResponseSchema
+>;
+export type RetryPoisonJobResponse = z.infer<typeof RetryPoisonJobResponseSchema>;
+export type CancelPoisonJobResponse = z.infer<typeof CancelPoisonJobResponseSchema>;

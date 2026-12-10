@@ -1,0 +1,191 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  acceptSourceEvent,
+  InMemoryIntakeRepository,
+  MockLabelAssigner,
+  processClassifyInquiry,
+  processFetchCanonicalIssue,
+  type BacklogIssueReader,
+  type CanonicalIssue,
+  type IntakeRuntimeConfig,
+} from "@alterock/domain";
+import {
+  handleConfirmInquiryLabels,
+  handleGetInquiryLabels,
+} from "./confirm-labels-handler.js";
+
+const config: IntakeRuntimeConfig = {
+  tenantId: "alterbooth",
+  webhookSecret: "secret-1",
+  companyGithubDefault: {
+    provider: "github",
+    repository: "NPCdotcom/Alterock",
+  },
+  allowlist: [{ spaceKey: "ALTER", projectKey: "SUPPORT", productIds: [] }],
+};
+
+class MockBacklogReader implements BacklogIssueReader {
+  async fetchCanonicalIssue(input: {
+    tenantId: string;
+    spaceKey: string;
+    projectKey: string;
+    issueKey: string;
+  }): Promise<CanonicalIssue> {
+    return {
+      tenantId: input.tenantId,
+      spaceKey: input.spaceKey,
+      projectKey: input.projectKey,
+      issueKey: input.issueKey,
+      title: "Login bug",
+      body: "auth error",
+      createdAt: "2026-12-01T00:00:00.000Z",
+      createdBy: "user-1",
+      sourceUrl: `https://alterbooth.backlog.com/view/${input.issueKey}`,
+    };
+  }
+}
+
+async function seedProposed(repository: InMemoryIntakeRepository) {
+  const accepted = await acceptSourceEvent({
+    raw: {
+      tenantId: "alterbooth",
+      spaceKey: "ALTER",
+      projectKey: "SUPPORT",
+      issueKey: "SUPPORT-api-1",
+      eventType: "issue.created",
+      notificationId: "n-api-confirm",
+      title: "ignored",
+      body: "ignored",
+    },
+    providedSecret: "secret-1",
+    config,
+    repository,
+  });
+  assert.equal(accepted.kind, "accepted");
+  const fetchJobId = [...repository.jobs.values()].find(
+    (job) => job.type === "fetch-canonical-issue",
+  )?.jobId;
+  assert.ok(fetchJobId);
+  const fetched = await processFetchCanonicalIssue({
+    jobId: fetchJobId,
+    workerId: "fetch-worker",
+    repository,
+    backlog: new MockBacklogReader(),
+  });
+  assert.equal(fetched.kind, "succeeded");
+  if (fetched.kind !== "succeeded") {
+    throw new Error("expected succeeded");
+  }
+  const outbox = repository.outbox.find(
+    (item) => item.aggregateId === fetched.inquiry.inquiryId,
+  )!;
+  const classified = await processClassifyInquiry({
+    message: {
+      outboxId: outbox.outboxId,
+      eventType: "InquiryAccepted.v1",
+      schemaVersion: "InquiryAcceptedQueue.v1",
+      inquiryId: fetched.inquiry.inquiryId,
+    },
+    repository,
+    assigner: new MockLabelAssigner(),
+  });
+  assert.equal(classified.kind, "classified");
+  if (classified.kind !== "classified") {
+    throw new Error("expected classified");
+  }
+  return classified.inquiry;
+}
+
+test("AC1 GET returns labels and confirmation status", async () => {
+  const repository = new InMemoryIntakeRepository();
+  const inquiry = await seedProposed(repository);
+  const result = await handleGetInquiryLabels(inquiry.inquiryId, { repository });
+  assert.equal(result.status, 200);
+  if (result.status !== 200) {
+    return;
+  }
+  assert.equal(result.body.labelConfirmationStatus, "proposed");
+  assert.ok(result.body.labels.length > 0);
+
+  const missing = await handleGetInquiryLabels(
+    "00000000-0000-4000-8000-000000000099",
+    { repository },
+  );
+  assert.equal(missing.status, 404);
+});
+
+test("AC2 POST confirm returns confirmed", async () => {
+  const repository = new InMemoryIntakeRepository();
+  const inquiry = await seedProposed(repository);
+  const result = await handleConfirmInquiryLabels(
+    inquiry.inquiryId,
+    { actor: "user:alice" },
+    { repository, now: "2026-12-10T02:00:00.000Z" },
+  );
+  assert.equal(result.status, 200);
+  if (result.status !== 200) {
+    return;
+  }
+  assert.equal(result.body.status, "confirmed");
+  assert.equal(result.body.inquiry.labelConfirmationStatus, "confirmed");
+});
+
+test("AC3 POST missing actor is 400", async () => {
+  const repository = new InMemoryIntakeRepository();
+  const inquiry = await seedProposed(repository);
+  const result = await handleConfirmInquiryLabels(
+    inquiry.inquiryId,
+    { actor: "" },
+    { repository },
+  );
+  assert.equal(result.status, 400);
+});
+
+test("AC4 POST not_proposed is 409 and not_found is 404", async () => {
+  const repository = new InMemoryIntakeRepository();
+  const accepted = await acceptSourceEvent({
+    raw: {
+      tenantId: "alterbooth",
+      spaceKey: "ALTER",
+      projectKey: "SUPPORT",
+      issueKey: "SUPPORT-api-2",
+      eventType: "issue.created",
+      notificationId: "n-api-confirm-2",
+      title: "ignored",
+      body: "ignored",
+    },
+    providedSecret: "secret-1",
+    config,
+    repository,
+  });
+  assert.equal(accepted.kind, "accepted");
+  const fetchJobId = [...repository.jobs.values()].find(
+    (job) => job.type === "fetch-canonical-issue",
+  )?.jobId;
+  assert.ok(fetchJobId);
+  const fetched = await processFetchCanonicalIssue({
+    jobId: fetchJobId,
+    workerId: "fetch-worker",
+    repository,
+    backlog: new MockBacklogReader(),
+  });
+  assert.equal(fetched.kind, "succeeded");
+  if (fetched.kind !== "succeeded") {
+    return;
+  }
+
+  const conflict = await handleConfirmInquiryLabels(
+    fetched.inquiry.inquiryId,
+    { actor: "user:alice" },
+    { repository },
+  );
+  assert.equal(conflict.status, 409);
+
+  const missing = await handleConfirmInquiryLabels(
+    "00000000-0000-4000-8000-000000000099",
+    { actor: "user:alice" },
+    { repository },
+  );
+  assert.equal(missing.status, 404);
+});

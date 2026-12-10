@@ -19,7 +19,7 @@ compilation: 5
 
 # Alterock — プロジェクト概要
 
-> **状態**: `agreed`（2026-12-09 合意）。残 TBD は実装中に確認・差し替え可。  
+> **状態**: `agreed`（2026-12-09 合意）。同日、単一企業・複数プロダクト登録制と企業内共有を MVP 要求として追加。複数企業共同開発は後段。残 TBD は実装中に確認・差し替え可。  
 > **仕分け**: 本文＝合意草稿 / 台帳＝Fact·Assumption·TBD / 末尾＝推敲ログ。
 
 ## 0. メタ
@@ -34,7 +34,7 @@ compilation: 5
 | 共同者 | NPC(NPCdotcom) , Takasaki(Takasaki-06) , tubo(waho75) , os7(fuwa-shacho) |
 | 開発環境 | MVP のアプリ実装は TypeScript のみ（Node.js 24）。HTTP/Webhook を正、MCP は補助 |
 | 配布形態 | Webアプリケーション |
-| 公開範囲 | 限定。MVP の利用対象は Alterbooth 単一でよい。他社への限定利用に備え、テナント境界は設計に残す |
+| 公開範囲 | 限定。MVP の企業は Alterbooth 単一でよい。同一企業の複数プロダクトは登録制で扱い、問い合わせ・GitHub Issue・回答は企業内共有を既定とする。複数企業の共同開発は後段。他社利用に備えテナント境界も設計に残す |
 | 期間 | **12月: MVP完成 + 仮想実践運用** · **1月: 企業と調整しながらブラッシュアップ → 中旬リリース** |
 
 >
@@ -272,6 +272,11 @@ compilation: 5
 | 用語 | 仮の意味 |
 |------|----------|
 | Alterock | 本プロダクト名 |
+| tenant / 企業 | 契約・権限・collaboration 共有の企業境界。MVP は単一企業 |
+| product / プロダクト | 登録制の知識ホーム／関連付け対象。企業全体の Primary Product は持たない |
+| product registry | プロダクトを対等に登録・無効化するカタログ |
+| share policy | 資源種別ごとの共有範囲。inquiry / GitHub Issue / 回答は企業共有を既定 |
+| cross-company product collaboration | 複数企業が単一／複数プロダクトを共同開発する後段モデル |
 | 問い合わせ対応フロー | Backlog 起票〜転記〜検索〜草案〜レビュー〜返信 |
 | 意味的ラベル | 質問・ドキュメント・関数等への意味タグ。検索の結節 |
 | ラベルネットワーク | 同一/関連ラベルで結んだ参照関係 |
@@ -297,7 +302,7 @@ compilation: 5
 | 受信パイプライン | 即時受理して Queue へ渡す / ラベル化してから転記する / DB にも残す / 失敗時の再試行が要る |
 | 意味的ラベル | AI が付与 / 検索の主キー的役割 / 保守・互換の自動化が標準機能 |
 | 転記 | Backlog→GitHub / ラベル同伴 / 人手から AI へ移す対象 |
-| ナレッジ DB | MVP は PostgreSQL + JSONB + pgvector / `tenant_id`・`sensitivity` / 列指向は実測後に評価 |
+| ナレッジ DB | MVP は PostgreSQL + JSONB + pgvector / `tenant_id`・任意の `product_id`・共有設定・`sensitivity` / 列指向は実測後に評価 |
 | 類似検索 | ラベル本線 / ベクタは feature flag / 初版ソースは Backlog+公式情報 |
 | タクソノミ版 | ラベル追加・別名・統合・分割・廃止 / AIが候補作成可 / 構造変更は明示適用 |
 | 索引 generation | label/vectorを世代単位で構築 / 検証後にactive切替 / 旧世代へロールバック可 |
@@ -318,7 +323,9 @@ compilation: 5
 
 - リポジトリは `https://github.com/NPCdotcom/Alterock`。共同者参加済み。Sikuttar と同様のレビュー構造を基準とし、NPC をレビュー基点とする。
 - 12月に MVP + 仮想実践運用、1月に企業調整・ブラッシュアップ、中旬リリースを目指す。
-- MVP は Alterbooth 単一利用。主要データに `tenant_id=alterbooth` を持たせ、登録 UI や契約フローは作らない。
+- MVP は Alterbooth 単一企業で利用する。主要データに `tenant_id=alterbooth` を持たせ、複数企業の登録 UI や契約フローは作らない。
+- 同一企業の複数プロダクトは登録制で MVP 対応する。企業全体の単一 Primary Product は設けない。問い合わせ・GitHub Issue・回答は企業内共有を既定とし、登録プロダクトは関連付けと知識ホームとして使う。共有設定と GitHub 転送先は設定で変えられる。
+- 複数企業が単一または複数プロダクトを共同開発する形態は後段要求とし、MVP では実装しないが拡張余地を残す。
 - 検索はラベル方式だけを先に評価し、その後ベクタ単独・併用を比較する。
 - 公式情報・実チケットは途中導入できるアダプタ境界を持たせ、データ到着前でも仮想運用できるようにする。
 - MVP 完成までは無料枠・最小 SKU・安価なモデルを優先。審査後に高度化する。
@@ -339,16 +346,16 @@ compilation: 5
    サーバ側イベント源は Webhook を正とし、MCP は手動操作・検証・補完に使う。対象スペース/プロジェクトを明示リストで制限する。
 
 4. **GitHub 接続**  
-   MVP は `NPCdotcom/Alterock` の Issues を転記先にする。Issue テンプレに Backlog URL、内部 UUID、意味的ラベル、処理状態を固定項目として持つ。機密分離が必要になった時点で専用 ops リポジトリへ移す。
+   転記先は設定でカスタマイズする。推奨既定は企業共有 repository とし、必要なら登録プロダクト上書きや明示 target を設定できる。初期設定の一つに `NPCdotcom/Alterock` を使える。Issue テンプレに Backlog URL、内部 UUID、任意の登録プロダクト関連付け、意味的ラベル、処理状態を固定項目として持つ。受理後の転送先は問い合わせに保存し、設定変更で既存問い合わせを移動しない。
 
 5. **ID 対応・冪等性**  
-   内部 UUID を正とし、`tenant_id + backlog_project + backlog_issue_key` を一意にする。GitHub Issue 参照も一意に保存し、Webhook 再送は既存レコードへ統合して二重転記を防ぐ。
+   内部 UUID を正とし、`tenant_id + backlog_project + backlog_issue_key` を一意にする。Backlog project は企業 allowlist で受理可否を決め、ルーティング設定で GitHub target を決める。登録プロダクト関連付けは任意。allowlist 外、または転送先を一意に決められない通知は問い合わせを作らない。GitHub Issue 参照も一意に保存し、Webhook 再送は既存レコードへ統合して二重転記を防ぐ。
 
 6. **ラベル体系**  
-   チームが10〜30語程度の初期タクソノミを用意し、AI が候補付与、人がレビュー時に修正できる形にする。タクソノミ自体も版管理し、AI に追加・別名化・統合・分割・廃止候補の作成と再分類を許可する。
+   チームが登録プロダクトをホームとして10〜30語程度の初期タクソノミを用意し、AI が候補付与、人がレビュー時に修正できる形にする。タクソノミはホーム単位で版管理し、共有設定で企業内公開範囲を変えられる。AI に追加・別名化・統合・分割・廃止候補の作成と再分類を許可する。
 
 7. **ナレッジ DB**  
-   Azure Database for PostgreSQL + JSONB + pgvector を採用する。全主要表に `tenant_id` と `sensitivity` を持たせ、顧客名・本文原文等を秘匿対象としてアプリ層でマスクする。pgvector は初期から搭載するが、検索経路への接続は feature flag で制御する。
+   Azure Database for PostgreSQL + JSONB + pgvector を採用する。全主要表に `tenant_id` と `sensitivity` を持たせ、inquiry / answer は企業共有を既定とする。知識・ラベル・generation は登録プロダクトをホームとし、共有設定を持てる。顧客名・本文原文等を秘匿対象としてアプリ層でマスクする。pgvector は初期から搭載するが、検索経路への接続は feature flag で制御する。
 
 8. **プロンプト・モデル運用**  
    Azure OpenAI の企業利用可能な1モデル系統に固定する。プロンプト・タクソノミ・埋め込みモデル・chunker の各バージョンを生成物へ記録し、旧版から再現・再処理できるようにする。
@@ -363,7 +370,7 @@ compilation: 5
     問い合わせ・草案・監査ログに保持期限と削除状態を持たせる。具体期間は企業確認待ちだが、削除処理を後付け不能にしないデータモデルを MVP から採用する。
 
 12. **ラベル／ベクター更新・保守（標準機能）**  
-    `ingest`、`classify`、`reclassify`、`embed`、`reindex`、`purge` を同じ job 契約で実行する。ソース本文の content hash、taxonomy version、prompt version、embedding model version、chunker version を比較し、必要な対象だけ再処理する。構築先は新 generation とし、整合性・件数・検索評価を通過後に active pointer を切り替える。旧 generation は一定期間保持して即時ロールバック可能にする。
+    `ingest`、`classify`、`reclassify`、`embed`、`reindex`、`purge` を同じ job 契約で実行する。ソース本文の content hash、taxonomy version、prompt version、embedding model version、chunker version を比較し、必要な対象だけ再処理する。構築先はホーム単位の新 generation とし、整合性・件数・検索評価を通過後にそのホームの active pointer を切り替える。共有設定に従って企業内から参照できる。旧 generation は一定期間保持して即時ロールバック可能にする。
 
 13. **AIによる保守**  
     AI はドリフト検出、タクソノミ変更案、ラベル再割当、再ベクター化、影響分析を実行できる。文書単位のラベル割当は承認済みポリシー内で自動適用可。タクソノミ構造変更と active generation 切替は、差分・影響件数・評価結果を提示して人または明示的な自動承認ポリシーが決定する。全操作を監査する。
@@ -373,7 +380,7 @@ compilation: 5
 
 ### C. 運用の推奨作業仮説
 
-- **オンボーディング**: MVP は単一テナント固定。全主要テーブルに `tenant_id` を持たせ、将来は設定/管理 API で追加できる境界だけ用意する。契約・セルフ登録 UI は1月以降。
+- **オンボーディング**: MVP は単一企業固定。複数企業の契約・セルフ登録・共同開発は後段。複数プロダクト登録と共有／ルーティング／GitHub 転送先設定は管理操作で追加・変更でき、schema やコードの分岐を増やさない。
 - **運用当番**: MVP は開発チーム共有。障害は GitHub Issues に起票し、緊急同期は既存 Zoom を使う。正式オンコールは本運用前に企業側と決める。
 - **変更管理**: 手動・Timer・ソースイベント・AIドリフト検出のいずれからも保守 job を起動できる。公式情報は URL リスト + 取得アダプタ、または手動投入で差し替え可能にする。更新は generation 単位で検証してから切り替える。
 - **レビュー UI**: Alterock が承認の正。GitHub / Backlog は経緯確認・作業面として併用し、顧客反映ボタンは Alterock だけに置く。
@@ -424,7 +431,10 @@ compilation: 5
 | Assumption | 初版参照: Backlog↔Backlog + 公式情報。メール対象外。Teams は初版対象外 | NPC |
 | Assumption | 受信の正は Backlog Webhook。MCP は手動・検証補完。ラベル化 → GitHub 転記 + 内部 DB | NPC + 第3回推奨 |
 | Assumption | レビューを目標に置き、根拠データは草案と別提示 | NPC |
-| Assumption | 技術選定は Alterbooth 単一利用を念頭にしつつ、主要表の `tenant_id` で将来境界を残す | NPC + 第3回推奨 |
+| Assumption | 技術選定は Alterbooth 単一企業を念頭にしつつ、主要表の `tenant_id` で複数企業境界を残す | NPC + 第3回推奨 |
+| Assumption | 同一企業の複数プロダクトは登録制で MVP 対応。企業全体の Primary Product は持たない。inquiry / GitHub Issue / 回答は企業共有を既定 | NPC（2026-12-09） |
+| Assumption | GitHub 転送先は設定でカスタマイズ可能。推奨既定は企業共有 repository | NPC（2026-12-09） |
+| Assumption | 複数企業が単一／複数プロダクトを共同開発する形態は MVP 後。MVP は拡張余地だけ残す | NPC（2026-12-09） |
 | Assumption | MVP のアプリ実装は TypeScript のみ。Node.js 24 / React+Vite / Azure Functions v4 / pnpm monorepo | NPC + 第4回仮決定 |
 | Assumption | 12月 MVP + 仮想実践運用、1月企業調整・改善、中旬リリース | NPC |
 | Assumption | MVP 認証は SWA GitHub認証 + 招待ロール、`agent` / `approver` の2ロール | 第4回仮決定 |

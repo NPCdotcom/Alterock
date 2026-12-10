@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty false",
     "lint": "oxlint",
-    "test": "echo \"test: deferred\"",
+    "test": "node --import tsx --test src/**/*.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -21,6 +21,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.94.0",
+    "tsx": "^4.19.3",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
   }

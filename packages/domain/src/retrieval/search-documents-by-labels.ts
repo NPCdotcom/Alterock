@@ -1,0 +1,174 @@
+import { ensureKnowledgeGeneration } from "../knowledge/ensure-knowledge-generation.js";
+import type { KnowledgeGenerationRepository } from "../knowledge/types.js";
+import type { InquiryRecord, IntakeWorkerRepository } from "../intake/types.js";
+import type {
+  DocumentShareBasis,
+  KnowledgeDocumentRecord,
+  KnowledgeDocumentRepository,
+  LabelSearchCriteria,
+  LabelSearchHit,
+  LabelSearchResult,
+} from "./types.js";
+
+const DEFAULT_LIMIT = 20;
+
+function excerpt(body: string, max = 180): string {
+  const normalized = body.replace(/\s+/g, " ").trim();
+  if (normalized.length <= max) {
+    return normalized;
+  }
+  return `${normalized.slice(0, max - 1)}…`;
+}
+
+export function resolveDocumentShareVisibility(input: {
+  viewerTenantId: string;
+  document: KnowledgeDocumentRecord;
+}): DocumentShareBasis | null {
+  if (input.document.tenantId !== input.viewerTenantId) {
+    return null;
+  }
+  if (input.document.shareScope !== "company") {
+    return null;
+  }
+  return {
+    scope: "company",
+    reason: "company_share_default",
+  };
+}
+
+export async function searchDocumentsByLabels(input: {
+  tenantId: string;
+  labelKeys: string[];
+  homeId?: string;
+  limit?: number;
+  generationId?: string;
+  repository: KnowledgeDocumentRepository;
+  generationRepository: KnowledgeGenerationRepository;
+}): Promise<LabelSearchResult | { kind: "rejected"; reason: string }> {
+  if (!input.tenantId?.trim()) {
+    return { kind: "rejected", reason: "tenantId is required" };
+  }
+  const labelKeys = [
+    ...new Set(
+      input.labelKeys
+        .map((key) => key.trim())
+        .filter((key) => key.length > 0),
+    ),
+  ];
+  if (labelKeys.length === 0) {
+    return { kind: "rejected", reason: "at least one labelKey is required" };
+  }
+
+  const homeId = input.homeId?.trim() || undefined;
+  const home = {
+    tenantId: input.tenantId.trim(),
+    homeId: homeId ?? "_company",
+  };
+
+  let generationId = input.generationId?.trim();
+  if (generationId) {
+    const generation = await input.generationRepository.getGeneration(generationId);
+    if (!generation) {
+      return { kind: "rejected", reason: `generation not found: ${generationId}` };
+    }
+  } else {
+    const ensured = await ensureKnowledgeGeneration({
+      home,
+      repository: input.generationRepository,
+    });
+    generationId = ensured.generation.generationId;
+  }
+
+  const limit = Math.max(1, Math.min(input.limit ?? DEFAULT_LIMIT, 100));
+  const criteria: LabelSearchCriteria = {
+    mode: "label_any",
+    tenantId: input.tenantId.trim(),
+    homeId,
+    generationId,
+    labelKeys,
+    limit,
+  };
+
+  const candidates = await input.repository.listVisibleDocuments({
+    tenantId: criteria.tenantId,
+    homeId: criteria.homeId,
+    generationId,
+  });
+
+  const hits: LabelSearchHit[] = [];
+  for (const document of candidates) {
+    const shareBasis = resolveDocumentShareVisibility({
+      viewerTenantId: criteria.tenantId,
+      document,
+    });
+    if (!shareBasis) {
+      continue;
+    }
+    const matchedLabels = document.labelKeys.filter((key) =>
+      labelKeys.includes(key),
+    );
+    if (matchedLabels.length === 0) {
+      continue;
+    }
+    hits.push({
+      document,
+      matchedLabels,
+      score: matchedLabels.length / labelKeys.length,
+      citation: {
+        documentId: document.documentId,
+        title: document.title,
+        source: { ...document.source },
+        excerpt: excerpt(document.body),
+      },
+      shareBasis,
+    });
+  }
+
+  hits.sort((a, b) => {
+    if (b.score !== a.score) {
+      return b.score - a.score;
+    }
+    return a.document.title.localeCompare(b.document.title);
+  });
+
+  return {
+    criteria,
+    hits: hits.slice(0, limit),
+  };
+}
+
+export async function searchDocumentsForInquiry(input: {
+  inquiryId: string;
+  inquiryRepository: IntakeWorkerRepository;
+  documentRepository: KnowledgeDocumentRepository;
+  generationRepository: KnowledgeGenerationRepository;
+  homeId?: string;
+  generationId?: string;
+  limit?: number;
+}): Promise<
+  | LabelSearchResult
+  | { kind: "rejected"; reason: string }
+  | { kind: "not_found"; inquiryId: string }
+  | { kind: "not_confirmed"; inquiry: InquiryRecord }
+> {
+  const inquiry = await input.inquiryRepository.getInquiry(input.inquiryId);
+  if (!inquiry) {
+    return { kind: "not_found", inquiryId: input.inquiryId };
+  }
+  if (
+    inquiry.labelConfirmationStatus !== "confirmed" ||
+    inquiry.state !== "labels_confirmed"
+  ) {
+    return { kind: "not_confirmed", inquiry };
+  }
+  const labelKeys = inquiry.labels.map((label) => label.labelKey);
+  return searchDocumentsByLabels({
+    tenantId: inquiry.tenantId,
+    labelKeys,
+    homeId: input.homeId ?? inquiry.productIds[0] ?? "_company",
+    generationId: input.generationId,
+    limit: input.limit,
+    repository: input.documentRepository,
+    generationRepository: input.generationRepository,
+  });
+}

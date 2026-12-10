@@ -1,0 +1,79 @@
+export type KnowledgeShareScope = "company";
+
+export type KnowledgeDocumentSource = {
+  type: "manual" | "backlog" | "github" | "wiki";
+  externalId?: string;
+  url?: string;
+  title?: string;
+};
+
+export type KnowledgeDocumentRecord = {
+  documentId: string;
+  naturalKey: string;
+  tenantId: string;
+  homeId: string;
+  generationId: string;
+  title: string;
+  body: string;
+  labelKeys: string[];
+  shareScope: KnowledgeShareScope;
+  sensitivity: "internal" | "confidential";
+  source: KnowledgeDocumentSource;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DocumentShareBasis = {
+  scope: KnowledgeShareScope;
+  reason: "company_share_default";
+};
+
+export type LabelSearchCriteria = {
+  mode: "label_any";
+  tenantId: string;
+  homeId?: string;
+  generationId: string;
+  labelKeys: string[];
+  limit: number;
+};
+
+export type LabelSearchHit = {
+  document: KnowledgeDocumentRecord;
+  matchedLabels: string[];
+  score: number;
+  citation: {
+    documentId: string;
+    title: string;
+    source: KnowledgeDocumentSource;
+    excerpt: string;
+  };
+  shareBasis: DocumentShareBasis;
+};
+
+export type LabelSearchResult = {
+  criteria: LabelSearchCriteria;
+  hits: LabelSearchHit[];
+};
+
+export type KnowledgeDocumentRepository = {
+  getByNaturalKey(naturalKey: string): Promise<KnowledgeDocumentRecord | null>;
+  getById(documentId: string): Promise<KnowledgeDocumentRecord | null>;
+  upsertDocument(input: {
+    naturalKey: string;
+    tenantId: string;
+    homeId: string;
+    generationId: string;
+    title: string;
+    body: string;
+    labelKeys: string[];
+    shareScope: KnowledgeShareScope;
+    sensitivity: KnowledgeDocumentRecord["sensitivity"];
+    source: KnowledgeDocumentSource;
+    now: string;
+  }): Promise<{ outcome: "created" | "updated"; document: KnowledgeDocumentRecord }>;
+  listVisibleDocuments(input: {
+    tenantId: string;
+    homeId?: string;
+    generationId: string;
+  }): Promise<KnowledgeDocumentRecord[]>;
+};
