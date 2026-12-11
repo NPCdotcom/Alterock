@@ -3,19 +3,31 @@ import { MockBacklogAnswerReflector } from "@alterock/connectors";
 import { BacklogWebhookSchema, HealthResponseSchema } from "@alterock/contracts";
 import {
   acceptSourceEvent,
+  backlogAllowSeedFromEnv,
+  buildIntakeRuntimeConfigFromCatalog,
+  createAnswerDraftComposerFromEnv,
+  ensureTenantProductCatalog,
+  normalizeBacklogWebhook,
+  resolveCatalogScope,
+  type AnswerDraftComposer,
   type BacklogAnswerReflector,
   type IntakeRuntimeConfig,
+  type TenantProductCatalogRepository,
 } from "@alterock/domain";
+import { resolveWebhookAuthorization } from "./backlog-webhook-auth.js";
+import { requireAuthz } from "./require-authz.js";
 import {
   createAnswerDraftRepository,
   createAnswerReflectionRepository,
   createAuditRepository,
+  createCatalogRepository,
   createIntakeRepository,
   createKnowledgeDocumentRepository,
   createKnowledgeGenerationRepository,
   type AnswerDraftStore,
   type AnswerReflectionStore,
   type AuditStore,
+  type CatalogStore,
   type IntakeStore,
   type KnowledgeDocumentStore,
   type KnowledgeGenerationStore,
@@ -28,6 +40,12 @@ import {
   handleGetLatestAnswerDraft,
   handleSubmitAnswerDraft,
 } from "./answer-draft-handler.js";
+import {
+  handleGetCatalog,
+  handleRegisterBacklogAllow,
+  handleRegisterCredentialRef,
+  handleRegisterProduct,
+} from "./catalog-handler.js";
 import {
   handleCancelPoisonJob,
   handleListOperationsInquiries,
@@ -47,27 +65,69 @@ import {
   handleSearchForInquiry,
 } from "./retrieval-handler.js";
 
-const tenantId = process.env.TENANT_ID ?? "alterbooth";
+let catalogRepositoryPromise: Promise<CatalogStore> | undefined;
+
+async function getCatalogRepository(): Promise<CatalogStore> {
+  if (!catalogRepositoryPromise) {
+    catalogRepositoryPromise = createCatalogRepository().then((created) => {
+      console.log(`catalog repository mode=${created.mode}`);
+      return created.repository;
+    });
+  }
+  return catalogRepositoryPromise;
+}
+
+const catalogReady = (async () => {
+  const catalogRepository = await getCatalogRepository();
+  const ensured = await ensureTenantProductCatalog({
+    repository: catalogRepository,
+    backlogProjectAllows: backlogAllowSeedFromEnv(process.env),
+  });
+  const requestedTenantId = process.env.TENANT_ID ?? "alterbooth";
+  const scope = await resolveCatalogScope({
+    repository: catalogRepository,
+    tenantId: requestedTenantId,
+  });
+  if (scope.kind === "rejected") {
+    throw new Error(`TENANT_ID not in catalog: ${scope.reason}`);
+  }
+  return {
+    catalog: ensured.catalog,
+    repository: catalogRepository,
+    tenantId: scope.scope.tenantId,
+  };
+})();
+
 const vectorSearchEnabled = process.env.ENABLE_VECTOR_SEARCH === "true";
 const webhookSecret = process.env.BACKLOG_WEBHOOK_SECRET ?? "dev-secret";
-const companyGithubRepository =
-  process.env.GITHUB_DEFAULT_REPOSITORY ?? "NPCdotcom/Alterock";
+const defaultServiceActor =
+  process.env.ALTEROCK_OPERATOR_ACTOR?.trim() || "service:alterock-operator";
+const answerDraftComposer: AnswerDraftComposer =
+  createAnswerDraftComposerFromEnv(process.env);
+console.log(`answer draft composer mode=${answerDraftComposer.mode}`);
 
-const intakeConfig: IntakeRuntimeConfig = {
-  tenantId,
-  webhookSecret,
-  companyGithubDefault: {
-    provider: "github",
-    repository: companyGithubRepository,
-  },
-  allowlist: [
-    {
-      spaceKey: process.env.BACKLOG_SPACE_KEY ?? "ALTER",
-      projectKey: process.env.BACKLOG_PROJECT_KEY ?? "SUPPORT",
-      productIds: [],
-    },
-  ],
-};
+async function getIntakeConfig(): Promise<IntakeRuntimeConfig> {
+  const ready = await catalogReady;
+  const built = await buildIntakeRuntimeConfigFromCatalog({
+    repository: ready.repository,
+    tenantId: ready.tenantId,
+    webhookSecret,
+    companyGithubFallback:
+      process.env.GITHUB_DEFAULT_REPOSITORY ?? "NPCdotcom/Alterock",
+  });
+  if (built.kind === "rejected") {
+    throw new Error(`intake routing from catalog failed: ${built.reason}`);
+  }
+  return built.config;
+}
+
+async function getDefaultTenantId(): Promise<string> {
+  return (await catalogReady).tenantId;
+}
+
+async function resolveCatalogRepo(): Promise<TenantProductCatalogRepository> {
+  return (await catalogReady).repository;
+}
 
 let intakeRepositoryPromise: Promise<IntakeStore> | undefined;
 let knowledgeRepositoryPromise: Promise<KnowledgeDocumentStore> | undefined;
@@ -161,10 +221,133 @@ app.http("health", {
     const body = HealthResponseSchema.parse({
       ok: true,
       service: "alterock-api",
-      tenantId,
+      tenantId: await getDefaultTenantId(),
       vectorSearchEnabled,
     });
     return { status: 200, jsonBody: body };
+  },
+});
+
+app.http("getCatalog", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "catalog",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const result = await handleGetCatalog(
+      {
+        catalog: await resolveCatalogRepo(),
+        defaultTenantId: await getDefaultTenantId(),
+        defaultServiceActor,
+      },
+      { tenantId: request.query.get("tenantId") ?? undefined },
+    );
+    context.log("get catalog", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("registerProduct", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "catalog/products",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    let json: unknown;
+    try {
+      json = await request.json();
+    } catch {
+      return {
+        status: 400,
+        jsonBody: {
+          error: "invalid_input",
+          category: "invalid_input",
+          message: "body must be JSON",
+        },
+      };
+    }
+    const result = await handleRegisterProduct(
+      {
+        catalog: await resolveCatalogRepo(),
+        defaultTenantId: await getDefaultTenantId(),
+        defaultServiceActor,
+      },
+      json,
+    );
+    context.log("register product", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("registerBacklogAllow", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "catalog/backlog-allows",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    let json: unknown;
+    try {
+      json = await request.json();
+    } catch {
+      return {
+        status: 400,
+        jsonBody: {
+          error: "invalid_input",
+          category: "invalid_input",
+          message: "body must be JSON",
+        },
+      };
+    }
+    const result = await handleRegisterBacklogAllow(
+      {
+        catalog: await resolveCatalogRepo(),
+        defaultTenantId: await getDefaultTenantId(),
+        defaultServiceActor,
+      },
+      json,
+    );
+    context.log("register backlog allow", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("registerCredentialRef", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "catalog/credential-refs",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    let json: unknown;
+    try {
+      json = await request.json();
+    } catch {
+      return {
+        status: 400,
+        jsonBody: {
+          error: "invalid_input",
+          category: "invalid_input",
+          message: "body must be JSON",
+        },
+      };
+    }
+    const result = await handleRegisterCredentialRef(
+      {
+        catalog: await resolveCatalogRepo(),
+        defaultTenantId: await getDefaultTenantId(),
+        defaultServiceActor,
+      },
+      json,
+    );
+    context.log("register credential ref", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
   },
 });
 
@@ -173,14 +356,10 @@ app.http("backlogWebhook", {
   authLevel: "anonymous",
   route: "webhooks/backlog",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
-    const providedSecret =
-      request.headers.get("x-alterock-webhook-secret") ??
-      request.headers.get("x-backlog-webhook-secret") ??
-      undefined;
-
+    const rawBody = await request.text();
     let json: unknown;
     try {
-      json = await request.json();
+      json = JSON.parse(rawBody);
     } catch {
       return {
         status: 400,
@@ -188,7 +367,52 @@ app.http("backlogWebhook", {
       };
     }
 
-    const parsed = BacklogWebhookSchema.safeParse(json);
+    const intakeConfig = await getIntakeConfig();
+    const allowQuerySecret =
+      (process.env.BACKLOG_WEBHOOK_ALLOW_QUERY_SECRET ?? "true")
+        .trim()
+        .toLowerCase() !== "false";
+    const auth = resolveWebhookAuthorization({
+      rawBody,
+      configuredSecret: intakeConfig.webhookSecret,
+      signatureHeader: request.headers.get("x-backlog-signature"),
+      plainSecretHeader:
+        request.headers.get("x-alterock-webhook-secret") ??
+        request.headers.get("x-backlog-webhook-secret"),
+      querySecret:
+        request.query.get("secret") ?? request.query.get("token") ?? null,
+      allowQuerySecret,
+    });
+    if (!auth.ok) {
+      return {
+        status: 401,
+        jsonBody: {
+          error: "unauthorized_source",
+          category: "unauthorized_source",
+          message: auth.message,
+        },
+      };
+    }
+
+    const normalized = normalizeBacklogWebhook(json, {
+      defaultSpaceKey: process.env.BACKLOG_SPACE_KEY ?? "ALTER",
+    });
+    if (normalized.kind === "ignored") {
+      context.log("backlog webhook ignored", { reason: normalized.reason });
+      return { status: 202, jsonBody: { status: "ignored", reason: normalized.reason } };
+    }
+    if (normalized.kind === "invalid") {
+      return {
+        status: 400,
+        jsonBody: {
+          error: "invalid_input",
+          category: "invalid_input",
+          message: normalized.message,
+        },
+      };
+    }
+
+    const parsed = BacklogWebhookSchema.safeParse(normalized.raw);
     if (!parsed.success) {
       return {
         status: 400,
@@ -204,7 +428,8 @@ app.http("backlogWebhook", {
     const repository = await getIntakeRepository();
     const receipt = await acceptSourceEvent({
       raw: parsed.data,
-      providedSecret,
+      // Auth already verified (HMAC or plain header); pass configured secret into domain gate.
+      providedSecret: intakeConfig.webhookSecret,
       config: intakeConfig,
       repository,
     });
@@ -267,6 +492,10 @@ app.http("confirmInquiryLabels", {
   authLevel: "anonymous",
   route: "inquiries/{inquiryId}/labels/confirm",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
     const inquiryId = request.params.inquiryId;
     if (!inquiryId) {
       return {
@@ -335,9 +564,16 @@ app.http("listOperationsInquiries", {
   authLevel: "anonymous",
   route: "operations/inquiries",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
-    const inquiries = await getIntakeRepository();
+    const authz = requireAuthz(request, "authenticated");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const [inquiries, defaultTenantId] = await Promise.all([
+      getIntakeRepository(),
+      getDefaultTenantId(),
+    ]);
     const result = await handleListOperationsInquiries(
-      { inquiries, defaultTenantId: tenantId },
+      { inquiries, defaultTenantId },
       {
         productId: request.query.get("productId") ?? undefined,
         focus: request.query.get("focus") ?? undefined,
@@ -354,6 +590,10 @@ app.http("retryPoisonJob", {
   authLevel: "anonymous",
   route: "operations/jobs/{jobId}/retry",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
     const jobId = request.params.jobId ?? "";
     let json: unknown;
     try {
@@ -368,14 +608,16 @@ app.http("retryPoisonJob", {
         },
       };
     }
-    const [inquiries, audits] = await Promise.all([
+    const [inquiries, audits, defaultTenantId] = await Promise.all([
       getIntakeRepository(),
       getAuditRepository(),
+      getDefaultTenantId(),
     ]);
     const result = await handleRetryPoisonJob(jobId, json, {
       inquiries,
       audits,
-      defaultTenantId: tenantId,
+      defaultTenantId,
+      defaultServiceActor,
     });
     context.log("retry poison job", { jobId, status: result.status });
     return { status: result.status, jsonBody: result.body };
@@ -387,6 +629,10 @@ app.http("cancelPoisonJob", {
   authLevel: "anonymous",
   route: "operations/jobs/{jobId}/cancel",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
     const jobId = request.params.jobId ?? "";
     let json: unknown;
     try {
@@ -401,14 +647,16 @@ app.http("cancelPoisonJob", {
         },
       };
     }
-    const [inquiries, audits] = await Promise.all([
+    const [inquiries, audits, defaultTenantId] = await Promise.all([
       getIntakeRepository(),
       getAuditRepository(),
+      getDefaultTenantId(),
     ]);
     const result = await handleCancelPoisonJob(jobId, json, {
       inquiries,
       audits,
-      defaultTenantId: tenantId,
+      defaultTenantId,
+      defaultServiceActor,
     });
     context.log("cancel poison job", { jobId, status: result.status });
     return { status: result.status, jsonBody: result.body };
@@ -433,14 +681,15 @@ app.http("indexKnowledgeDocument", {
         },
       };
     }
-    const [documents, generations] = await Promise.all([
+    const [documents, generations, defaultTenantId] = await Promise.all([
       getKnowledgeDocumentRepository(),
       getKnowledgeGenerationRepository(),
+      getDefaultTenantId(),
     ]);
     const result = await handleIndexKnowledgeDocument(json, {
       documents,
       generations,
-      defaultTenantId: tenantId,
+      defaultTenantId,
     });
     context.log("index knowledge document", { status: result.status });
     return { status: result.status, jsonBody: result.body };
@@ -465,14 +714,15 @@ app.http("searchKnowledgeByLabels", {
         },
       };
     }
-    const [documents, generations] = await Promise.all([
+    const [documents, generations, defaultTenantId] = await Promise.all([
       getKnowledgeDocumentRepository(),
       getKnowledgeGenerationRepository(),
+      getDefaultTenantId(),
     ]);
     const result = await handleSearchByLabels(json, {
       documents,
       generations,
-      defaultTenantId: tenantId,
+      defaultTenantId,
     });
     context.log("search knowledge by labels", { status: result.status });
     return { status: result.status, jsonBody: result.body };
@@ -485,16 +735,17 @@ app.http("searchKnowledgeForInquiry", {
   route: "inquiries/{inquiryId}/knowledge/search",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
     const inquiryId = request.params.inquiryId;
-    const [documents, generations, inquiries] = await Promise.all([
+    const [documents, generations, inquiries, defaultTenantId] = await Promise.all([
       getKnowledgeDocumentRepository(),
       getKnowledgeGenerationRepository(),
       getIntakeRepository(),
+      getDefaultTenantId(),
     ]);
     const result = await handleSearchForInquiry(inquiryId ?? "", {
       documents,
       generations,
       inquiries,
-      defaultTenantId: tenantId,
+      defaultTenantId,
     }, {
       homeId: request.query.get("homeId") ?? undefined,
       limit: request.query.get("limit") ?? undefined,
@@ -512,6 +763,10 @@ app.http("generateAnswerDraft", {
   authLevel: "anonymous",
   route: "inquiries/{inquiryId}/answer-drafts/generate",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
     const inquiryId = request.params.inquiryId ?? "";
     let json: unknown;
     try {
@@ -537,6 +792,7 @@ app.http("generateAnswerDraft", {
       inquiries,
       documents,
       generations,
+      composer: answerDraftComposer,
     });
     context.log("generate answer draft", { inquiryId, status: result.status });
     return { status: result.status, jsonBody: result.body };
@@ -571,6 +827,10 @@ app.http("editAnswerDraft", {
   authLevel: "anonymous",
   route: "answer-drafts/{draftId}",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
     const draftId = request.params.draftId ?? "";
     let json: unknown;
     try {
@@ -607,6 +867,10 @@ app.http("submitAnswerDraft", {
   authLevel: "anonymous",
   route: "answer-drafts/{draftId}/submit",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
     const draftId = request.params.draftId ?? "";
     let json: unknown;
     try {
@@ -643,6 +907,10 @@ app.http("reviewAnswerDraft", {
   authLevel: "anonymous",
   route: "answer-drafts/{draftId}/review",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
     const draftId = request.params.draftId ?? "";
     let json: unknown;
     try {
@@ -681,6 +949,10 @@ app.http("reflectAnswerDraft", {
   authLevel: "anonymous",
   route: "answer-drafts/{draftId}/reflect",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
     const draftId = request.params.draftId ?? "";
     let json: unknown;
     try {

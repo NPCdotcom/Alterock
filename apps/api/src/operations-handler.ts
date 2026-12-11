@@ -11,6 +11,7 @@ import {
 import {
   cancelPoisonJob,
   listOperationsInquiries,
+  resolveActor,
   retryPoisonJob,
   type AuditRepository,
   type IntakeWorkerRepository,
@@ -23,6 +24,7 @@ export type OperationsHandlerDeps = {
   inquiries: IntakeWorkerRepository;
   audits?: AuditRepository;
   defaultTenantId: string;
+  defaultServiceActor?: string;
   now?: string;
 };
 
@@ -121,21 +123,26 @@ export async function handleRetryPoisonJob(
       },
     };
   }
-  const parsed = RetryPoisonJobRequestSchema.safeParse(rawBody);
+  const parsed = RetryPoisonJobRequestSchema.safeParse(rawBody ?? {});
   if (!parsed.success) {
     return {
       status: 400,
       body: {
         error: "invalid_input",
         category: "invalid_input",
-        message: "actor is required",
+        message: "invalid body",
       },
     };
   }
 
+  const actor = resolveActor({
+    explicitActor: parsed.data.actor,
+    defaultServiceActor: deps.defaultServiceActor,
+  });
+
   const result = await retryPoisonJob({
     jobId,
-    actor: parsed.data.actor,
+    actor,
     correlationId: parsed.data.correlationId,
     repository: deps.inquiries,
     auditRepository: deps.audits,
@@ -207,21 +214,26 @@ export async function handleCancelPoisonJob(
       },
     };
   }
-  const parsed = CancelPoisonJobRequestSchema.safeParse(rawBody);
+  const parsed = CancelPoisonJobRequestSchema.safeParse(rawBody ?? {});
   if (!parsed.success) {
     return {
       status: 400,
       body: {
         error: "invalid_input",
         category: "invalid_input",
-        message: "actor is required",
+        message: "invalid body",
       },
     };
   }
 
+  const actor = resolveActor({
+    explicitActor: parsed.data.actor,
+    defaultServiceActor: deps.defaultServiceActor,
+  });
+
   const result = await cancelPoisonJob({
     jobId,
-    actor: parsed.data.actor,
+    actor,
     correlationId: parsed.data.correlationId,
     repository: deps.inquiries,
     auditRepository: deps.audits,

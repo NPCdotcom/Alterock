@@ -2,29 +2,32 @@
 # Session navigation: .agents/memory/state/nav.yaml
 
 current_phase: P6
-phase_note: "Phase 0 agreed: Azure visible + one live webhook (Sikuttar debug product)"
+phase_note: "Phase 0: Azure visible + webhook; Sikuttar debug; tenant/product seed + dummy company"
 
 scope_focus:
   level: H3
-  path: docs/operations/debug-deploy/phase0-roadmap.md
+  path: docs/design/programs/durable-binding-and-ai-adapters.md
 
 active_pdca:
-  plan_path: docs/operations/debug-deploy/phase0-roadmap.md
+  plan_path: docs/design/programs/durable-binding-and-ai-adapters.md
   scope_level: program
   pdca_class: ""
 
 gate_status:
   current: pass
-  proposal: "Fill O-2 Backlog space/project and O-3 GitHub transfer target; then Bicep 0a"
-  last_decision: "Phase 0 agreed 2026-12-10; account boundaries documented"
-  last_decided_at: "2026-12-10"
+  proposal: "Deploy/verify Wave 1; set ANSWER_DRAFT_COMPOSER=azure_openai after AOAI ready"
+  last_decision: "Wave 1 Do landed in code (catalog Postgres + AOAI composer + credential refs)"
+  last_decided_at: "2026-12-12"
   conditions:
-    - "O-2 Backlog spaceKey/projectKey not chosen"
-    - "O-3 GitHub transfer target confirmation pending (recommend NPCdotcom/Sikuttar)"
-    - "infra/ Bicep not implemented"
+    - "L-Product reached (G1+G2+G3); pre-enterprise (Alterbooth Azure Go pending)"
+    - "Catalog still in-memory (process-local)"
+    - "Orphaned func-alterock-worker-dev / wk-dev (eastus Y1 share) pending cleanup"
+    - "Webhook query secret still allowed (Backlog UI has no HMAC secret field)"
+    - "SWA operator invites deferred until Alterbooth Azure Go"
+    - "Occasional stranded queue jobs need reclaim/requeue"
   gate_keeper: user
 
-last_gate_passed: "P6-operations-cancel-poison-job-check-pass"
+last_gate_passed: "P6-mvp-product"
 allowed_actions:
   - plan-record
   - plan-evaluate
@@ -46,7 +49,7 @@ lifecycle_plan:
   recommended_cursor_mode: ""
   requirements_depth: standard
   unit_scope: "debug-deploy-phase0"
-  notes: "MVP capability chain committed (695f904). Phase 0 = AlterBooth Azure deploy + Sikuttar debug ops. Agent has no live Azure/Backlog/GitHub session."
+  notes: "Phase 0: AlterBooth Azure + Sikuttar debug. O-3=NPCdotcom/Sikuttar. Prefer tenant/product seed + dummy company over full multi-company SaaS before deploy."
 
 git_policy:
   enabled: true

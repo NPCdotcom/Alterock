@@ -65,6 +65,9 @@ export const AnswerDraftViewSchema = z.object({
   updatedBy: z.string(),
   decidedBy: z.string().optional(),
   decisionNote: z.string().optional(),
+  composerMode: z.enum(["mock", "azure_openai"]).optional(),
+  promptVersion: z.string().optional(),
+  modelDeployment: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -403,7 +406,8 @@ export const ListOperationsInquiriesResponseSchema = z.object({
 });
 
 export const RetryPoisonJobRequestSchema = z.object({
-  actor: z.string().min(1),
+  /** Optional C1 override; server fills C2 service operator when omitted. */
+  actor: z.string().min(1).optional(),
   correlationId: z.string().min(1).optional(),
 });
 
@@ -425,3 +429,121 @@ export type ListOperationsInquiriesResponse = z.infer<
 >;
 export type RetryPoisonJobResponse = z.infer<typeof RetryPoisonJobResponseSchema>;
 export type CancelPoisonJobResponse = z.infer<typeof CancelPoisonJobResponseSchema>;
+
+export const CatalogTenantViewSchema = z.object({
+  tenantId: z.string().min(1),
+  displayName: z.string().min(1),
+  kind: z.enum(["production", "debug"]),
+  status: z.enum(["active", "disabled"]),
+});
+
+export const CatalogProductViewSchema = z.object({
+  productId: z.string().min(1),
+  tenantId: z.string().min(1),
+  displayName: z.string().min(1),
+  status: z.enum(["active", "disabled"]),
+  githubRepository: z.string().min(1).optional(),
+});
+
+export const CatalogBacklogAllowViewSchema = z.object({
+  allowId: z.string().min(1),
+  tenantId: z.string().min(1),
+  spaceKey: z.string().min(1),
+  projectKey: z.string().min(1),
+  productIds: z.array(z.string()),
+  githubRepository: z.string().min(1).optional(),
+  status: z.enum(["active", "disabled"]),
+});
+
+export const CatalogCredentialRefViewSchema = z.object({
+  credentialRefId: z.string().min(1),
+  tenantId: z.string().min(1),
+  kind: z.enum([
+    "backlog_api_key",
+    "backlog_webhook_secret",
+    "github_pat",
+    "azure_openai_key",
+  ]),
+  kvSecretName: z.string().min(1),
+  status: z.enum(["active", "disabled"]),
+});
+
+export const GetCatalogResponseSchema = z.object({
+  catalogId: z.string().min(1),
+  defaultTenantId: z.string().min(1),
+  tenants: z.array(CatalogTenantViewSchema),
+  products: z.array(CatalogProductViewSchema),
+  backlogProjectAllows: z.array(CatalogBacklogAllowViewSchema).default([]),
+  connectorCredentialRefs: z.array(CatalogCredentialRefViewSchema).default([]),
+});
+
+export const RegisterProductRequestSchema = z.object({
+  tenantId: z.string().min(1),
+  productId: z.string().min(1),
+  displayName: z.string().min(1),
+  githubRepository: z.string().min(1).optional(),
+  actor: z.string().min(1).optional(),
+});
+
+export const RegisterProductResponseSchema = z.object({
+  status: z.enum(["created", "updated"]),
+  product: CatalogProductViewSchema,
+  actor: z.string().min(1),
+});
+
+export const RegisterBacklogAllowRequestSchema = z.object({
+  tenantId: z.string().min(1),
+  spaceKey: z.string().min(1),
+  projectKey: z.string().min(1),
+  productIds: z.array(z.string()).optional(),
+  githubRepository: z.string().min(1).optional(),
+  actor: z.string().min(1).optional(),
+});
+
+export const RegisterBacklogAllowResponseSchema = z.object({
+  status: z.enum(["created", "updated"]),
+  allow: CatalogBacklogAllowViewSchema,
+  actor: z.string().min(1),
+});
+
+export const RegisterCredentialRefRequestSchema = z.object({
+  tenantId: z.string().min(1),
+  kind: z.enum([
+    "backlog_api_key",
+    "backlog_webhook_secret",
+    "github_pat",
+    "azure_openai_key",
+  ]),
+  kvSecretName: z.string().min(1),
+  actor: z.string().min(1).optional(),
+});
+
+export const RegisterCredentialRefResponseSchema = z.object({
+  status: z.enum(["created", "updated"]),
+  credentialRef: CatalogCredentialRefViewSchema,
+  actor: z.string().min(1),
+});
+
+export type CatalogTenantView = z.infer<typeof CatalogTenantViewSchema>;
+export type CatalogProductView = z.infer<typeof CatalogProductViewSchema>;
+export type CatalogBacklogAllowView = z.infer<typeof CatalogBacklogAllowViewSchema>;
+export type CatalogCredentialRefView = z.infer<
+  typeof CatalogCredentialRefViewSchema
+>;
+export type GetCatalogResponse = z.infer<typeof GetCatalogResponseSchema>;
+export type RegisterProductRequest = z.infer<typeof RegisterProductRequestSchema>;
+export type RegisterProductResponse = z.infer<
+  typeof RegisterProductResponseSchema
+>;
+export type RegisterBacklogAllowRequest = z.infer<
+  typeof RegisterBacklogAllowRequestSchema
+>;
+export type RegisterBacklogAllowResponse = z.infer<
+  typeof RegisterBacklogAllowResponseSchema
+>;
+export type RegisterCredentialRefRequest = z.infer<
+  typeof RegisterCredentialRefRequestSchema
+>;
+export type RegisterCredentialRefResponse = z.infer<
+  typeof RegisterCredentialRefResponseSchema
+>;

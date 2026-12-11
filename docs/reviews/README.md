@@ -1,16 +1,29 @@
 ---
 title: Reviews index
-updated: 2026-12-10
+updated: 2026-12-12
 ---
 
 # Reviews（P6 Check）
 
 PDCA Check 記録。個別ファイルが正本。計画は [`.agents/plans/`](../../.agents/plans/README.md)。
 
+## 2026-12-12
+
+| Review | Capability / 主題 |
+|--------|-------------------|
+| [mvp-g1-virtual-e2e-check](2026-12-12-mvp-g1-virtual-e2e-check.md) | Product MVP · G1 virtual E2E |
+| [mvp-g2-swa-auth-check](2026-12-12-mvp-g2-swa-auth-check.md) | Product MVP · G2 SWA auth/roles |
+| [mvp-g3-live-connectors-check](2026-12-12-mvp-g3-live-connectors-check.md) | Product MVP · G3 live connectors |
+
 ## 2026-12-10
 
 | Review | Capability / 主題 |
 |--------|-------------------|
+| [phase0b-host-wiring-check](2026-12-10-phase0b-host-wiring-check.md) | phase0 · host wiring |
+| [phase0d-live-webhook-check](2026-12-10-phase0d-live-webhook-check.md) | phase0 · live webhook |
+| [phase0d-ops-inquiry-check](2026-12-10-phase0d-ops-inquiry-check.md) | phase0 · ops inquiry 観測 |
+| [postgres-enable-check](2026-12-10-postgres-enable-check.md) | phase0 · Postgres enable |
+| [tenant-product-catalog-seed-check](2026-12-10-tenant-product-catalog-seed-check.md) | phase0 · tenant/product seed |
 | [operations-cancel-poison-job-check](2026-12-10-operations-cancel-poison-job-check.md) | operations-dashboard · poison cancel |
 | [operations-dashboard-list-retry-check](2026-12-10-operations-dashboard-list-retry-check.md) | operations-dashboard · list/retry |
 | [audit-append-list-by-inquiry-check](2026-12-10-audit-append-list-by-inquiry-check.md) | audit-and-operations |

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   cancelPoisonJobPath,
+  catalogPath,
+  fetchCatalog,
   fetchOperationsInquiries,
   operationsInquiriesPath,
   postCancelPoisonJob,
@@ -12,9 +14,15 @@ import {
 test("AC1 paths point to operations APIs", () => {
   assert.equal(operationsInquiriesPath(), "/api/operations/inquiries");
   assert.equal(
-    operationsInquiriesPath({ productId: "prod-a", focus: "attention" }),
-    "/api/operations/inquiries?productId=prod-a&focus=attention",
+    operationsInquiriesPath({
+      tenantId: "debug",
+      productId: "sikuttar",
+      focus: "attention",
+    }),
+    "/api/operations/inquiries?tenantId=debug&productId=sikuttar&focus=attention",
   );
+  assert.equal(catalogPath(), "/api/catalog");
+  assert.equal(catalogPath({ tenantId: "debug" }), "/api/catalog?tenantId=debug");
   assert.equal(
     retryPoisonJobPath("job-1"),
     "/api/operations/jobs/job-1/retry",
@@ -134,4 +142,46 @@ test("AC5 OperationsDashboardPanel is wired in App", async () => {
     fs.readFile(new URL("./App.tsx", import.meta.url), "utf8"),
   );
   assert.match(source, /OperationsDashboardPanel/);
+});
+
+test("AC5 fetchCatalog returns tenants/products", async () => {
+  const catalog = await fetchCatalog(undefined, async (input) => {
+    assert.equal(String(input), "/api/catalog");
+    return new Response(
+      JSON.stringify({
+        catalogId: "catalog-1",
+        defaultTenantId: "alterbooth",
+        tenants: [
+          {
+            tenantId: "alterbooth",
+            displayName: "Alterbooth",
+            kind: "production",
+            status: "active",
+          },
+          {
+            tenantId: "debug",
+            displayName: "Debug",
+            kind: "debug",
+            status: "active",
+          },
+        ],
+        products: [
+          {
+            productId: "sikuttar",
+            tenantId: "debug",
+            displayName: "Sikuttar",
+            status: "active",
+            githubRepository: "NPCdotcom/Sikuttar",
+          },
+        ],
+      }),
+      { status: 200 },
+    );
+  });
+  assert.equal(catalog.ok, true);
+  if (!catalog.ok) {
+    return;
+  }
+  assert.equal(catalog.body.tenants.length, 2);
+  assert.equal(catalog.body.products[0]?.productId, "sikuttar");
 });

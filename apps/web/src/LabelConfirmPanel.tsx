@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { Field } from './Field.tsx'
+import { t } from './i18n.ts'
+import { useLocale } from './LocaleContext.tsx'
 import {
   fetchInquiryLabels,
   postConfirmLabels,
@@ -6,8 +9,9 @@ import {
 } from './labelConfirmClient.ts'
 
 export function LabelConfirmPanel() {
+  const locale = useLocale()
   const [inquiryId, setInquiryId] = useState('')
-  const [actor, setActor] = useState('user:local')
+  const [actor, setActor] = useState('')
   const [view, setView] = useState<InquiryLabelsView | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -33,7 +37,7 @@ export function LabelConfirmPanel() {
     setMessage(null)
     const result = await postConfirmLabels({
       inquiryId: view.inquiryId,
-      actor: actor.trim() || 'user:local',
+      actor: actor.trim() || 'service:alterock-operator',
     })
     setBusy(false)
     if (!result.ok) {
@@ -41,54 +45,52 @@ export function LabelConfirmPanel() {
       return
     }
     setView(result.body.inquiry)
-    setMessage(`status=${result.body.status}`)
+    setMessage(t(locale, 'labelStatus', { status: result.body.status }))
   }
 
   return (
-    <section
-      style={{
-        marginTop: '3rem',
-        textAlign: 'left',
-        borderTop: '1px solid rgba(0,0,0,0.12)',
-        paddingTop: '1.5rem',
-      }}
-    >
-      <h2 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>Label confirmation</h2>
-      <p style={{ marginTop: 0, opacity: 0.8 }}>
-        Load a proposed inquiry and confirm its labels.
-      </p>
-      <div style={{ display: 'grid', gap: '0.75rem', maxWidth: 520 }}>
-        <label style={{ display: 'grid', gap: '0.25rem' }}>
-          Inquiry ID
+    <section className="panel">
+      <h2 className="panel__title">{t(locale, 'labelTitle')}</h2>
+      <p className="panel__lead">{t(locale, 'labelLead')}</p>
+      <div className="panel__grid">
+        <Field
+          label={t(locale, 'labelInquiryId')}
+          hint={t(locale, 'labelInquiryHint')}
+        >
           <input
             value={inquiryId}
             onChange={(event) => setInquiryId(event.target.value)}
-            placeholder="uuid"
-            style={{ padding: '0.5rem', font: 'inherit' }}
+            placeholder={t(locale, 'labelUuidPlaceholder')}
           />
-        </label>
-        <label style={{ display: 'grid', gap: '0.25rem' }}>
-          Actor
+        </Field>
+        <Field label={t(locale, 'labelActor')} hint={t(locale, 'opsActorHint')}>
           <input
             value={actor}
             onChange={(event) => setActor(event.target.value)}
-            style={{ padding: '0.5rem', font: 'inherit' }}
+            placeholder={t(locale, 'opsActorPlaceholder')}
           />
-        </label>
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
-          <button type="button" disabled={busy || !inquiryId.trim()} onClick={onLoad}>
-            Load
+        </Field>
+        <div className="panel__actions">
+          <button
+            type="button"
+            disabled={busy || !inquiryId.trim()}
+            onClick={onLoad}
+          >
+            {t(locale, 'labelLoad')}
           </button>
           <button
             type="button"
-            disabled={busy || !view || view.labelConfirmationStatus !== 'proposed'}
+            disabled={
+              busy || !view || view.labelConfirmationStatus !== 'proposed'
+            }
             onClick={onConfirm}
           >
-            Confirm labels
+            {t(locale, 'labelConfirm')}
           </button>
         </div>
       </div>
-      {message ? <p style={{ marginTop: '1rem' }}>{message}</p> : null}
+      {message ? <p className="panel__message">{message}</p> : null}
+      {!view ? <p className="panel__empty">{t(locale, 'labelEmpty')}</p> : null}
       {view ? (
         <div style={{ marginTop: '1rem' }}>
           <p>

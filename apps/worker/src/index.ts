@@ -10,6 +10,7 @@ import {
 } from "./ensure-github-link-handler.js";
 import { handleClassifyQueueMessage } from "./classify-queue-handler.js";
 import { runOutboxRelay } from "./outbox-relay.js";
+import { parseQueueMessage } from "./parse-queue-message.js";
 
 app.timer("driftScan", {
   schedule: "0 */30 * * * *",
@@ -35,7 +36,13 @@ app.storageQueue("classifyQueue", {
   queueName: "alterock-classify",
   connection: "AzureWebJobsStorage",
   handler: async (queueItem: unknown, context: InvocationContext): Promise<void> => {
-    const result = await handleClassifyQueueMessage(queueItem);
+    const message = parseQueueMessage<{
+      outboxId: string;
+      eventType: string;
+      schemaVersion: string;
+      inquiryId: string;
+    }>(queueItem);
+    const result = await handleClassifyQueueMessage(message);
     context.log("classify result", {
       kind: result.kind,
       inquiryId:
@@ -50,7 +57,7 @@ app.storageQueue("fetchCanonicalIssueQueue", {
   queueName: "alterock-fetch-canonical-issue",
   connection: "AzureWebJobsStorage",
   handler: async (queueItem: unknown, context: InvocationContext): Promise<void> => {
-    const message = queueItem as FetchCanonicalIssueQueueMessage;
+    const message = parseQueueMessage<FetchCanonicalIssueQueueMessage>(queueItem);
     const result = await handleFetchCanonicalIssueMessage(message);
     context.log("fetch-canonical-issue result", {
       jobId: message.jobId,
@@ -63,7 +70,7 @@ app.storageQueue("ensureGitHubLinkQueue", {
   queueName: "alterock-ensure-github-link",
   connection: "AzureWebJobsStorage",
   handler: async (queueItem: unknown, context: InvocationContext): Promise<void> => {
-    const message = queueItem as EnsureGitHubLinkQueueMessage;
+    const message = parseQueueMessage<EnsureGitHubLinkQueueMessage>(queueItem);
     const result = await handleEnsureGitHubLinkMessage(message);
     context.log("ensure-github-link result", {
       jobId: message.jobId,

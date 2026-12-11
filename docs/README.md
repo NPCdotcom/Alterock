@@ -1,27 +1,27 @@
 ---
 title: Alterock project documentation
-updated: 2026-12-10
+updated: 2026-12-12
 ---
 
 # Alterock — プロジェクトドキュメント
 
 製品ドキュメントの入口。キット運用の正本は [`.agents/docs/`](../.agents/docs/)（PM routing · memory · lifecycle 詳細）。
 
-**いま読むなら**: [`STATUS.md`](STATUS.md)（合意・実装・運用の一枚絵）
+**いま読むなら**: [`STATUS.md`](STATUS.md)
 
 ## 地図
 
 | Path | Purpose |
 |------|---------|
-| [STATUS.md](STATUS.md) | Capability × 実装到達 × 次アクション |
+| [STATUS.md](STATUS.md) | Capability × レイヤ到達 × 次アクション |
 | [project-state.yaml](project-state.yaml) | Phase / gate / scope（制御面） |
 | [design/product/charter.md](design/product/charter.md) | H0 プロダクト合意（`agreed`） |
-| [requirements/](requirements/) | P1 要求 · P2 要件 |
-| [design/](design/) | H0–H5 設計 |
-| [operations/](operations/) | 運用 · デプロイ · Phase 0 デバッグ到達 |
+| [requirements/](requirements/) | P1 要求 · P2 要件 · MVP 到達チェックリスト |
+| [design/](design/) | H0–H5 設計（一部 draft / ギャップ後回し） |
+| [operations/](operations/) | 運用 · Phase 0 デバッグ到達 |
 | [reviews/](reviews/) | P6 Check 記録 |
 | [glossary/](glossary/) | 用語 |
-| [adr/](adr/) | アーキテクチャ決定（0001–0005 accepted） |
+| [adr/](adr/) | アーキテクチャ決定（0001–0005） |
 | [INDEX.yaml](INDEX.yaml) | ターン用タグ索引（≤1 L3） |
 | [PROJECT_LIFECYCLE.md](PROJECT_LIFECYCLE.md) | P0–P6 / H0–H5（キット由来コピー） |
 | [LINEAR_PHASE_MAP.md](LINEAR_PHASE_MAP.md) | Linear ↔ P/H（任意） |
@@ -30,11 +30,12 @@ updated: 2026-12-10
 実装計画（PDCA）: [`.agents/plans/`](../.agents/plans/README.md)  
 Git: [`.agents/docs/GIT_WORKFLOW.md`](../.agents/docs/GIT_WORKFLOW.md)
 
-## 現状（要約）
+## 現状（要約 · 2026-12-12）
 
-- **合意**: Charter · MVP 要求 · inquiry-intake 要求/要件/設計 · Phase 0 運用方針
-- **コード**: Must/Should capability のローカル Do+Check が一通り記録済み（詳細は STATUS）
-- **次**: Phase 0 — AlterBooth Azure で見える + webhook 1 件（O-2/O-3 の人間確認待ち）
+- **到達**: L-Algo · L-Debug（Phase 0）· L-Product（G1+G2）· G3 live connectors
+- **企業接続前**: Alterbooth Azure Go / SWA 招待は保留 · catalog は in-memory
+- **次スライス（draft）**: [`design/programs/durable-binding-and-ai-adapters.md`](design/programs/durable-binding-and-ai-adapters.md)
+- **設計ギャップ**: STATUS §6 · design README — 本文は後回し可
 
 ## ルール
 

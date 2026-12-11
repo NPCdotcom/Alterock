@@ -1,10 +1,15 @@
 import {
+  backlogAllowSeedFromEnv,
+  ensureTenantProductCatalog,
+  EnvSecretValueLoader,
+  loadConnectorSecret,
   processEnsureGitHubLink,
   type EnsureGitHubLinkResult,
   type GitHubIssueWriter,
   type IntakeWorkerRepository,
 } from "@alterock/domain";
-import { MockGitHubIssueWriter } from "@alterock/connectors";
+import { createGitHubIssueWriterFromEnv } from "@alterock/connectors";
+import { createCatalogRepository } from "@alterock/persistence";
 import { getFetchCanonicalIssueDeps } from "./fetch-canonical-issue-handler.js";
 
 export type EnsureGitHubLinkQueueMessage = {
@@ -31,9 +36,28 @@ export async function getEnsureGitHubLinkDeps(): Promise<EnsureGitHubLinkHandler
     return defaultDeps;
   }
   const shared = await getFetchCanonicalIssueDeps();
+  const catalogCreated = await createCatalogRepository();
+  await ensureTenantProductCatalog({
+    repository: catalogCreated.repository,
+    backlogProjectAllows: backlogAllowSeedFromEnv(process.env),
+  });
+  const tenantId = process.env.TENANT_ID?.trim() || "alterbooth";
+  const secret = await loadConnectorSecret({
+    repository: catalogCreated.repository,
+    tenantId,
+    kind: "github_pat",
+    secrets: new EnvSecretValueLoader(process.env),
+  });
+  const github = createGitHubIssueWriterFromEnv(
+    process.env,
+    secret.kind === "loaded" ? { token: secret.value } : undefined,
+  );
+  console.log(
+    `github issue writer mode=${github.mode} credential=${secret.kind}`,
+  );
   defaultDeps = {
     repository: shared.repository,
-    github: new MockGitHubIssueWriter(),
+    github,
   };
   return defaultDeps;
 }

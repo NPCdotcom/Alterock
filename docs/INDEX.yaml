@@ -1,7 +1,7 @@
 # Product docs tag index — pick ≤1 L3 per turn (see .agents/docs/CONTEXT_TIERS.md).
 # Kit canon stays in .agents/docs/INDEX.yaml. This file indexes consumer docs/ only.
 version: 1
-updated: "2026-12-10"
+updated: "2026-12-12"
 
 docs:
   - path: docs/STATUS.md
@@ -20,6 +20,12 @@ docs:
     tier: L3
     tags: [requirements, P1, MVP, capability, priority]
     when: "MVP capability 一覧 · PR-xx · 優先度 Must/Should"
+    lines: 160
+
+  - path: docs/requirements/product-mvp/到達チェックリスト.md
+    tier: L3
+    tags: [requirements, MVP, checklist, gate, e2e, auth]
+    when: "Product MVP 到達判定 · G1/G2/G3 ゲート"
     lines: 160
 
   - path: docs/requirements/inquiry-intake/要求.md
@@ -58,11 +64,29 @@ docs:
     when: "Phase 0 デプロイ · webhook · 次の人間判断"
     lines: 200
 
+  - path: docs/design/programs/linking-integration-roadmap.md
+    tier: L3
+    tags: [design, linking, product, actor, github, integration]
+    when: "テナント·プロダクト·GitHub·実行者の結び付けロードマップ"
+    lines: 80
+
+  - path: docs/design/programs/durable-binding-and-ai-adapters.md
+    tier: L3
+    tags: [design, catalog, credential, openai, binding, adapter]
+    when: "catalog 永続 · 企業資格情報 · Azure OpenAI（agreed · Wave1 B-A+A-A）"
+    lines: 200
+
   - path: docs/operations/debug-deploy/account-boundaries.md
     tier: L3
     tags: [operations, accounts, secrets, azure, backlog, github]
     when: "アカウント境界 · エージェントが持てないセッション"
     lines: 120
+
+  - path: docs/operations/debug-deploy/azure-dev-personal.md
+    tier: L3
+    tags: [operations, phase0, azure, subscription, personal-free, naming]
+    when: "個人無料サブ alterock-dev-personal · O-1 識別子"
+    lines: 100
 
   - path: docs/glossary/README.md
     tier: L2

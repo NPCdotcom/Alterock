@@ -13,9 +13,13 @@
     "build": "pnpm -r run build",
     "test": "pnpm -r run test",
     "typecheck": "pnpm -r run typecheck",
-    "lint": "pnpm -r run lint"
+    "lint": "pnpm -r run lint",
+    "package:api": "node scripts/package-function-app.mjs api",
+    "package:worker": "node scripts/package-function-app.mjs worker",
+    "package:functions": "pnpm package:api && pnpm package:worker"
   },
   "devDependencies": {
+    "esbuild": "^0.25.12",
     "typescript": "^5.8.2"
   }
 }

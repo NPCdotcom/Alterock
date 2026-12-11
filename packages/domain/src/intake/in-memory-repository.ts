@@ -610,6 +610,29 @@ export class InMemoryIntakeRepository implements IntakeRepository, IntakeWorkerR
   }): Promise<IntakeJobRecord[]> {
     const limit = input.limit ?? 50;
     const leaseUntil = new Date(Date.parse(input.now) + input.leaseMs).toISOString();
+    const strandedCutoffMs = Date.parse(input.now) - 60_000;
+    for (const job of this.jobs.values()) {
+      if ((job.transportState ?? "pending") !== "delivered") {
+        continue;
+      }
+      if (job.state !== "queued" && job.state !== "retry_wait") {
+        continue;
+      }
+      if (job.attempts !== 0) {
+        continue;
+      }
+      if (Date.parse(job.updatedAt) > strandedCutoffMs) {
+        continue;
+      }
+      this.jobs.set(job.jobId, {
+        ...job,
+        transportState: "pending",
+        transportLeaseOwner: undefined,
+        transportLeaseUntil: undefined,
+        version: job.version + 1,
+        updatedAt: input.now,
+      });
+    }
     const claimed: IntakeJobRecord[] = [];
 
     const candidates = [...this.jobs.values()]

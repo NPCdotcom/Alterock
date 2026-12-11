@@ -11,23 +11,24 @@ updated: 2026-12-10
 
 ## 結論（先に）
 
-**把握していません（ログインセッション・資格情報としては）。**  
-エージェントはユーザーの Azure / Backlog / GitHub アカウントに **自動ログイン済みではありません**。知っているのは、リポジトリと会話で共有された **公開事実・方針** だけです。
+エージェントはユーザーの Azure / Backlog / GitHub に **常時ログイン済みではありません**。  
+ポータル操作はユーザー承認付きブラウザ／CLI の範囲のみ。秘密はリポジトリに載せない。
 
 ## 知っていること（非秘密 · リポジトリ / 会話由来）
 
 | 対象 | 把握内容 | 出典 |
 |------|----------|------|
-| GitHub Alterock | `https://github.com/NPCdotcom/Alterock` · local `main` ahead 1 (`695f904`) | git remote / commit |
+| GitHub Alterock | `https://github.com/NPCdotcom/Alterock` | git remote |
 | GitHub Sikuttar | `https://github.com/NPCdotcom/Sikuttar` · ローカル `D:\WorkSpaces\Sikuttar` | git remote / ファイル |
 | Sikuttar 性質 | Cloudflare 失敗談共有 · Backlog 未連携 | Sikuttar README / charter |
-| Azure 方針 | AlterBooth 文脈でリソース作成する想定 | ユーザー発言 2026-12-10 |
+| Azure Phase 0（当面） | 個人無料サブ **`alterock-dev-personal`** · ID `0b450a21-6112-4fde-a986-848296e92c0e` · ディレクトリ `npcdotcomgmail.onmicrosoft.com` · Japan East · `rg-alterock-dev` · 後で AlterBooth 移設可 | 2026-12-10 案 A · `azure-dev-personal.md` |
+| Azure 最終方針 | AlterBooth 配下が正。個人無料は **一時デバッグ境界** | ADR-0005 + O-1 更新 |
 | Backlog 方針 | ログイン済み · **ソリューション未作成** | ユーザー発言 |
 | スタック方針 | SWA · Functions · Postgres · Queue · Key Vault · Bicep | Alterock charter |
 
 ## 把握していないこと（例）
 
-- Azure サブスクリプション ID · テナント ID · ポータルのログイン Cookie
+- ポータルのログイン Cookie · パスワード
 - Backlog の space / project 実 ID · API キー · Webhook 秘密
 - GitHub PAT / App 秘密 · 組織の権限詳細（Code Owners 以外）
 - Key Vault 内シークレット · `.env` の中身（読むべきでもない）
@@ -54,6 +55,7 @@ updated: 2026-12-10
 ## 次にユーザー側で用意すると早いもの
 
 1. Azure: 使うサブスクリプション表示名（または ID）· リージョン確定
-2. Backlog: debug 用 `spaceKey` / `projectKey`（新規作成でも可）
-3. GitHub: 転記先を `NPCdotcom/Sikuttar` にするかの Yes/No
-4. （任意）`az account show` / `gh auth status` の結果を共有（秘密はマスク）
+2. Backlog: debug 用 `spaceKey` / `projectKey` → **済** `npcdotcom` / `SIKUTTAR`
+3. GitHub: 転記先 `NPCdotcom/Sikuttar`（O-3 確定）
+4. （次）Backlog プロジェクト webhook 登録（O-4 / 0d）
+5. （任意）`az account show` / `gh auth status` の結果を共有（秘密はマスク）

@@ -26,9 +26,9 @@ docs/requirements/
 
 ## 現在の成果物
 
-| Scope | P1 要求 | P2 要件 | 状態 |
+| Scope | P1 要求 | P2 要件 / 判定 | 状態 |
 |---|---|---|---|
-| Product MVP | [`product-mvp/要求.md`](product-mvp/要求.md) | capability ごとに分割 | agreed |
+| Product MVP | [`product-mvp/要求.md`](product-mvp/要求.md) | [`product-mvp/到達チェックリスト.md`](product-mvp/到達チェックリスト.md) | 要求 agreed · **L-Product 到達**（G1–G3） |
 | inquiry-intake | [`inquiry-intake/要求.md`](inquiry-intake/要求.md) | [`inquiry-intake/要件.md`](inquiry-intake/要件.md) | agreed |
 
 ## 推敲

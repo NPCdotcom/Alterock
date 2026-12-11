@@ -19,6 +19,7 @@ import {
   editAnswerDraft,
   generateAnswerDraft,
   submitAnswerDraft,
+  type AnswerDraftComposer,
   type AnswerDraftRecord,
   type AnswerDraftRepository,
   type AuditRepository,
@@ -32,6 +33,7 @@ export type AnswerDraftHandlerDeps = {
   inquiries: IntakeWorkerRepository;
   documents: KnowledgeDocumentRepository;
   generations: KnowledgeGenerationRepository;
+  composer?: AnswerDraftComposer;
   audits?: AuditRepository;
   now?: string;
 };
@@ -51,6 +53,9 @@ function toDraftView(draft: AnswerDraftRecord): AnswerDraftView {
     updatedBy: draft.updatedBy,
     decidedBy: draft.decidedBy,
     decisionNote: draft.decisionNote,
+    composerMode: draft.composerMode,
+    promptVersion: draft.promptVersion,
+    modelDeployment: draft.modelDeployment,
     createdAt: draft.createdAt,
     updatedAt: draft.updatedAt,
   });
@@ -105,6 +110,7 @@ export async function handleGenerateAnswerDraft(
     inquiryRepository: deps.inquiries,
     documentRepository: deps.documents,
     draftRepository: deps.drafts,
+    composer: deps.composer,
     now: deps.now,
   });
 

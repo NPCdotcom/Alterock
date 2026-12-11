@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { Field } from './Field.tsx'
+import { t } from './i18n.ts'
+import { useLocale } from './LocaleContext.tsx'
 import {
   fetchLatestAnswerDraft,
   patchEditAnswerDraft,
@@ -9,14 +12,15 @@ import {
 } from './answerDraftClient.ts'
 
 export function AnswerDraftPanel() {
+  const locale = useLocale()
   const [inquiryId, setInquiryId] = useState('')
-  const [actor, setActor] = useState('user:local')
+  const [actor, setActor] = useState('')
   const [titleEdit, setTitleEdit] = useState('')
   const [draft, setDraft] = useState<AnswerDraftView | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const actorValue = actor.trim() || 'user:local'
+  const actorValue = actor.trim() || 'service:alterock-operator'
   const editable = draft?.status === 'draft' || draft?.status === 'rejected'
   const canSubmit = draft?.status === 'draft' || draft?.status === 'rejected'
   const canReview = draft?.status === 'in_review'
@@ -35,7 +39,7 @@ export function AnswerDraftPanel() {
     }
     setDraft(result.body.draft)
     setTitleEdit(result.body.draft.title)
-    setMessage(`status=${result.body.status}`)
+    setMessage(t(locale, 'draftStatus', { status: result.body.status }))
   }
 
   async function onLoad() {
@@ -70,7 +74,7 @@ export function AnswerDraftPanel() {
     }
     setDraft(result.body.draft)
     setTitleEdit(result.body.draft.title)
-    setMessage(`status=${result.body.status}`)
+    setMessage(t(locale, 'draftStatus', { status: result.body.status }))
   }
 
   async function onSubmit() {
@@ -89,7 +93,7 @@ export function AnswerDraftPanel() {
       return
     }
     setDraft(result.body.draft)
-    setMessage(`status=${result.body.status}`)
+    setMessage(t(locale, 'draftStatus', { status: result.body.status }))
   }
 
   async function onReview(decision: 'approve' | 'reject') {
@@ -109,93 +113,102 @@ export function AnswerDraftPanel() {
       return
     }
     setDraft(result.body.draft)
-    setMessage(`status=${result.body.status}`)
+    setMessage(t(locale, 'draftStatus', { status: result.body.status }))
   }
 
   return (
-    <section
-      style={{
-        marginTop: '3rem',
-        textAlign: 'left',
-        borderTop: '1px solid rgba(0,0,0,0.12)',
-        paddingTop: '1.5rem',
-      }}
-    >
-      <h2 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>Answer draft</h2>
-      <p style={{ marginTop: 0, opacity: 0.8 }}>
-        Generate a draft from confirmed labels, then submit and approve or reject.
-      </p>
-      <div style={{ display: 'grid', gap: '0.75rem', maxWidth: 520 }}>
-        <label style={{ display: 'grid', gap: '0.25rem' }}>
-          Inquiry ID
+    <section className="panel">
+      <h2 className="panel__title">{t(locale, 'draftTitle')}</h2>
+      <p className="panel__lead">{t(locale, 'draftLead')}</p>
+      <div className="panel__grid">
+        <Field
+          label={t(locale, 'draftInquiryId')}
+          hint={t(locale, 'draftInquiryHint')}
+        >
           <input
             value={inquiryId}
             onChange={(event) => setInquiryId(event.target.value)}
-            placeholder="uuid"
-            style={{ padding: '0.5rem', font: 'inherit' }}
+            placeholder={t(locale, 'draftUuidPlaceholder')}
           />
-        </label>
-        <label style={{ display: 'grid', gap: '0.25rem' }}>
-          Actor
+        </Field>
+        <Field label={t(locale, 'draftActor')} hint={t(locale, 'opsActorHint')}>
           <input
             value={actor}
             onChange={(event) => setActor(event.target.value)}
-            style={{ padding: '0.5rem', font: 'inherit' }}
+            placeholder={t(locale, 'opsActorPlaceholder')}
           />
-        </label>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <button type="button" disabled={busy || !inquiryId.trim()} onClick={onGenerate}>
-            Generate
+        </Field>
+        <div className="panel__actions">
+          <button
+            type="button"
+            disabled={busy || !inquiryId.trim()}
+            onClick={onGenerate}
+          >
+            {t(locale, 'draftGenerate')}
           </button>
-          <button type="button" disabled={busy || !inquiryId.trim()} onClick={onLoad}>
-            Load latest
+          <button
+            type="button"
+            disabled={busy || !inquiryId.trim()}
+            onClick={onLoad}
+          >
+            {t(locale, 'draftLoadLatest')}
           </button>
-          <button type="button" disabled={busy || !draft || !canSubmit} onClick={onSubmit}>
-            Submit for review
+          <button
+            type="button"
+            disabled={busy || !draft || !canSubmit}
+            onClick={onSubmit}
+          >
+            {t(locale, 'draftSubmit')}
           </button>
           <button
             type="button"
             disabled={busy || !draft || !canReview}
             onClick={() => onReview('approve')}
           >
-            Approve
+            {t(locale, 'draftApprove')}
           </button>
           <button
             type="button"
             disabled={busy || !draft || !canReview}
             onClick={() => onReview('reject')}
           >
-            Reject
+            {t(locale, 'draftReject')}
           </button>
         </div>
         {draft ? (
-          <label style={{ display: 'grid', gap: '0.25rem' }}>
-            Title
+          <Field
+            label={t(locale, 'draftTitleField')}
+            hint={t(locale, 'draftTitleHint')}
+          >
             <input
               value={titleEdit}
               disabled={!editable || busy}
               onChange={(event) => setTitleEdit(event.target.value)}
-              style={{ padding: '0.5rem', font: 'inherit' }}
             />
-          </label>
+          </Field>
         ) : null}
         {draft && editable ? (
           <button
             type="button"
-            disabled={busy || !titleEdit.trim() || titleEdit.trim() === draft.title}
+            disabled={
+              busy || !titleEdit.trim() || titleEdit.trim() === draft.title
+            }
             onClick={onSaveTitle}
             style={{ justifySelf: 'start' }}
           >
-            Save title
+            {t(locale, 'draftSaveTitle')}
           </button>
         ) : null}
       </div>
-      {message ? <p style={{ marginTop: '1rem' }}>{message}</p> : null}
+      {message ? <p className="panel__message">{message}</p> : null}
+      {!draft ? <p className="panel__empty">{t(locale, 'draftEmpty')}</p> : null}
       {draft ? (
         <div style={{ marginTop: '1rem' }}>
           <p>
-            {draft.draftId} · {draft.status}
-            {draft.decidedBy ? ` · decidedBy=${draft.decidedBy}` : ''}
+            draftId: {draft.draftId} · {draft.status}
+            {draft.decidedBy
+              ? ` · ${t(locale, 'draftDecidedBy', { actor: draft.decidedBy })}`
+              : ''}
           </p>
           <p style={{ fontWeight: 600 }}>{draft.title}</p>
           <ul>

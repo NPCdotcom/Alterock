@@ -40,11 +40,56 @@ export type RetryPoisonJobResponse = {
   job: OperationsJobView;
 };
 
+export type CatalogTenant = {
+  tenantId: string;
+  displayName: string;
+  kind: "production" | "debug";
+  status: "active" | "disabled";
+};
+
+export type CatalogProduct = {
+  productId: string;
+  tenantId: string;
+  displayName: string;
+  status: "active" | "disabled";
+  githubRepository?: string;
+};
+
+export type GetCatalogResponse = {
+  catalogId: string;
+  defaultTenantId: string;
+  tenants: CatalogTenant[];
+  products: CatalogProduct[];
+};
+
+export function catalogPath(input?: { tenantId?: string }): string {
+  const params = new URLSearchParams();
+  if (input?.tenantId) {
+    params.set("tenantId", input.tenantId);
+  }
+  const query = params.toString();
+  return query ? `/api/catalog?${query}` : "/api/catalog";
+}
+
+export function registerProductPath(): string {
+  return "/api/catalog/products";
+}
+
+export type RegisterProductResponse = {
+  status: "created" | "updated";
+  product: CatalogProduct;
+  actor: string;
+};
+
 export function operationsInquiriesPath(input?: {
+  tenantId?: string;
   productId?: string;
   focus?: "all" | "attention";
 }): string {
   const params = new URLSearchParams();
+  if (input?.tenantId) {
+    params.set("tenantId", input.tenantId);
+  }
   if (input?.productId) {
     params.set("productId", input.productId);
   }
@@ -63,8 +108,29 @@ export function cancelPoisonJobPath(jobId: string): string {
   return `/api/operations/jobs/${encodeURIComponent(jobId)}/cancel`;
 }
 
+export async function fetchCatalog(
+  input?: { tenantId?: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<
+  | { ok: true; body: GetCatalogResponse }
+  | { ok: false; status: number; message: string }
+> {
+  const response = await fetchImpl(catalogPath(input));
+  const body = (await response.json()) as GetCatalogResponse & {
+    message?: string;
+  };
+  if (!response.ok) {
+    return {
+      ok: false,
+      status: response.status,
+      message: body.message ?? `GET catalog failed (${response.status})`,
+    };
+  }
+  return { ok: true, body };
+}
+
 export async function fetchOperationsInquiries(
-  input?: { productId?: string; focus?: "all" | "attention" },
+  input?: { tenantId?: string; productId?: string; focus?: "all" | "attention" },
   fetchImpl: typeof fetch = fetch,
 ): Promise<
   | { ok: true; body: ListOperationsInquiriesResponse }
@@ -84,8 +150,45 @@ export async function fetchOperationsInquiries(
   return { ok: true, body };
 }
 
+export async function postRegisterProduct(
+  input: {
+    tenantId: string;
+    productId: string;
+    displayName: string;
+    githubRepository?: string;
+    actor?: string;
+  },
+  fetchImpl: typeof fetch = fetch,
+): Promise<
+  | { ok: true; body: RegisterProductResponse }
+  | { ok: false; status: number; message: string }
+> {
+  const response = await fetchImpl(registerProductPath(), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      tenantId: input.tenantId,
+      productId: input.productId,
+      displayName: input.displayName,
+      githubRepository: input.githubRepository || undefined,
+      actor: input.actor || undefined,
+    }),
+  });
+  const body = (await response.json()) as RegisterProductResponse & {
+    message?: string;
+  };
+  if (!response.ok) {
+    return {
+      ok: false,
+      status: response.status,
+      message: body.message ?? `POST register product failed (${response.status})`,
+    };
+  }
+  return { ok: true, body };
+}
+
 export async function postRetryPoisonJob(
-  input: { jobId: string; actor: string },
+  input: { jobId: string; actor?: string },
   fetchImpl: typeof fetch = fetch,
 ): Promise<
   | { ok: true; body: RetryPoisonJobResponse }
@@ -94,7 +197,9 @@ export async function postRetryPoisonJob(
   const response = await fetchImpl(retryPoisonJobPath(input.jobId), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ actor: input.actor }),
+    body: JSON.stringify({
+      ...(input.actor?.trim() ? { actor: input.actor.trim() } : {}),
+    }),
   });
   const body = (await response.json()) as RetryPoisonJobResponse & {
     message?: string;
@@ -115,7 +220,7 @@ export type CancelPoisonJobResponse = {
 };
 
 export async function postCancelPoisonJob(
-  input: { jobId: string; actor: string },
+  input: { jobId: string; actor?: string },
   fetchImpl: typeof fetch = fetch,
 ): Promise<
   | { ok: true; body: CancelPoisonJobResponse }
@@ -124,7 +229,9 @@ export async function postCancelPoisonJob(
   const response = await fetchImpl(cancelPoisonJobPath(input.jobId), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ actor: input.actor }),
+    body: JSON.stringify({
+      ...(input.actor?.trim() ? { actor: input.actor.trim() } : {}),
+    }),
   });
   const body = (await response.json()) as CancelPoisonJobResponse & {
     message?: string;

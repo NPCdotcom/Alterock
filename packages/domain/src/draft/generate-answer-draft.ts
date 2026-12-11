@@ -5,7 +5,10 @@ import {
   searchDocumentsForInquiry,
 } from "../retrieval/search-documents-by-labels.js";
 import type { KnowledgeDocumentRepository } from "../retrieval/types.js";
-import { composeDraftSegments } from "./compose-draft-segments.js";
+import {
+  MockAnswerDraftComposer,
+  type AnswerDraftComposer,
+} from "./answer-draft-composer.js";
 import type { AnswerDraftRecord, AnswerDraftRepository } from "./types.js";
 
 export type GenerateAnswerDraftResult =
@@ -21,6 +24,7 @@ export async function generateAnswerDraft(input: {
   documentRepository: KnowledgeDocumentRepository;
   generationRepository: KnowledgeGenerationRepository;
   draftRepository: AnswerDraftRepository;
+  composer?: AnswerDraftComposer;
   homeId?: string;
   limit?: number;
   now?: string;
@@ -73,7 +77,8 @@ export async function generateAnswerDraft(input: {
     };
   }
 
-  const segments = composeDraftSegments({
+  const composer = input.composer ?? new MockAnswerDraftComposer();
+  const composed = await composer.compose({
     inquiry,
     hits: search.hits,
   });
@@ -83,10 +88,13 @@ export async function generateAnswerDraft(input: {
     tenantId: inquiry.tenantId,
     status: "draft",
     title: `Re: ${inquiry.title}`,
-    segments,
+    segments: composed.segments,
     searchCriteriaLabelKeys: [...search.criteria.labelKeys],
     createdBy: existing?.createdBy ?? input.actor.trim(),
     updatedBy: input.actor.trim(),
+    composerMode: composed.composerMode,
+    promptVersion: composed.promptVersion,
+    modelDeployment: composed.modelDeployment,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
   };

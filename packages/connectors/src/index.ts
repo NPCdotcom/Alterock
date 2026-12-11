@@ -14,6 +14,20 @@ export {
 } from "./github-answer-reflector.js";
 export { MockGitHubIssueWriter } from "./github-issue-writer.js";
 export {
+  LiveBacklogIssueReader,
+  type LiveBacklogIssueReaderOptions,
+} from "./live-backlog-issue-reader.js";
+export {
+  LiveGitHubIssueWriter,
+  type LiveGitHubIssueWriterOptions,
+} from "./live-github-issue-writer.js";
+export {
+  createBacklogIssueReaderFromEnv,
+  createGitHubIssueWriterFromEnv,
+  resolveConnectorMode,
+  type ConnectorMode,
+} from "./create-connectors-from-env.js";
+export {
   AzureJobQueueTransport,
   createAzureJobQueueTransport,
   createAzureJobQueueTransportFromEnv,

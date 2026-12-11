@@ -26,6 +26,7 @@ coverage/
 .turbo/
 *.tsbuildinfo
 .azure/
+.deploy/
 local.settings.json
 .vscode/*.log
 

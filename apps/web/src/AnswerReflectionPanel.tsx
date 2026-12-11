@@ -1,4 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useAuth } from './AuthContext.tsx'
+import { Field } from './Field.tsx'
+import { t } from './i18n.ts'
+import { useLocale } from './LocaleContext.tsx'
 import {
   fetchLatestAnswerReflection,
   postReflectAnswerDraft,
@@ -6,15 +10,29 @@ import {
 } from './answerReflectionClient.ts'
 
 export function AnswerReflectionPanel() {
+  const locale = useLocale()
+  const auth = useAuth()
   const [draftId, setDraftId] = useState('')
-  const [actor, setActor] = useState('user:local')
-  const [reflection, setReflection] = useState<AnswerReflectionView | null>(null)
+  const [actor, setActor] = useState('')
+  const [reflection, setReflection] = useState<AnswerReflectionView | null>(
+    null,
+  )
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const actorValue = actor.trim() || 'user:local'
+  useEffect(() => {
+    if (!auth.suggestedActor) return
+    setActor((current) => (current.trim() ? current : auth.suggestedActor!))
+  }, [auth.suggestedActor])
+
+  const actorValue = actor.trim() || 'service:alterock-operator'
+  const canReflect = auth.canApproveReflect || !auth.principal
 
   async function onReflect() {
+    if (auth.principal && !auth.canApproveReflect) {
+      setMessage(t(locale, 'authNeedApprover'))
+      return
+    }
     setBusy(true)
     setMessage(null)
     const result = await postReflectAnswerDraft({
@@ -28,7 +46,7 @@ export function AnswerReflectionPanel() {
       return
     }
     setReflection(result.body.reflection)
-    setMessage(`status=${result.body.status}`)
+    setMessage(t(locale, 'reflectionStatus', { status: result.body.status }))
   }
 
   async function onLoad() {
@@ -45,64 +63,78 @@ export function AnswerReflectionPanel() {
   }
 
   return (
-    <section
-      style={{
-        marginTop: '3rem',
-        textAlign: 'left',
-        borderTop: '1px solid rgba(0,0,0,0.12)',
-        paddingTop: '1.5rem',
-      }}
-    >
-      <h2 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>Answer reflection</h2>
-      <p style={{ marginTop: 0, opacity: 0.8 }}>
-        Reflect an approved draft to Backlog, or load the latest reflection record.
-      </p>
-      <div style={{ display: 'grid', gap: '0.75rem', maxWidth: 520 }}>
-        <label style={{ display: 'grid', gap: '0.25rem' }}>
-          Draft ID
+    <section className="panel">
+      <h2 className="panel__title">{t(locale, 'reflectionTitle')}</h2>
+      <p className="panel__lead">{t(locale, 'reflectionLead')}</p>
+      <div className="panel__grid">
+        <Field
+          label={t(locale, 'reflectionDraftId')}
+          hint={t(locale, 'reflectionDraftHint')}
+        >
           <input
             value={draftId}
             onChange={(event) => setDraftId(event.target.value)}
-            placeholder="uuid"
-            style={{ padding: '0.5rem', font: 'inherit' }}
+            placeholder={t(locale, 'reflectionUuidPlaceholder')}
           />
-        </label>
-        <label style={{ display: 'grid', gap: '0.25rem' }}>
-          Actor
+        </Field>
+        <Field
+          label={t(locale, 'reflectionActor')}
+          hint={t(locale, 'opsActorHint')}
+        >
           <input
             value={actor}
             onChange={(event) => setActor(event.target.value)}
-            style={{ padding: '0.5rem', font: 'inherit' }}
+            placeholder={t(locale, 'opsActorPlaceholder')}
           />
-        </label>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <button type="button" disabled={busy || !draftId.trim()} onClick={onReflect}>
-            Reflect to Backlog
+        </Field>
+        {auth.principal && !auth.canApproveReflect ? (
+          <p className="panel__message">{t(locale, 'authNeedApprover')}</p>
+        ) : null}
+        <div className="panel__actions">
+          <button
+            type="button"
+            disabled={busy || !draftId.trim() || !canReflect}
+            onClick={onReflect}
+          >
+            {t(locale, 'reflectionReflect')}
           </button>
-          <button type="button" disabled={busy || !draftId.trim()} onClick={onLoad}>
-            Load latest
+          <button
+            type="button"
+            disabled={busy || !draftId.trim()}
+            onClick={onLoad}
+          >
+            {t(locale, 'reflectionLoadLatest')}
           </button>
         </div>
       </div>
-      {message ? <p style={{ marginTop: '1rem' }}>{message}</p> : null}
+      {message ? <p className="panel__message">{message}</p> : null}
+      {!reflection ? (
+        <p className="panel__empty">{t(locale, 'reflectionEmpty')}</p>
+      ) : null}
       {reflection ? (
         <div style={{ marginTop: '1rem' }}>
           <p>
-            {reflection.reflectionId} · {reflection.status} · attempts=
-            {reflection.attemptCount}
+            {reflection.reflectionId} · {reflection.status} ·{' '}
+            {t(locale, 'reflectionAttempts', {
+              count: reflection.attemptCount,
+            })}
             {reflection.externalCommentId
-              ? ` · comment=${reflection.externalCommentId}`
+              ? ` · ${t(locale, 'reflectionComment', {
+                  id: reflection.externalCommentId,
+                })}`
               : ''}
           </p>
           {reflection.lastError ? (
-            <p style={{ color: '#8a1f11' }}>error: {reflection.lastError}</p>
+            <p style={{ color: '#8a1f11' }}>
+              {t(locale, 'reflectionError', { error: reflection.lastError })}
+            </p>
           ) : null}
           <pre
             style={{
               whiteSpace: 'pre-wrap',
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
               fontSize: '0.85rem',
-              background: 'rgba(0,0,0,0.04)',
+              background: 'var(--code-bg)',
               padding: '0.75rem',
             }}
           >

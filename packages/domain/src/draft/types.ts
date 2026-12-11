@@ -25,6 +25,10 @@ export type AnswerDraftRecord = {
   updatedBy: string;
   decidedBy?: string;
   decisionNote?: string;
+  /** Composer provenance (Charter §B.8). */
+  composerMode?: "mock" | "azure_openai";
+  promptVersion?: string;
+  modelDeployment?: string;
   createdAt: string;
   updatedAt: string;
 };

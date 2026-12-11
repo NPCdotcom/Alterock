@@ -1,11 +1,19 @@
 import {
+  backlogAllowSeedFromEnv,
+  ensureTenantProductCatalog,
+  EnvSecretValueLoader,
+  loadConnectorSecret,
   processFetchCanonicalIssue,
+  type BacklogIssueReader,
   type FetchCanonicalIssueResult,
   type IntakeWorkerRepository,
-  type BacklogIssueReader,
 } from "@alterock/domain";
-import { MockBacklogIssueReader } from "@alterock/connectors";
-import { createIntakeRepository, type IntakeStore } from "@alterock/persistence";
+import { createBacklogIssueReaderFromEnv } from "@alterock/connectors";
+import {
+  createCatalogRepository,
+  createIntakeRepository,
+  type IntakeStore,
+} from "@alterock/persistence";
 
 export type FetchCanonicalIssueQueueMessage = {
   jobId: string;
@@ -27,9 +35,30 @@ export async function bootstrapFetchCanonicalIssueDeps(input?: {
   const created = await createIntakeRepository({
     databaseUrl: input?.databaseUrl,
   });
+  const catalogCreated = await createCatalogRepository({
+    databaseUrl: input?.databaseUrl,
+  });
+  await ensureTenantProductCatalog({
+    repository: catalogCreated.repository,
+    backlogProjectAllows: backlogAllowSeedFromEnv(process.env),
+  });
+  const tenantId = process.env.TENANT_ID?.trim() || "alterbooth";
+  const secret = await loadConnectorSecret({
+    repository: catalogCreated.repository,
+    tenantId,
+    kind: "backlog_api_key",
+    secrets: new EnvSecretValueLoader(process.env),
+  });
+  const backlog = createBacklogIssueReaderFromEnv(
+    process.env,
+    secret.kind === "loaded" ? { apiKey: secret.value } : undefined,
+  );
+  console.log(
+    `backlog issue reader mode=${backlog.mode} credential=${secret.kind}`,
+  );
   const deps: FetchCanonicalIssueHandlerDeps = {
     repository: created.repository as IntakeStore,
-    backlog: new MockBacklogIssueReader(),
+    backlog,
   };
   defaultDeps = deps;
   return deps;

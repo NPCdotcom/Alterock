@@ -18,10 +18,12 @@ sources:
 
 ## Decision
 
-- Phase 0 のデプロイ先は **AlterBooth 側 Azure** を正とする。
-- デバッグ対象プロダクト運用は **Sikuttar** を推奨境界とする（GitHub 転送先確認は O-3）。
+- Phase 0 の最終デプロイ先は **AlterBooth 側 Azure** を正とする。
+- **当面（2026-12-10）**: AlterBooth サブが無いため、個人無料/クレジット サブ **`alterock-dev-personal`** で Phase 0 を開始する（O-1 案 A）。Bicep パラメータ差し替えで後から AlterBooth へ移設する。
+- デバッグ対象プロダクト運用は **Sikuttar** を推奨境界とする（GitHub 転送先は O-3 確定）。
 - エージェントはライブ Azure / Backlog / GitHub セッションを持たない。秘密は MI / Key Vault、人の確認ゲートを通す。
 - 目標は **Azure 上で見える + ライブ webhook 1 件**。
+- 識別子の正本: `docs/operations/debug-deploy/azure-dev-personal.md`
 
 ## Consequences
 
@@ -46,5 +48,5 @@ sources:
 
 ## Open questions
 
-- O-2 Backlog spaceKey/projectKey の確定値
-- O-3 の明示 Yes/No（推奨: NPCdotcom/Sikuttar）
+- O-2 Backlog spaceKey/projectKey → 確定 `npcdotcom` / `SIKUTTAR`（2026-12-10）
+- AlterBooth サブ準備後の移設タイミング

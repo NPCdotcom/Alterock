@@ -1,7 +1,9 @@
 import type { Pool, PoolClient } from "pg";
 import { ANSWER_DRAFT_SCHEMA_SQL } from "./answer-draft-schema.js";
 
-export type AnswerDraftMigrationId = "2026-12-10-ensure-answer-drafts-table";
+export type AnswerDraftMigrationId =
+  | "2026-12-10-ensure-answer-drafts-table"
+  | "2026-12-12-answer-draft-composer-provenance";
 
 export type AnswerDraftMigration = {
   id: AnswerDraftMigrationId;
@@ -57,10 +59,46 @@ async function ensureAnswerDraftsTable(client: Pool | PoolClient): Promise<void>
   await client.query(ANSWER_DRAFT_SCHEMA_SQL);
 }
 
+async function listColumns(
+  client: Pool | PoolClient,
+  tableName: string,
+): Promise<Set<string>> {
+  const result = await client.query<{ column_name: string }>(
+    `SELECT column_name FROM information_schema.columns WHERE table_name = $1`,
+    [tableName],
+  );
+  return new Set(result.rows.map((row) => row.column_name));
+}
+
+async function ensureComposerProvenanceColumns(
+  client: Pool | PoolClient,
+): Promise<void> {
+  if (!(await tableExists(client, "answer_drafts"))) {
+    await client.query(ANSWER_DRAFT_SCHEMA_SQL);
+    return;
+  }
+  const columns = await listColumns(client, "answer_drafts");
+  if (!columns.has("composer_mode")) {
+    await client.query(`ALTER TABLE answer_drafts ADD COLUMN composer_mode TEXT`);
+  }
+  if (!columns.has("prompt_version")) {
+    await client.query(`ALTER TABLE answer_drafts ADD COLUMN prompt_version TEXT`);
+  }
+  if (!columns.has("model_deployment")) {
+    await client.query(
+      `ALTER TABLE answer_drafts ADD COLUMN model_deployment TEXT`,
+    );
+  }
+}
+
 export const ANSWER_DRAFT_MIGRATIONS: AnswerDraftMigration[] = [
   {
     id: "2026-12-10-ensure-answer-drafts-table",
     up: ensureAnswerDraftsTable,
+  },
+  {
+    id: "2026-12-12-answer-draft-composer-provenance",
+    up: ensureComposerProvenanceColumns,
   },
 ];
 

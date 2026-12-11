@@ -11,6 +11,9 @@ CREATE TABLE IF NOT EXISTS answer_drafts (
   updated_by TEXT NOT NULL,
   decided_by TEXT,
   decision_note TEXT,
+  composer_mode TEXT,
+  prompt_version TEXT,
+  model_deployment TEXT,
   created_at TIMESTAMPTZ NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL
 );

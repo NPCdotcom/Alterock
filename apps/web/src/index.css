@@ -1,52 +1,62 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
+:root,
+:root[data-theme='light'] {
+  --text: #4f5663;
+  --text-h: #151821;
+  --bg: #f7f5f1;
+  --bg-outer: #ebe7e0;
+  --border: #d9d4cb;
+  --code-bg: #ebe6dc;
+  --accent: #0f6e6a;
+  --accent-bg: rgba(15, 110, 106, 0.12);
+  --accent-border: rgba(15, 110, 106, 0.45);
+  --social-bg: rgba(235, 230, 220, 0.55);
   --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+    rgba(21, 24, 33, 0.08) 0 10px 15px -3px,
+    rgba(21, 24, 33, 0.04) 0 4px 6px -2px;
+  /* Prefer JP system faces so CJK never falls through Latin-only metrics. */
+  --sans:
+    'IBM Plex Sans', 'Noto Sans JP', 'Segoe UI', 'Hiragino Sans',
+    'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
+  --heading:
+    'IBM Plex Sans', 'Noto Sans JP', 'Segoe UI', 'Hiragino Sans',
+    'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
+  --mono:
+    'IBM Plex Mono', ui-monospace, Consolas, 'MS Gothic', monospace;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
+  font-family: var(--sans);
+  font-size: 18px;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  color-scheme: light;
   color: var(--text);
   background: var(--bg);
-  font-synthesis: none;
+  font-synthesis: weight style;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
+:root[data-theme='dark'] {
+  --text: #a7b0bf;
+  --text-h: #eef2f7;
+  --bg: #12151c;
+  --bg-outer: #0c0e13;
+  --border: #2a3140;
+  --code-bg: #1b2130;
+  --accent: #4db6b0;
+  --accent-bg: rgba(77, 182, 176, 0.16);
+  --accent-border: rgba(77, 182, 176, 0.5);
+  --social-bg: rgba(27, 33, 48, 0.65);
+  --shadow:
+    rgba(0, 0, 0, 0.45) 0 10px 15px -3px, rgba(0, 0, 0, 0.28) 0 4px 6px -2px;
+  color-scheme: dark;
+}
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+@media (max-width: 1024px) {
+  :root,
+  :root[data-theme='light'],
+  :root[data-theme='dark'] {
+    font-size: 16px;
   }
 }
 
@@ -55,44 +65,55 @@
   max-width: 100%;
   margin: 0 auto;
   text-align: center;
-  border-inline: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  min-height: 100vh;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  background: var(--bg);
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
+  background: var(--bg-outer);
 }
 
 h1,
 h2 {
   font-family: var(--heading);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-h);
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-break: strict;
 }
 
 h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
+  /* clamp avoids huge fixed px + negative tracking that breaks JP in Opera GX */
+  font-size: clamp(1.75rem, 4.2vw + 1rem, 2.75rem);
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  margin: 1.25rem 0;
+  max-width: 100%;
 }
+
+:lang(en) h1 {
+  letter-spacing: -0.02em;
+}
+
 h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
+  font-size: clamp(1.15rem, 1.2vw + 0.9rem, 1.5rem);
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  margin: 0 0 0.5rem;
 }
+
 p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 code,
@@ -108,4 +129,32 @@ code {
   line-height: 135%;
   padding: 4px 8px;
   background: var(--code-bg);
+}
+
+.app-shell {
+  font-family: var(--sans);
+  padding: 2.5rem 2rem 3rem;
+  max-width: 720px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.app-kicker {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  font-size: 0.85rem;
+}
+
+.app-meta {
+  margin: 1.25rem 0 2rem;
+  padding-left: 1.2rem;
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    padding: 1.5rem 1rem 2rem;
+  }
 }

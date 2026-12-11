@@ -73,6 +73,57 @@ export {
 export type { ClassifyInquiryResult } from "./classify/process-classify-inquiry.js";
 export { confirmInquiryLabels } from "./classify/confirm-inquiry-labels.js";
 export type { ConfirmInquiryLabelsResult } from "./classify/confirm-inquiry-labels.js";
+export {
+  ensureTenantProductCatalog,
+  listCatalogProducts,
+  listCatalogTenants,
+} from "./catalog/ensure-tenant-product-catalog.js";
+export type { EnsureTenantProductCatalogResult } from "./catalog/ensure-tenant-product-catalog.js";
+export { InMemoryTenantProductCatalogRepository } from "./catalog/in-memory-catalog-repository.js";
+export { registerProduct } from "./catalog/register-product.js";
+export type {
+  RegisterProductInput,
+  RegisterProductResult,
+} from "./catalog/register-product.js";
+export { registerBacklogProjectAllow } from "./catalog/register-backlog-allow.js";
+export type { RegisterBacklogAllowResult } from "./catalog/register-backlog-allow.js";
+export { registerConnectorCredentialRef } from "./catalog/register-credential-ref.js";
+export type { RegisterCredentialRefResult } from "./catalog/register-credential-ref.js";
+export { resolveCatalogScope } from "./catalog/resolve-catalog-scope.js";
+export type { ResolveCatalogScopeResult } from "./catalog/resolve-catalog-scope.js";
+export {
+  EnvSecretValueLoader,
+  loadConnectorSecret,
+  resolveCredentialRef,
+} from "./catalog/resolve-credential-ref.js";
+export type {
+  LoadConnectorSecretResult,
+  ResolveCredentialRefResult,
+  SecretValueLoader,
+} from "./catalog/resolve-credential-ref.js";
+export {
+  buildIntakeRuntimeConfigFromCatalog,
+  resolveIntakeRoutingFromCatalog,
+} from "./catalog/resolve-intake-routing-from-catalog.js";
+export type { ResolveIntakeRoutingFromCatalogResult } from "./catalog/resolve-intake-routing-from-catalog.js";
+export {
+  backlogAllowSeedFromEnv,
+  DEFAULT_BACKLOG_ALLOW_SEED,
+  DEFAULT_PRODUCT_SEED,
+  DEFAULT_TENANT_SEED,
+} from "./catalog/seed-default-catalog.js";
+export type {
+  BacklogProjectAllowRecord,
+  CatalogEntityStatus,
+  CatalogScope,
+  ConnectorCredentialRefRecord,
+  CredentialKind,
+  ProductRecord,
+  TenantKind,
+  TenantProductCatalogRepository,
+  TenantProductCatalogSnapshot,
+  TenantRecord,
+} from "./catalog/types.js";
 export { CatalogLabelAssigner } from "./taxonomy/catalog-label-assigner.js";
 export {
   ensureTaxonomyCatalog,
@@ -120,6 +171,18 @@ export type {
   LabelSearchHit,
   LabelSearchResult,
 } from "./retrieval/types.js";
+export {
+  AzureOpenAIDraftComposer,
+  createAnswerDraftComposerFromEnv,
+  MockAnswerDraftComposer,
+  resolveAnswerDraftComposerMode,
+} from "./draft/answer-draft-composer.js";
+export type {
+  AnswerDraftComposer,
+  AnswerDraftComposerMode,
+  ComposeAnswerDraftInput,
+  ComposeAnswerDraftResult,
+} from "./draft/answer-draft-composer.js";
 export { generateAnswerDraft } from "./draft/generate-answer-draft.js";
 export type { GenerateAnswerDraftResult } from "./draft/generate-answer-draft.js";
 export { editAnswerDraft } from "./draft/edit-answer-draft.js";
@@ -167,6 +230,10 @@ export { retryPoisonJob } from "./operations/retry-poison-job.js";
 export type { RetryPoisonJobResult } from "./operations/retry-poison-job.js";
 export { cancelPoisonJob } from "./operations/cancel-poison-job.js";
 export type { CancelPoisonJobResult } from "./operations/cancel-poison-job.js";
+export {
+  DEFAULT_SERVICE_OPERATOR_ACTOR,
+  resolveActor,
+} from "./operations/resolve-actor.js";
 export type {
   OperationsAttention,
   OperationsFocus,
@@ -239,6 +306,8 @@ export type {
 export { InMemoryIntakeRepository } from "./intake/in-memory-repository.js";
 export { resolveSourceRouting } from "./intake/resolve-source-routing.js";
 export { validateSourceEvent } from "./intake/validate-source-event.js";
+export { normalizeBacklogWebhook } from "./intake/normalize-backlog-webhook.js";
+export type { NormalizeBacklogWebhookResult } from "./intake/normalize-backlog-webhook.js";
 export type { FetchCanonicalIssueResult } from "./intake/fetch-canonical-issue.js";
 export type { EnsureGitHubLinkResult } from "./intake/ensure-github-link.js";
 export {

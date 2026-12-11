@@ -1437,6 +1437,23 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
   }): Promise<IntakeJobRecord[]> {
     const limit = input.limit ?? 50;
     const leaseUntil = new Date(Date.parse(input.now) + input.leaseMs).toISOString();
+    // Re-queue jobs that were marked delivered but never claimed by a worker.
+    const strandedCutoff = new Date(
+      Date.parse(input.now) - 60_000,
+    ).toISOString();
+    await this.pool.query(
+      `UPDATE intake_jobs
+       SET transport_state = 'pending',
+           transport_lease_owner = NULL,
+           transport_lease_until = NULL,
+           version = version + 1,
+           updated_at = $1::timestamptz
+       WHERE COALESCE(transport_state, 'pending') = 'delivered'
+         AND state IN ('queued', 'retry_wait')
+         AND attempts = 0
+         AND updated_at <= $2::timestamptz`,
+      [input.now, strandedCutoff],
+    );
     const candidates = await this.listJobsForTransport({
       now: input.now,
       limit,

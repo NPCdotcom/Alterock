@@ -18,6 +18,9 @@ type DraftRow = {
   updated_by: string;
   decided_by: string | null;
   decision_note: string | null;
+  composer_mode: "mock" | "azure_openai" | null;
+  prompt_version: string | null;
+  model_deployment: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 };
@@ -62,6 +65,9 @@ function mapDraft(row: DraftRow): AnswerDraftRecord {
     updatedBy: row.updated_by,
     decidedBy: row.decided_by ?? undefined,
     decisionNote: row.decision_note ?? undefined,
+    composerMode: row.composer_mode ?? undefined,
+    promptVersion: row.prompt_version ?? undefined,
+    modelDeployment: row.model_deployment ?? undefined,
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   };
@@ -97,9 +103,11 @@ export class PostgresAnswerDraftRepository implements AnswerDraftRepository {
       `INSERT INTO answer_drafts (
          draft_id, inquiry_id, tenant_id, status, title, segments,
          search_criteria_label_keys, created_by, updated_by, decided_by,
-         decision_note, created_at, updated_at
+         decision_note, composer_mode, prompt_version, model_deployment,
+         created_at, updated_at
        ) VALUES (
-         $1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9,$10,$11,$12::timestamptz,$13::timestamptz
+         $1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9,$10,$11,$12,$13,$14,
+         $15::timestamptz,$16::timestamptz
        )
        RETURNING *`,
       [
@@ -114,6 +122,9 @@ export class PostgresAnswerDraftRepository implements AnswerDraftRepository {
         draft.updatedBy,
         draft.decidedBy ?? null,
         draft.decisionNote ?? null,
+        draft.composerMode ?? null,
+        draft.promptVersion ?? null,
+        draft.modelDeployment ?? null,
         draft.createdAt,
         draft.updatedAt,
       ],
@@ -131,7 +142,10 @@ export class PostgresAnswerDraftRepository implements AnswerDraftRepository {
            updated_by = $6,
            decided_by = $7,
            decision_note = $8,
-           updated_at = $9::timestamptz
+           composer_mode = $9,
+           prompt_version = $10,
+           model_deployment = $11,
+           updated_at = $12::timestamptz
        WHERE draft_id = $1
        RETURNING *`,
       [
@@ -143,6 +157,9 @@ export class PostgresAnswerDraftRepository implements AnswerDraftRepository {
         draft.updatedBy,
         draft.decidedBy ?? null,
         draft.decisionNote ?? null,
+        draft.composerMode ?? null,
+        draft.promptVersion ?? null,
+        draft.modelDeployment ?? null,
         draft.updatedAt,
       ],
     );

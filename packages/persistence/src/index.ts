@@ -1,10 +1,26 @@
 export { createIntakeRepository } from "./create-intake-repository.js";
 export type { IntakeRepositoryMode, IntakeStore } from "./create-intake-repository.js";
+export { createCatalogRepository } from "./create-catalog-repository.js";
+export type {
+  CatalogRepositoryMode,
+  CatalogStore,
+} from "./create-catalog-repository.js";
 export { createTaxonomyRepository } from "./create-taxonomy-repository.js";
 export type {
   TaxonomyRepositoryMode,
   TaxonomyStore,
 } from "./create-taxonomy-repository.js";
+export { CATALOG_SCHEMA_SQL } from "./catalog-schema.js";
+export {
+  applyCatalogMigrations,
+  CATALOG_MIGRATIONS,
+} from "./migrate-catalog-schema.js";
+export type {
+  ApplyCatalogMigrationsResult,
+  CatalogMigration,
+  CatalogMigrationId,
+} from "./migrate-catalog-schema.js";
+export { PostgresTenantProductCatalogRepository } from "./postgres-catalog-repository.js";
 export { createKnowledgeDocumentRepository } from "./create-knowledge-document-repository.js";
 export type {
   KnowledgeDocumentRepositoryMode,
