@@ -6,10 +6,69 @@ import {
   fetchCatalog,
   fetchOperationsInquiries,
   operationsInquiriesPath,
+  pickDefaultTenantId,
   postCancelPoisonJob,
   postRetryPoisonJob,
+  productsForTenant,
   retryPoisonJobPath,
+  visibleCatalogTenants,
 } from "./operationsDashboardClient.ts";
+
+test("productsForTenant scopes without a second catalog fetch", () => {
+  const products = [
+    {
+      productId: "portal",
+      tenantId: "alterbooth",
+      displayName: "Portal",
+      status: "active" as const,
+    },
+    {
+      productId: "sikuttar",
+      tenantId: "debug",
+      displayName: "Sikuttar",
+      status: "active" as const,
+    },
+  ];
+  assert.deepEqual(
+    productsForTenant(products, "alterbooth").map((p) => p.productId),
+    ["portal"],
+  );
+  assert.deepEqual(
+    productsForTenant(products, "debug").map((p) => p.productId),
+    ["sikuttar"],
+  );
+  assert.deepEqual(productsForTenant(products, ""), []);
+});
+
+test("debug tenants stay hidden unless debug mode is on", () => {
+  const tenants = [
+    {
+      tenantId: "alterbooth",
+      displayName: "Alterbooth",
+      kind: "production" as const,
+      status: "active" as const,
+    },
+    {
+      tenantId: "debug",
+      displayName: "Debug (dummy)",
+      kind: "debug" as const,
+      status: "active" as const,
+    },
+  ];
+  assert.deepEqual(
+    visibleCatalogTenants(tenants, false).map((t) => t.tenantId),
+    ["alterbooth"],
+  );
+  assert.equal(
+    pickDefaultTenantId(tenants, "debug", false),
+    "alterbooth",
+  );
+  assert.deepEqual(
+    visibleCatalogTenants(tenants, true).map((t) => t.tenantId),
+    ["alterbooth", "debug"],
+  );
+  assert.equal(pickDefaultTenantId(tenants, "debug", true), "debug");
+});
 
 test("AC1 paths point to operations APIs", () => {
   assert.equal(operationsInquiriesPath(), "/api/operations/inquiries");

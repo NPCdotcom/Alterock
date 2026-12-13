@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react'
 import { explicitActorOrUndefined } from './actorDefaults.ts'
+import { useAuth } from './AuthContext.tsx'
+import { useDebugMode } from './DebugModeContext.tsx'
 import { Field } from './Field.tsx'
 import { t } from './i18n.ts'
 import { useLocale } from './LocaleContext.tsx'
 import {
   fetchCatalog,
   fetchOperationsInquiries,
+  pickDefaultTenantId,
   postCancelPoisonJob,
   postRegisterProduct,
   postRetryPoisonJob,
+  productsForTenant,
+  visibleCatalogTenants,
   type CatalogProduct,
   type CatalogTenant,
   type OperationsInquiryRow,
@@ -16,7 +21,11 @@ import {
 
 export function OperationsDashboardPanel() {
   const locale = useLocale()
+  const debugMode = useDebugMode()
+  const { loading: authLoading, suggestedActor } = useAuth()
   const [tenants, setTenants] = useState<CatalogTenant[]>([])
+  /** Full catalog products from the last unscoped GET — tenant switch filters locally. */
+  const [catalogProducts, setCatalogProducts] = useState<CatalogProduct[]>([])
   const [products, setProducts] = useState<CatalogProduct[]>([])
   const [tenantId, setTenantId] = useState('')
   const [productId, setProductId] = useState('')
@@ -31,36 +40,68 @@ export function OperationsDashboardPanel() {
   const [hasLoaded, setHasLoaded] = useState(false)
 
   useEffect(() => {
-    void (async () => {
-      const catalog = await fetchCatalog()
-      if (!catalog.ok) {
-        setMessage(catalog.message)
-        return
-      }
-      setTenants(catalog.body.tenants)
-      setTenantId(catalog.body.defaultTenantId)
-    })()
-  }, [])
+    if (!suggestedActor) return
+    setActor((current) => (current.trim() ? current : suggestedActor))
+  }, [suggestedActor])
 
   useEffect(() => {
-    if (!tenantId) {
-      setProducts([])
+    // Avoid 401/empty catalog while SWA principal is still resolving.
+    if (authLoading) {
       return
     }
+
+    let cancelled = false
+    const ac = new AbortController()
+    const requestedDebug = debugMode
+    // Clear immediately so a late response cannot keep another tenant's products.
+    setCatalogProducts([])
+    setProducts([])
+    setProductId('')
     void (async () => {
-      const catalog = await fetchCatalog({ tenantId })
-      if (!catalog.ok) {
-        setMessage(catalog.message)
+      const catalog = await fetchCatalog({ signal: ac.signal })
+      if (cancelled) {
         return
       }
-      setProducts(catalog.body.products)
+      if (!catalog.ok) {
+        if (catalog.message !== 'aborted') {
+          setMessage(catalog.message)
+        }
+        return
+      }
+      const nextTenantId = pickDefaultTenantId(
+        catalog.body.tenants,
+        catalog.body.defaultTenantId,
+        requestedDebug,
+      )
+      const scoped = productsForTenant(catalog.body.products, nextTenantId)
+      setTenants(visibleCatalogTenants(catalog.body.tenants, requestedDebug))
+      setCatalogProducts(catalog.body.products)
+      setTenantId(nextTenantId)
+      setProducts(scoped)
       setProductId((current) =>
-        catalog.body.products.some((product) => product.productId === current)
-          ? current
-          : '',
+        scoped.some((product) => product.productId === current) ? current : '',
       )
     })()
-  }, [tenantId])
+    return () => {
+      cancelled = true
+      ac.abort()
+    }
+  }, [debugMode, authLoading])
+
+  useEffect(() => {
+    setRows([])
+    setHasLoaded(false)
+    setMessage(null)
+  }, [tenantId, productId, focusAttention])
+
+  // Tenant switch: reuse cached catalog products (no second GET).
+  useEffect(() => {
+    const scoped = productsForTenant(catalogProducts, tenantId)
+    setProducts(scoped)
+    setProductId((current) =>
+      scoped.some((product) => product.productId === current) ? current : '',
+    )
+  }, [tenantId, catalogProducts])
 
   async function onLoad() {
     setBusy(true)
@@ -114,9 +155,10 @@ export function OperationsDashboardPanel() {
     setNewProductId('')
     setNewDisplayName('')
     setNewGithubRepo('')
-    const catalog = await fetchCatalog({ tenantId })
+    // Refresh full catalog cache so tenant switches stay local-only.
+    const catalog = await fetchCatalog()
     if (catalog.ok) {
-      setProducts(catalog.body.products)
+      setCatalogProducts(catalog.body.products)
       setProductId(result.body.product.productId)
     }
   }
@@ -157,6 +199,11 @@ export function OperationsDashboardPanel() {
     <section className="panel">
       <h2 className="panel__title">{t(locale, 'opsTitle')}</h2>
       <p className="panel__lead">{t(locale, 'opsLead')}</p>
+      {!debugMode ? (
+        <p className="panel__lead" style={{ marginTop: 0 }}>
+          {t(locale, 'opsDebugTenantsHidden')}
+        </p>
+      ) : null}
       <div className="panel__grid">
         <Field label={t(locale, 'opsTenant')} hint={t(locale, 'opsTenantHint')}>
           <select
@@ -166,6 +213,7 @@ export function OperationsDashboardPanel() {
             {tenants.map((tenant) => (
               <option key={tenant.tenantId} value={tenant.tenantId}>
                 {tenant.displayName} ({tenant.tenantId})
+                {tenant.kind === 'debug' ? ' · debug' : ''}
               </option>
             ))}
           </select>
@@ -205,7 +253,7 @@ export function OperationsDashboardPanel() {
           />
         </Field>
         <div className="panel__actions">
-          <button type="button" disabled={busy} onClick={onLoad}>
+          <button type="button" disabled={busy || !tenantId} onClick={onLoad}>
             {t(locale, 'opsLoad')}
           </button>
         </div>
@@ -259,15 +307,8 @@ export function OperationsDashboardPanel() {
         </fieldset>
       </div>
       {message ? <p className="panel__message">{message}</p> : null}
-      {!hasLoaded ? (
+      {!hasLoaded && !message ? (
         <p className="panel__empty">{t(locale, 'opsEmpty')}</p>
-      ) : null}
-      {hasLoaded && rows.length === 0 ? (
-        <p className="panel__empty">{t(locale, 'opsLoaded', {
-          tenant: tenantId || '-',
-          rows: 0,
-          focus: focusAttention ? 'attention' : 'all',
-        })}</p>
       ) : null}
       <ul className="list-plain">
         {rows.map((row) => (

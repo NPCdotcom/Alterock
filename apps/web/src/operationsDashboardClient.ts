@@ -108,25 +108,69 @@ export function cancelPoisonJobPath(jobId: string): string {
   return `/api/operations/jobs/${encodeURIComponent(jobId)}/cancel`;
 }
 
+export function visibleCatalogTenants(
+  tenants: CatalogTenant[],
+  debugMode: boolean,
+): CatalogTenant[] {
+  return tenants.filter(
+    (tenant) =>
+      tenant.status === "active" &&
+      (debugMode || tenant.kind !== "debug"),
+  );
+}
+
+export function pickDefaultTenantId(
+  tenants: CatalogTenant[],
+  preferredTenantId: string,
+  debugMode: boolean,
+): string {
+  const visible = visibleCatalogTenants(tenants, debugMode);
+  if (visible.some((tenant) => tenant.tenantId === preferredTenantId)) {
+    return preferredTenantId;
+  }
+  const production = visible.find((tenant) => tenant.kind === "production");
+  return production?.tenantId ?? visible[0]?.tenantId ?? preferredTenantId;
+}
+
+/** Scope products from a full catalog payload — avoids a second GET on tenant switch. */
+export function productsForTenant(
+  products: CatalogProduct[],
+  tenantId: string,
+): CatalogProduct[] {
+  if (!tenantId) {
+    return [];
+  }
+  return products.filter((product) => product.tenantId === tenantId);
+}
+
 export async function fetchCatalog(
-  input?: { tenantId?: string },
+  input?: { tenantId?: string; signal?: AbortSignal },
   fetchImpl: typeof fetch = fetch,
 ): Promise<
   | { ok: true; body: GetCatalogResponse }
   | { ok: false; status: number; message: string }
 > {
-  const response = await fetchImpl(catalogPath(input));
-  const body = (await response.json()) as GetCatalogResponse & {
-    message?: string;
-  };
-  if (!response.ok) {
-    return {
-      ok: false,
-      status: response.status,
-      message: body.message ?? `GET catalog failed (${response.status})`,
+  try {
+    const response = await fetchImpl(catalogPath(input), {
+      signal: input?.signal,
+    });
+    const body = (await response.json()) as GetCatalogResponse & {
+      message?: string;
     };
+    if (!response.ok) {
+      return {
+        ok: false,
+        status: response.status,
+        message: body.message ?? `GET catalog failed (${response.status})`,
+      };
+    }
+    return { ok: true, body };
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      return { ok: false, status: 0, message: "aborted" };
+    }
+    throw error;
   }
-  return { ok: true, body };
 }
 
 export async function fetchOperationsInquiries(

@@ -62,6 +62,8 @@ const messages = {
     opsGithubPlaceholder: '例: NPCdotcom/Sikuttar',
     opsRegisterProduct: 'プロダクトを登録',
     opsProductRegistered: 'プロダクト「{productId}」を{status}しました',
+    opsDebugTenantsHidden:
+      'デバッグ用テナント／プロダクト（例: Sikuttar）は、上部の「デバッグ」をオンにしたときだけ選べます。',
 
     labelTitle: 'ラベル確認',
     labelLead:
@@ -169,6 +171,8 @@ const messages = {
     opsGithubPlaceholder: 'e.g. NPCdotcom/Sikuttar',
     opsRegisterProduct: 'Register product',
     opsProductRegistered: 'Product “{productId}” {status}',
+    opsDebugTenantsHidden:
+      'Debug tenants/products (e.g. Sikuttar) appear only when Debug is on in the top bar.',
 
     labelTitle: 'Label confirmation',
     labelLead: 'Review proposed labels on an inquiry, then confirm them.',

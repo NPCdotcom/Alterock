@@ -1,4 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import {
+  DEFAULT_SERVICE_OPERATOR_ACTOR,
+  explicitActorOrUndefined,
+} from './actorDefaults.ts'
+import { useAuth } from './AuthContext.tsx'
 import { Field } from './Field.tsx'
 import { t } from './i18n.ts'
 import { useLocale } from './LocaleContext.tsx'
@@ -13,6 +18,7 @@ import {
 
 export function AnswerDraftPanel() {
   const locale = useLocale()
+  const auth = useAuth()
   const [inquiryId, setInquiryId] = useState('')
   const [actor, setActor] = useState('')
   const [titleEdit, setTitleEdit] = useState('')
@@ -20,7 +26,13 @@ export function AnswerDraftPanel() {
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const actorValue = actor.trim() || 'service:alterock-operator'
+  useEffect(() => {
+    if (!auth.suggestedActor) return
+    setActor((current) => (current.trim() ? current : auth.suggestedActor!))
+  }, [auth.suggestedActor])
+
+  const actorValue =
+    explicitActorOrUndefined(actor) ?? DEFAULT_SERVICE_OPERATOR_ACTOR
   const editable = draft?.status === 'draft' || draft?.status === 'rejected'
   const canSubmit = draft?.status === 'draft' || draft?.status === 'rejected'
   const canReview = draft?.status === 'in_review'
