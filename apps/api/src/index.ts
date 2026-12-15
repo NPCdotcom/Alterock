@@ -16,6 +16,7 @@ import {
 } from "@alterock/domain";
 import { resolveWebhookAuthorization } from "./backlog-webhook-auth.js";
 import { requireAuthz } from "./require-authz.js";
+import { resolveSwaPrincipalFromHeaders } from "./swa-principal.js";
 import {
   createAnswerDraftRepository,
   createAnswerReflectionRepository,
@@ -225,6 +226,30 @@ app.http("health", {
       vectorSearchEnabled,
     });
     return { status: 200, jsonBody: body };
+  },
+});
+
+/** Auth probe for SWA→BYO principal passthrough (no secrets; roles/ids only). */
+app.http("authWhoami", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "auth/whoami",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const msHeaders: Record<string, boolean> = {};
+    for (const [key] of request.headers) {
+      if (key.toLowerCase().startsWith("x-ms-") || key.toLowerCase() === "authorization") {
+        msHeaders[key.toLowerCase()] = true;
+      }
+    }
+    const principal = resolveSwaPrincipalFromHeaders(request.headers);
+    return {
+      status: 200,
+      jsonBody: {
+        authzMode: process.env.ALTEROCK_AUTHZ_MODE ?? null,
+        msHeaders,
+        principal,
+      },
+    };
   },
 });
 

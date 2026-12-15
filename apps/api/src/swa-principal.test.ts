@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  applyRoleOverrides,
   authorizeSwaRequest,
   parseSwaClientPrincipalHeader,
+  resolveSwaPrincipalFromHeaders,
 } from "./swa-principal.js";
 
 function encodePrincipal(roles: string[], details = "alice"): string {
@@ -68,5 +70,66 @@ test("authorize approver rejects agent-only", () => {
   assert.equal(decision.ok, false);
   if (!decision.ok) {
     assert.equal(decision.status, 403);
+  }
+});
+
+test("resolveSwaPrincipalFromHeaders reads client principal", () => {
+  const headers = new Map<string, string>([
+    ["x-ms-client-principal", encodePrincipal(["authenticated", "agent"])],
+  ]);
+  const principal = resolveSwaPrincipalFromHeaders({
+    get: (name) => headers.get(name.toLowerCase()) ?? headers.get(name) ?? null,
+  });
+  assert.ok(principal);
+  assert.deepEqual(principal.userRoles, ["authenticated", "agent"]);
+});
+
+test("applyRoleOverrides merges env map by userDetails", () => {
+  const previous = process.env.ALTEROCK_SWA_ROLE_OVERRIDES;
+  process.env.ALTEROCK_SWA_ROLE_OVERRIDES = JSON.stringify({
+    alice: ["agent", "approver"],
+  });
+  try {
+    const principal = applyRoleOverrides({
+      identityProvider: "github",
+      userId: "uid-1",
+      userDetails: "alice",
+      userRoles: ["authenticated"],
+    });
+    assert.ok(principal.userRoles.includes("agent"));
+    assert.ok(principal.userRoles.includes("approver"));
+  } finally {
+    if (previous === undefined) {
+      delete process.env.ALTEROCK_SWA_ROLE_OVERRIDES;
+    } else {
+      process.env.ALTEROCK_SWA_ROLE_OVERRIDES = previous;
+    }
+  }
+});
+
+test("authorize via headers + overrides grants agent", () => {
+  const previous = process.env.ALTEROCK_SWA_ROLE_OVERRIDES;
+  process.env.ALTEROCK_SWA_ROLE_OVERRIDES = JSON.stringify({
+    alice: ["agent"],
+  });
+  try {
+    const headers = new Map<string, string>([
+      ["x-ms-client-principal", encodePrincipal(["authenticated"])],
+    ]);
+    const decision = authorizeSwaRequest({
+      headers: {
+        get: (name) =>
+          headers.get(name.toLowerCase()) ?? headers.get(name) ?? null,
+      },
+      required: "agent",
+      authzMode: "swa",
+    });
+    assert.equal(decision.ok, true);
+  } finally {
+    if (previous === undefined) {
+      delete process.env.ALTEROCK_SWA_ROLE_OVERRIDES;
+    } else {
+      process.env.ALTEROCK_SWA_ROLE_OVERRIDES = previous;
+    }
   }
 });

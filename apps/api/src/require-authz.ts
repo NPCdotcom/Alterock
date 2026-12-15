@@ -11,7 +11,7 @@ export function requireAuthz(
   required: AuthzRequirement,
 ): { denied: HttpResponseInit; decision?: undefined } | { denied?: undefined; decision: AuthzDecision & { ok: true } } {
   const decision = authorizeSwaRequest({
-    principalHeader: request.headers.get("x-ms-client-principal"),
+    headers: request.headers,
     required,
   });
   if (!decision.ok) {

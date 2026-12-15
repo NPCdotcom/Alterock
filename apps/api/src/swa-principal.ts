@@ -1,5 +1,6 @@
 /**
  * Azure Static Web Apps client principal (x-ms-client-principal).
+ * BYO Functions may also receive Easy Auth / x-ms-auth-token variants.
  * @see https://learn.microsoft.com/azure/static-web-apps/user-information
  */
 
@@ -8,6 +9,10 @@ export type SwaClientPrincipal = {
   userId: string;
   userDetails: string;
   userRoles: string[];
+};
+
+export type HeaderReader = {
+  get(name: string): string | null;
 };
 
 export type AuthzDecision =
@@ -24,22 +29,209 @@ export function parseSwaClientPrincipalHeader(
     return null;
   }
   try {
-    const json = Buffer.from(headerValue, "base64").toString("utf8");
-    const raw = JSON.parse(json) as Record<string, unknown>;
-    const identityProvider =
-      typeof raw.identityProvider === "string" ? raw.identityProvider : "";
-    const userId = typeof raw.userId === "string" ? raw.userId : "";
-    const userDetails =
-      typeof raw.userDetails === "string" ? raw.userDetails : "";
-    const userRoles = Array.isArray(raw.userRoles)
-      ? raw.userRoles.filter((role): role is string => typeof role === "string")
-      : [];
-    if (!userId) {
-      return null;
-    }
-    return { identityProvider, userId, userDetails, userRoles };
+    const json = Buffer.from(headerValue.trim(), "base64").toString("utf8");
+    return normalizePrincipal(JSON.parse(json) as Record<string, unknown>);
   } catch {
     return null;
+  }
+}
+
+function normalizePrincipal(
+  raw: Record<string, unknown>,
+): SwaClientPrincipal | null {
+  const identityProvider =
+    typeof raw.identityProvider === "string"
+      ? raw.identityProvider
+      : typeof raw.auth_typ === "string"
+        ? raw.auth_typ
+        : typeof raw.idp === "string"
+          ? raw.idp
+          : "";
+  const userId =
+    typeof raw.userId === "string"
+      ? raw.userId
+      : typeof raw.user_id === "string"
+        ? raw.user_id
+        : typeof raw.sub === "string"
+          ? raw.sub
+          : "";
+  const userDetails =
+    typeof raw.userDetails === "string"
+      ? raw.userDetails
+      : typeof raw.user_details === "string"
+        ? raw.user_details
+        : typeof raw.name === "string"
+          ? raw.name
+          : typeof raw.preferred_username === "string"
+            ? raw.preferred_username
+            : "";
+  const userRoles = collectRoles(raw);
+  if (!userId && !userDetails) {
+    return null;
+  }
+  return {
+    identityProvider: identityProvider || "unknown",
+    userId: userId || userDetails,
+    userDetails: userDetails || userId,
+    userRoles,
+  };
+}
+
+function collectRoles(raw: Record<string, unknown>): string[] {
+  const buckets: unknown[] = [];
+  if (Array.isArray(raw.userRoles)) buckets.push(...raw.userRoles);
+  if (Array.isArray(raw.roles)) buckets.push(...raw.roles);
+  if (Array.isArray(raw.claims)) {
+    for (const claim of raw.claims) {
+      if (!claim || typeof claim !== "object") continue;
+      const record = claim as Record<string, unknown>;
+      const typ = typeof record.typ === "string" ? record.typ : "";
+      const val = typeof record.val === "string" ? record.val : "";
+      if (
+        val &&
+        (typ === "roles" ||
+          typ === "role" ||
+          typ.endsWith("/roles") ||
+          typ === "http://schemas.microsoft.com/ws/2008/06/identity/claims/role")
+      ) {
+        buckets.push(val);
+      }
+    }
+  }
+  return [
+    ...new Set(
+      buckets.filter((role): role is string => typeof role === "string" && role.length > 0),
+    ),
+  ];
+}
+
+function decodeJwtPayload(
+  token: string | null | undefined,
+): Record<string, unknown> | null {
+  if (!token?.trim()) return null;
+  const raw = token.trim().replace(/^Bearer\s+/i, "");
+  const parts = raw.split(".");
+  if (parts.length < 2) return null;
+  try {
+    const payload = parts[1]!.replaceAll("-", "+").replaceAll("_", "/");
+    const padded = payload + "=".repeat((4 - (payload.length % 4)) % 4);
+    return JSON.parse(Buffer.from(padded, "base64").toString("utf8")) as Record<
+      string,
+      unknown
+    >;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve SWA / Easy Auth principal from BYO Function request headers.
+ * Prefer explicit client-principal; fall back to auth-token JWT payload.
+ * Always applies ALTEROCK_SWA_ROLE_OVERRIDES (BYO custom-role gap).
+ */
+export function resolveSwaPrincipalFromHeaders(
+  headers: HeaderReader,
+): SwaClientPrincipal | null {
+  const principalHeader =
+    headers.get("x-ms-client-principal") ??
+    headers.get("X-MS-CLIENT-PRINCIPAL");
+  const fromPrincipal = parseSwaClientPrincipalHeader(principalHeader);
+
+  const authToken =
+    headers.get("x-ms-auth-token") ??
+    headers.get("X-MS-AUTH-TOKEN") ??
+    headers.get("authorization");
+  const fromToken = normalizePrincipal(decodeJwtPayload(authToken) ?? {});
+
+  if (fromPrincipal && fromToken) {
+    return mergePrincipals(fromPrincipal, fromToken);
+  }
+  if (fromPrincipal) {
+    return applyRoleOverrides(fromPrincipal);
+  }
+  if (fromToken) {
+    return applyRoleOverrides(fromToken);
+  }
+
+  const userId =
+    headers.get("x-ms-client-principal-id") ??
+    headers.get("X-MS-CLIENT-PRINCIPAL-ID");
+  const userDetails =
+    headers.get("x-ms-client-principal-name") ??
+    headers.get("X-MS-CLIENT-PRINCIPAL-NAME");
+  const identityProvider =
+    headers.get("x-ms-client-principal-idp") ??
+    headers.get("X-MS-CLIENT-PRINCIPAL-IDP") ??
+    "";
+  if (!userId && !userDetails) {
+    return null;
+  }
+  return applyRoleOverrides({
+    identityProvider,
+    userId: userId || userDetails || "",
+    userDetails: userDetails || userId || "",
+    userRoles: ["authenticated"],
+  });
+}
+
+function mergePrincipals(
+  primary: SwaClientPrincipal | null,
+  secondary: SwaClientPrincipal,
+): SwaClientPrincipal {
+  if (!primary) {
+    return applyRoleOverrides(secondary);
+  }
+  return applyRoleOverrides({
+    identityProvider: primary.identityProvider || secondary.identityProvider,
+    userId: primary.userId || secondary.userId,
+    userDetails: primary.userDetails || secondary.userDetails,
+    userRoles: [
+      ...new Set([...primary.userRoles, ...secondary.userRoles]),
+    ],
+  });
+}
+
+/**
+ * Optional escape hatch when SWA custom roles do not reach BYO Functions.
+ * ALTEROCK_SWA_ROLE_OVERRIDES='{"NPCdotcom":["agent","approver"],"1523…":["agent"]}'
+ */
+export function applyRoleOverrides(
+  principal: SwaClientPrincipal,
+): SwaClientPrincipal {
+  const raw = (process.env.ALTEROCK_SWA_ROLE_OVERRIDES ?? "").trim();
+  if (!raw) {
+    return principal;
+  }
+  try {
+    const map = JSON.parse(raw) as Record<string, unknown>;
+    const keys = [principal.userDetails, principal.userId].filter(Boolean);
+    const extra: string[] = [];
+    for (const key of keys) {
+      const value = map[key];
+      if (Array.isArray(value)) {
+        extra.push(
+          ...value.filter((role): role is string => typeof role === "string"),
+        );
+      } else if (typeof value === "string" && value.trim()) {
+        extra.push(
+          ...value
+            .split(",")
+            .map((role) => role.trim())
+            .filter(Boolean),
+        );
+      }
+    }
+    if (!extra.length) {
+      return principal;
+    }
+    return {
+      ...principal,
+      userRoles: [
+        ...new Set([...principal.userRoles, ...extra, "authenticated"]),
+      ],
+    };
+  } catch {
+    return principal;
   }
 }
 
@@ -83,7 +275,8 @@ export function resolveAuthzMode(explicit?: string | null): string {
 }
 
 export function authorizeSwaRequest(input: {
-  principalHeader: string | null | undefined;
+  principalHeader?: string | null | undefined;
+  headers?: HeaderReader;
   required: "authenticated" | "agent" | "approver";
   authzMode?: string | null;
 }): AuthzDecision {
@@ -92,7 +285,9 @@ export function authorizeSwaRequest(input: {
     return { ok: true, principal: null };
   }
 
-  const principal = parseSwaClientPrincipalHeader(input.principalHeader);
+  const principal = input.headers
+    ? resolveSwaPrincipalFromHeaders(input.headers)
+    : parseSwaClientPrincipalHeader(input.principalHeader);
   if (!principal) {
     return {
       ok: false,
