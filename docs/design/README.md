@@ -11,17 +11,17 @@ H0–H5 design artifacts. See [PROJECT_LIFECYCLE.md](../PROJECT_LIFECYCLE.md).
 | H1 | inquiry-intake | [`elements/inquiry-intake.md`](elements/inquiry-intake.md) | agreed |
 | H2 | inquiry-intake pipeline | [`systems/inquiry-intake-pipeline.md`](systems/inquiry-intake-pipeline.md) | agreed |
 | H4 | inquiry-intake receipt | [`programs/inquiry-intake-receipt.md`](programs/inquiry-intake-receipt.md) | agreed |
-| H4 | linking roadmap | [`programs/linking-integration-roadmap.md`](programs/linking-integration-roadmap.md) | agreed |
-| H3 | durable binding + AI adapters | [`programs/durable-binding-and-ai-adapters.md`](programs/durable-binding-and-ai-adapters.md) | **agreed**（初回 B-A+A-A · 残選択肢は後続保持） |
+| H4 | linking roadmap | [`programs/linking-integration-roadmap.md`](programs/linking-integration-roadmap.md) | agreed · L0–L4/L6–L8 done · L5 保留 |
+| H3 | durable binding + AI adapters | [`programs/durable-binding-and-ai-adapters.md`](programs/durable-binding-and-ai-adapters.md) | agreed · Wave 1/2 **landed** |
 
 ## Gaps（意図的 · 後回し）
 
-2026-12-12: ドキュメント追従は STATUS / 到達 / 索引を優先。**以下の設計本文は後から**でよい。
+capability 別の深い H1–H4 本文は後回し可（地図と到達メモを優先）。
 
 | ギャップ | 代替正本（今） |
 |----------|----------------|
-| label / retrieval / draft / reflection / knowledge / ops の H1–H4 | `docs/requirements/` · `.agents/plans/algorithms/` · `docs/reviews/` |
-| Catalog Postgres 永続 · AOAI adapter の実装切片 | [`programs/durable-binding-and-ai-adapters.md`](programs/durable-binding-and-ai-adapters.md)（agreed · Wave 1 Do） |
+| label / retrieval / draft / reflection / knowledge / ops の H1–H4 | `docs/requirements/` · plans · reviews · Wave 実装 |
+| L5 Identity（SWA C1 picker） | linking roadmap · Alterbooth Azure Go 後 |
 | H3 frameworks 一般 | 必要になったら追記 |
 
 実装詳細の正本は [`.agents/plans/`](../../.agents/plans/README.md) とコード。

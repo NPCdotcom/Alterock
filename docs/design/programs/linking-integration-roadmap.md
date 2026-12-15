@@ -43,7 +43,7 @@ Workers and system relays keep their own actors (`system:worker`, etc.). UI/ops 
 | Slice | Outcome | Status |
 |-------|---------|--------|
 | **L0 Roadmap** | This document + INDEX | **done** |
-| **L1 RegisterProduct** | API + ops UI to add product under a tenant (optional githubRepository) | **done** (in-memory catalog) |
+| **L1 RegisterProduct** | API + ops UI to add product under a tenant (optional githubRepository) | **done**（Postgres catalog · Wave 1） |
 | **L2 Actor defaults** | Ops panels default to C2; optional C1 field | **done** |
 | **L3 GitHub discovery** | Tenant-linked Org/App; search repos → bind to product | **done**（Wave 2 Go 2026-12-15 · = **B-C**） |
 | **L4 Catalog persistence** | Postgres-backed catalog + credential refs（KV 名）= **B-A** | **done**（Wave 1） |
@@ -60,7 +60,9 @@ Workers and system relays keep their own actors (`system:worker`, etc.). UI/ops 
 
 ## 6. Next actions
 
-1. ~~RegisterProduct / C2 actor~~ done（in-memory）。
-2. ~~審議合意~~: [durable-binding-and-ai-adapters](./durable-binding-and-ai-adapters.md)（初回 **B-A + A-A** · 残 B-B/B-C/A-B/A-C は後続保持）。
-3. Do Wave 1: L4（B1–B3）→ L6（A1–A4）→ B4–B5。
-4. Wave 2+: L7/A-B · L3/B-C · L8/B-B · A-C（任意）· L5 identity。
+1. ~~RegisterProduct / C2 actor~~ done。
+2. ~~審議合意~~: [durable-binding-and-ai-adapters](./durable-binding-and-ai-adapters.md)（B-A + A-A · 残は後続保持）。
+3. ~~Wave 1~~: L4 / L6 / B4–B5 landed（`fbf78e3`）。
+4. ~~Wave 2~~: L7/A-B · L3/B-C · L8/B-B · A-C landed（`e8d2f55` · smoke 2026-12-15）。
+5. **L5 Identity binding** — Alterbooth Azure Go 後。
+6. 企業接続 · SWA 招待 · orphaned Functions 整理。

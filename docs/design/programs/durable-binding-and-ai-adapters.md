@@ -25,11 +25,12 @@ sources:
 
 ## Facts
 
-- Catalog（tenant/product）は **in-memory**（`RegisterProduct` 済 · 再起動で消える）。
-- Backlog allowlist / GitHub default は主に **env**。G3 live は **単一経路**（SIKUTTAR ↔ Sikuttar）で実証済み。
-- ラベル付与は `CatalogLabelAssigner`（ヒント文字列マッチ）。下書きは **決定論 mock composer**。
+- Catalog（tenant/product/allow/credential refs）は **Postgres 永続**（Wave 1 · memory はテスト用に残置）。env は bootstrap seed のみ。
+- G3 live（SIKUTTAR ↔ Sikuttar）実証済み。Worker/API は `CredentialRef` → KV 解決を使用可能。
+- 下書き: `ANSWER_DRAFT_COMPOSER=azure_openai|mock`。分類: `LABEL_ASSIGNER=azure_openai|catalog`（taxonomy 制約）。統合: `INQUIRY_PIPELINE=unified`（A-C）配線済 · smoke 2026-12-15。
+- GitHub Org discovery / product bind · catalog snapshot import/export は Wave 2 で landed。
 - Charter: Backlog/GitHub/identity/AI は **adapter 外側** · Azure OpenAI 1 系統 · prompt/model 版管理 · Key Vault。
-- Linking roadmap（agreed）: L4 Catalog persistence · L3 GitHub Org discovery · credentials は connector 設定へ隔離。
+- Linking roadmap: L3/L4/L6/L7/L8 **done** · L5 Identity は Alterbooth Azure Go 後。
 - Glossary: tenant=企業境界 · product=登録制ホーム · source routing=allowlist+転送先。
 
 ## Assumptions

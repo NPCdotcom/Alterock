@@ -1,7 +1,7 @@
 # Product docs tag index — pick ≤1 L3 per turn (see .agents/docs/CONTEXT_TIERS.md).
 # Kit canon stays in .agents/docs/INDEX.yaml. This file indexes consumer docs/ only.
 version: 1
-updated: "2026-12-12"
+updated: "2026-12-15"
 
 docs:
   - path: docs/STATUS.md
@@ -72,9 +72,15 @@ docs:
 
   - path: docs/design/programs/durable-binding-and-ai-adapters.md
     tier: L3
-    tags: [design, catalog, credential, openai, binding, adapter]
-    when: "catalog 永続 · 企業資格情報 · Azure OpenAI（agreed · Wave1 B-A+A-A）"
-    lines: 200
+    tags: [design, catalog, credential, openai, binding, adapter, wave]
+    when: "catalog 永続 · AOAI draft/classify · Wave 1/2 合意と到達"
+    lines: 170
+
+  - path: docs/reviews/2026-12-15-wave1-wave2-binding-ai-check.md
+    tier: L2
+    tags: [reviews, wave, binding, openai, catalog]
+    when: "Wave 1/2 landed 証拠 · smoke · commit 対応"
+    lines: 80
 
   - path: docs/operations/debug-deploy/account-boundaries.md
     tier: L3

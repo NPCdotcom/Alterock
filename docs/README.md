@@ -1,6 +1,6 @@
 ---
 title: Alterock project documentation
-updated: 2026-12-12
+updated: 2026-12-15
 ---
 
 # Alterock — プロジェクトドキュメント
@@ -17,9 +17,9 @@ updated: 2026-12-12
 | [project-state.yaml](project-state.yaml) | Phase / gate / scope（制御面） |
 | [design/product/charter.md](design/product/charter.md) | H0 プロダクト合意（`agreed`） |
 | [requirements/](requirements/) | P1 要求 · P2 要件 · MVP 到達チェックリスト |
-| [design/](design/) | H0–H5 設計（一部 draft / ギャップ後回し） |
+| [design/](design/) | H0–H5 設計（capability 深掘りは後回し可） |
 | [operations/](operations/) | 運用 · Phase 0 デバッグ到達 |
-| [reviews/](reviews/) | P6 Check 記録 |
+| [reviews/](reviews/) | P6 Check / 到達メモ |
 | [glossary/](glossary/) | 用語 |
 | [adr/](adr/) | アーキテクチャ決定（0001–0005） |
 | [INDEX.yaml](INDEX.yaml) | ターン用タグ索引（≤1 L3） |
@@ -30,12 +30,12 @@ updated: 2026-12-12
 実装計画（PDCA）: [`.agents/plans/`](../.agents/plans/README.md)  
 Git: [`.agents/docs/GIT_WORKFLOW.md`](../.agents/docs/GIT_WORKFLOW.md)
 
-## 現状（要約 · 2026-12-12）
+## 現状（要約 · 2026-12-15）
 
-- **到達**: L-Algo · L-Debug（Phase 0）· L-Product（G1+G2）· G3 live connectors
-- **企業接続前**: Alterbooth Azure Go / SWA 招待は保留 · catalog は in-memory
-- **次スライス（draft）**: [`design/programs/durable-binding-and-ai-adapters.md`](design/programs/durable-binding-and-ai-adapters.md)
-- **設計ギャップ**: STATUS §6 · design README — 本文は後回し可
+- **到達**: L-Algo · L-Debug · L-Product（G1+G2）· G3 · **Wave 1/2**（catalog Postgres · AOAI draft/classify · GitHub discovery · unified pipeline）
+- **企業接続前**: Alterbooth Azure Go / SWA 招待 / L5 Identity は保留
+- **正本プログラム**: [`design/programs/durable-binding-and-ai-adapters.md`](design/programs/durable-binding-and-ai-adapters.md)
+- **設計ギャップ**: capability 別 H1–H4 本文は後回し可（STATUS §6）
 
 ## ルール
 

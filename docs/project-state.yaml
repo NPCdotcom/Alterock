@@ -2,7 +2,7 @@
 # Session navigation: .agents/memory/state/nav.yaml
 
 current_phase: P6
-phase_note: "Phase 0: Azure visible + webhook; Sikuttar debug; tenant/product seed + dummy company"
+phase_note: "L-Product+G3 · Wave1/2 binding+AI landed · pre-enterprise (Alterbooth Azure Go pending)"
 
 scope_focus:
   level: H3
@@ -15,19 +15,20 @@ active_pdca:
 
 gate_status:
   current: pass
-  proposal: "Deploy/verify Wave 1; set ANSWER_DRAFT_COMPOSER=azure_openai after AOAI ready"
-  last_decision: "Wave 1 Do landed in code (catalog Postgres + AOAI composer + credential refs)"
-  last_decided_at: "2026-12-12"
+  proposal: "Alterbooth Azure Go (SWA invites · enterprise cutover); optional orphaned Functions cleanup"
+  last_decision: "Wave 2 follow-ons A-B/B-C/B-B/A-C landed; unified pipeline wired; smoke OK 2026-12-15"
+  last_decided_at: "2026-12-15"
   conditions:
     - "L-Product reached (G1+G2+G3); pre-enterprise (Alterbooth Azure Go pending)"
-    - "Catalog still in-memory (process-local)"
+    - "Catalog Postgres + Wave2 APIs landed; env remains bootstrap-only for seed"
     - "Orphaned func-alterock-worker-dev / wk-dev (eastus Y1 share) pending cleanup"
     - "Webhook query secret still allowed (Backlog UI has no HMAC secret field)"
     - "SWA operator invites deferred until Alterbooth Azure Go"
     - "Occasional stranded queue jobs need reclaim/requeue"
+    - "L5 Identity binding (SWA C1 picker) deferred until Alterbooth Azure Go"
   gate_keeper: user
 
-last_gate_passed: "P6-mvp-product"
+last_gate_passed: "P6-wave2-binding-ai"
 allowed_actions:
   - plan-record
   - plan-evaluate
@@ -48,8 +49,8 @@ lifecycle_plan:
   skipped_stages: []
   recommended_cursor_mode: ""
   requirements_depth: standard
-  unit_scope: "debug-deploy-phase0"
-  notes: "Phase 0: AlterBooth Azure + Sikuttar debug. O-3=NPCdotcom/Sikuttar. Prefer tenant/product seed + dummy company over full multi-company SaaS before deploy."
+  unit_scope: "durable-binding-and-ai-adapters"
+  notes: "Wave1 B-A+A-A and Wave2 A-B/B-C/B-B/A-C in code. Debug on alterock-dev-personal + Sikuttar. Next major: Alterbooth Azure Go."
 
 git_policy:
   enabled: true
