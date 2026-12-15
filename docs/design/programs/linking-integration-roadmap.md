@@ -5,7 +5,7 @@ phase: P4
 scope_level: H4
 status: agreed
 agreed_at: "2026-12-10"
-updated: "2026-12-12"
+updated: "2026-12-15"
 ---
 
 # Linking / integration roadmap
@@ -45,12 +45,12 @@ Workers and system relays keep their own actors (`system:worker`, etc.). UI/ops 
 | **L0 Roadmap** | This document + INDEX | **done** |
 | **L1 RegisterProduct** | API + ops UI to add product under a tenant (optional githubRepository) | **done** (in-memory catalog) |
 | **L2 Actor defaults** | Ops panels default to C2; optional C1 field | **done** |
-| **L3 GitHub discovery** | Tenant-linked Org/App; search repos → bind to product | **deferred**（L4 後） |
-| **L4 Catalog persistence** | Postgres-backed catalog + credential refs（KV 名）= **B-A** | **next**（[durable-binding-and-ai-adapters](./durable-binding-and-ai-adapters.md) **agreed**） |
+| **L3 GitHub discovery** | Tenant-linked Org/App; search repos → bind to product | **Do**（Wave 2 Go 2026-12-15 · = **B-C**） |
+| **L4 Catalog persistence** | Postgres-backed catalog + credential refs（KV 名）= **B-A** | **done**（Wave 1） |
 | **L5 Identity binding** | SWA principal as first-class C1 picker | Alterbooth Azure Go 後 |
-| **L6 AI draft adapter** | Azure OpenAI composer（mock フォールバック）= **A-A** | L4 土台と並行〜直後 |
-| **L7 AI classify** | LLM LabelAssigner（= **A-B**） | L6 後 |
-| **L8 Config snapshot** | JSONB import/export（= **B-B**） | 運用需要時 · 正本は L4 |
+| **L6 AI draft adapter** | Azure OpenAI composer（mock フォールバック）= **A-A** | **done**（Wave 1） |
+| **L7 AI classify** | LLM LabelAssigner（= **A-B**） | **Do started**（Wave 2 Go 2026-12-15） |
+| **L8 Config snapshot** | JSONB import/export（= **B-B**） | queued（Wave 2 Go） |
 
 ## 5. Non-goals (near term)
 

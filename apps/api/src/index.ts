@@ -48,6 +48,13 @@ import {
   handleRegisterProduct,
 } from "./catalog-handler.js";
 import {
+  handleBindProductGitHubRepository,
+  handleDiscoverGitHubOrgRepos,
+  handleExportCatalogSnapshot,
+  handleImportCatalogSnapshot,
+} from "./wave2-catalog-handler.js";
+import { createGitHubOrgListerFromEnv } from "@alterock/connectors";
+import {
   handleCancelPoisonJob,
   handleListOperationsInquiries,
   handleRetryPoisonJob,
@@ -302,6 +309,128 @@ app.http("registerProduct", {
       json,
     );
     context.log("register product", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("discoverGitHubOrgRepos", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "catalog/github/repos",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleDiscoverGitHubOrgRepos(
+      {
+        catalog: await resolveCatalogRepo(),
+        defaultTenantId: await getDefaultTenantId(),
+        defaultServiceActor,
+        githubLister: createGitHubOrgListerFromEnv(process.env),
+      },
+      {
+        org: request.query.get("org") ?? undefined,
+        q: request.query.get("q") ?? undefined,
+        limit: request.query.get("limit") ?? undefined,
+      },
+    );
+    context.log("discover github org repos", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("bindProductGitHubRepository", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "catalog/products/github-bind",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    let json: unknown;
+    try {
+      json = await request.json();
+    } catch {
+      return {
+        status: 400,
+        jsonBody: {
+          error: "invalid_input",
+          category: "invalid_input",
+          message: "body must be JSON",
+        },
+      };
+    }
+    const result = await handleBindProductGitHubRepository(
+      {
+        catalog: await resolveCatalogRepo(),
+        defaultTenantId: await getDefaultTenantId(),
+        defaultServiceActor,
+        githubLister: null,
+      },
+      json,
+    );
+    context.log("bind product github repository", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("exportCatalogSnapshot", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "catalog/snapshot",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleExportCatalogSnapshot(
+      {
+        catalog: await resolveCatalogRepo(),
+        defaultTenantId: await getDefaultTenantId(),
+        defaultServiceActor,
+        githubLister: null,
+      },
+      { tenantId: request.query.get("tenantId") ?? undefined },
+    );
+    context.log("export catalog snapshot", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("importCatalogSnapshot", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "catalog/snapshot",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    let json: unknown;
+    try {
+      json = await request.json();
+    } catch {
+      return {
+        status: 400,
+        jsonBody: {
+          error: "invalid_input",
+          category: "invalid_input",
+          message: "body must be JSON",
+        },
+      };
+    }
+    const result = await handleImportCatalogSnapshot(
+      {
+        catalog: await resolveCatalogRepo(),
+        defaultTenantId: await getDefaultTenantId(),
+        defaultServiceActor,
+        githubLister: null,
+      },
+      json,
+    );
+    context.log("import catalog snapshot", { status: result.status });
     return { status: result.status, jsonBody: result.body };
   },
 });

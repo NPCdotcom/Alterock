@@ -127,6 +127,34 @@ export class PostgresTenantProductCatalogRepository
     return snapshot;
   }
 
+  async upsertTenant(input: {
+    tenant: TenantRecord;
+    now: string;
+  }): Promise<TenantProductCatalogSnapshot> {
+    await this.pool.query(
+      `INSERT INTO catalog_tenants (tenant_id, display_name, kind, status)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (tenant_id) DO UPDATE SET
+         display_name = EXCLUDED.display_name,
+         kind = EXCLUDED.kind,
+         status = EXCLUDED.status`,
+      [
+        input.tenant.tenantId,
+        input.tenant.displayName,
+        input.tenant.kind,
+        input.tenant.status,
+      ],
+    );
+    await this.pool.query(`UPDATE catalog_meta SET catalog_id = $1`, [
+      `catalog-${input.now}`,
+    ]);
+    const snapshot = await this.#loadSnapshot(this.pool);
+    if (!snapshot) {
+      throw new Error("catalog does not exist");
+    }
+    return snapshot;
+  }
+
   async upsertProduct(input: {
     product: ProductRecord;
     now: string;

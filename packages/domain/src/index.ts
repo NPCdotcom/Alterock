@@ -67,6 +67,15 @@ export { acceptSourceEvent } from "./intake/accept-source-event.js";
 export { MockLabelAssigner } from "./classify/assign-labels.js";
 export type { LabelAssigner } from "./classify/assign-labels.js";
 export {
+  AzureOpenAILabelAssigner,
+  createLabelAssignerFromEnv,
+  resolveLabelAssignerMode,
+} from "./classify/azure-openai-label-assigner.js";
+export type {
+  AzureOpenAILabelAssignerConfig,
+  LabelAssignerMode,
+} from "./classify/azure-openai-label-assigner.js";
+export {
   processClassifyInquiry,
   resolveClassifyMessage,
 } from "./classify/process-classify-inquiry.js";
@@ -85,6 +94,25 @@ export type {
   RegisterProductInput,
   RegisterProductResult,
 } from "./catalog/register-product.js";
+export {
+  bindProductGitHubRepository,
+  discoverGitHubOrgRepositories,
+} from "./catalog/github-org-discovery.js";
+export type {
+  BindProductGitHubRepositoryResult,
+  DiscoverGitHubOrgRepositoriesResult,
+  GitHubOrgRepository,
+  GitHubOrgRepositoryLister,
+} from "./catalog/github-org-discovery.js";
+export {
+  exportCatalogSnapshot,
+  importCatalogSnapshot,
+} from "./catalog/catalog-snapshot.js";
+export type {
+  CatalogSnapshotV1,
+  ExportCatalogSnapshotResult,
+  ImportCatalogSnapshotResult,
+} from "./catalog/catalog-snapshot.js";
 export { registerBacklogProjectAllow } from "./catalog/register-backlog-allow.js";
 export type { RegisterBacklogAllowResult } from "./catalog/register-backlog-allow.js";
 export { registerConnectorCredentialRef } from "./catalog/register-credential-ref.js";
@@ -183,6 +211,14 @@ export type {
   ComposeAnswerDraftInput,
   ComposeAnswerDraftResult,
 } from "./draft/answer-draft-composer.js";
+export {
+  AzureOpenAIUnifiedInquiryComposer,
+  resolveInquiryPipelineMode,
+} from "./draft/unified-inquiry-composer.js";
+export type {
+  UnifiedInquiryComposeResult,
+  UnifiedInquiryComposerConfig,
+} from "./draft/unified-inquiry-composer.js";
 export { generateAnswerDraft } from "./draft/generate-answer-draft.js";
 export type { GenerateAnswerDraftResult } from "./draft/generate-answer-draft.js";
 export { editAnswerDraft } from "./draft/edit-answer-draft.js";

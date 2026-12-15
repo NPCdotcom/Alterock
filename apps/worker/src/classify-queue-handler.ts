@@ -1,6 +1,8 @@
 import {
-  CatalogLabelAssigner,
+  AzureOpenAILabelAssigner,
+  createLabelAssignerFromEnv,
   processClassifyInquiry,
+  resolveLabelAssignerMode,
   type ClassifyInquiryResult,
   type IntakeWorkerRepository,
   type LabelAssigner,
@@ -32,10 +34,17 @@ export async function getClassifyQueueDeps(): Promise<ClassifyQueueHandlerDeps> 
   const taxonomy = await createTaxonomyRepository({
     databaseUrl: process.env.DATABASE_URL,
   });
+  const requested = resolveLabelAssignerMode(process.env.LABEL_ASSIGNER);
+  const assigner = createLabelAssignerFromEnv(process.env, {
+    repository: taxonomy.repository,
+  });
+  const runtime =
+    assigner instanceof AzureOpenAILabelAssigner ? "azure_openai" : "catalog";
+  console.log(`label assigner requested=${requested} runtime=${runtime}`);
   defaultDeps = {
     repository: shared.repository,
     taxonomy: taxonomy.repository,
-    assigner: new CatalogLabelAssigner(taxonomy.repository),
+    assigner,
   };
   return defaultDeps;
 }

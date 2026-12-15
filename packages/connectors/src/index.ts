@@ -22,9 +22,15 @@ export {
   type LiveGitHubIssueWriterOptions,
 } from "./live-github-issue-writer.js";
 export {
+  LiveGitHubOrgLister,
+  type LiveGitHubOrgListerOptions,
+} from "./live-github-org-lister.js";
+export {
   createBacklogIssueReaderFromEnv,
   createGitHubIssueWriterFromEnv,
+  createGitHubOrgListerFromEnv,
   resolveConnectorMode,
+  resolveGitHubTokenFromEnv,
   type ConnectorMode,
 } from "./create-connectors-from-env.js";
 export {

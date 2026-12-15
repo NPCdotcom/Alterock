@@ -5,7 +5,7 @@ status: agreed
 phase: P3
 scope_level: H3
 created: "2026-12-12"
-updated: "2026-12-12"
+updated: "2026-12-15"
 agreed_at: "2026-12-12"
 sources:
   - ../product/charter.md
@@ -136,14 +136,14 @@ sources:
 
 並行可: B migrate 中に A の port/flag スケルトン。
 
-### Wave 2+（文書上保持 · 別スライス）
+### Wave 2+（後続保持 · **Go 2026-12-15**）
 
-| Order | Slice | Maps to |
-|-------|-------|---------|
-| 4 | **A5 / A-B** LLM classify | Decision 2 follow-on |
-| 5 | **B-C / L3** GitHub Org discovery | Decision 1 follow-on · linking roadmap |
-| 6 | **B-B** JSONB import/export（任意） | 運用が求めたとき |
-| 7 | **A-C** classify+draft 統合（任意） | A-A+A-B 安定後 |
+| Order | Slice | Maps to | Status |
+|-------|-------|---------|--------|
+| 4 | **A5 / A-B** LLM classify | Decision 2 follow-on | **landed** (`LABEL_ASSIGNER=azure_openai` · taxonomy-constrained) |
+| 5 | **B-C / L3** GitHub Org discovery | Decision 1 follow-on · linking roadmap | **landed** (`GET /api/catalog/github/repos` · bind) |
+| 6 | **B-B** JSONB import/export（任意） | 運用が求めたとき | **landed** (`GET/POST /api/catalog/snapshot`) |
+| 7 | **A-C** classify+draft 統合（任意） | A-A+A-B 安定後 | **landed** (`AzureOpenAIUnifiedInquiryComposer`) |
 
 ## Risks
 

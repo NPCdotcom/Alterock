@@ -3,6 +3,7 @@ import { MockBacklogIssueReader } from "./backlog-issue-reader.js";
 import { MockGitHubIssueWriter } from "./github-issue-writer.js";
 import { LiveBacklogIssueReader } from "./live-backlog-issue-reader.js";
 import { LiveGitHubIssueWriter } from "./live-github-issue-writer.js";
+import { LiveGitHubOrgLister } from "./live-github-org-lister.js";
 
 export type ConnectorMode = "mock" | "live";
 
@@ -59,4 +60,30 @@ export function createGitHubIssueWriterFromEnv(
     return new LiveGitHubIssueWriter({ token });
   }
   return new MockGitHubIssueWriter();
+}
+
+export function resolveGitHubTokenFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  overrides?: { token?: string },
+): string {
+  return (
+    overrides?.token?.trim() ||
+    env.GITHUB_TOKEN?.trim() ||
+    env["GITHUB-TOKEN"]?.trim() ||
+    env.GH_TOKEN?.trim() ||
+    env.GITHUB_PAT?.trim() ||
+    ""
+  );
+}
+
+/** B-C: live org/user repo lister when a GitHub token is available. */
+export function createGitHubOrgListerFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  overrides?: { token?: string },
+): LiveGitHubOrgLister | null {
+  const token = resolveGitHubTokenFromEnv(env, overrides);
+  if (!token) {
+    return null;
+  }
+  return new LiveGitHubOrgLister({ token });
 }

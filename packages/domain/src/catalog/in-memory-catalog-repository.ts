@@ -56,6 +56,25 @@ export class InMemoryTenantProductCatalogRepository
     return this.getCatalog() as Promise<TenantProductCatalogSnapshot>;
   }
 
+  async upsertTenant(input: {
+    tenant: TenantRecord;
+    now: string;
+  }): Promise<TenantProductCatalogSnapshot> {
+    if (!this.catalog) {
+      throw new Error("catalog does not exist");
+    }
+    const tenants = this.catalog.tenants.filter(
+      (tenant) => tenant.tenantId !== input.tenant.tenantId,
+    );
+    tenants.push({ ...input.tenant });
+    this.catalog = {
+      ...this.catalog,
+      catalogId: `catalog-${input.now}`,
+      tenants,
+    };
+    return this.getCatalog() as Promise<TenantProductCatalogSnapshot>;
+  }
+
   async upsertProduct(input: {
     product: ProductRecord;
     now: string;

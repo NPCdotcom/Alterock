@@ -64,6 +64,11 @@ export type TenantProductCatalogRepository = {
     connectorCredentialRefs?: ConnectorCredentialRefRecord[];
     now: string;
   }): Promise<TenantProductCatalogSnapshot>;
+  /** Insert or replace a tenant in the active catalog snapshot. */
+  upsertTenant(input: {
+    tenant: TenantRecord;
+    now: string;
+  }): Promise<TenantProductCatalogSnapshot>;
   /** Insert or replace a product in the active catalog snapshot. */
   upsertProduct(input: {
     product: ProductRecord;
