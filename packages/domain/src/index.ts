@@ -219,6 +219,7 @@ export type {
   UnifiedInquiryComposeResult,
   UnifiedInquiryComposerConfig,
 } from "./draft/unified-inquiry-composer.js";
+export { createPipelineAwareDraftComposerFromEnv } from "./draft/pipeline-draft-composer.js";
 export { generateAnswerDraft } from "./draft/generate-answer-draft.js";
 export type { GenerateAnswerDraftResult } from "./draft/generate-answer-draft.js";
 export { editAnswerDraft } from "./draft/edit-answer-draft.js";

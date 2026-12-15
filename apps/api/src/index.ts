@@ -5,10 +5,12 @@ import {
   acceptSourceEvent,
   backlogAllowSeedFromEnv,
   buildIntakeRuntimeConfigFromCatalog,
-  createAnswerDraftComposerFromEnv,
+  createLabelAssignerFromEnv,
+  createPipelineAwareDraftComposerFromEnv,
   ensureTenantProductCatalog,
   normalizeBacklogWebhook,
   resolveCatalogScope,
+  resolveInquiryPipelineMode,
   type AnswerDraftComposer,
   type BacklogAnswerReflector,
   type IntakeRuntimeConfig,
@@ -25,6 +27,7 @@ import {
   createIntakeRepository,
   createKnowledgeDocumentRepository,
   createKnowledgeGenerationRepository,
+  createTaxonomyRepository,
   type AnswerDraftStore,
   type AnswerReflectionStore,
   type AuditStore,
@@ -110,9 +113,41 @@ const vectorSearchEnabled = process.env.ENABLE_VECTOR_SEARCH === "true";
 const webhookSecret = process.env.BACKLOG_WEBHOOK_SECRET ?? "dev-secret";
 const defaultServiceActor =
   process.env.ALTEROCK_OPERATOR_ACTOR?.trim() || "service:alterock-operator";
-const answerDraftComposer: AnswerDraftComposer =
-  createAnswerDraftComposerFromEnv(process.env);
-console.log(`answer draft composer mode=${answerDraftComposer.mode}`);
+const inquiryPipeline = resolveInquiryPipelineMode(process.env.INQUIRY_PIPELINE);
+
+let taxonomyReadyPromise:
+  | Promise<Awaited<ReturnType<typeof createTaxonomyRepository>>>
+  | undefined;
+async function getTaxonomyReady() {
+  if (!taxonomyReadyPromise) {
+    taxonomyReadyPromise = createTaxonomyRepository().then((created) => {
+      console.log(`taxonomy repository mode=${created.mode}`);
+      return created;
+    });
+  }
+  return taxonomyReadyPromise;
+}
+
+let answerDraftComposerPromise: Promise<AnswerDraftComposer> | undefined;
+async function getAnswerDraftComposer(): Promise<AnswerDraftComposer> {
+  if (!answerDraftComposerPromise) {
+    answerDraftComposerPromise = (async () => {
+      const taxonomy = await getTaxonomyReady();
+      const assigner = createLabelAssignerFromEnv(process.env, {
+        repository: taxonomy.repository,
+      });
+      const composer = createPipelineAwareDraftComposerFromEnv(process.env, {
+        taxonomy: taxonomy.repository,
+        assigner,
+      });
+      console.log(
+        `answer draft composer mode=${composer.mode} pipeline=${inquiryPipeline}`,
+      );
+      return composer;
+    })();
+  }
+  return answerDraftComposerPromise;
+}
 
 async function getIntakeConfig(): Promise<IntakeRuntimeConfig> {
   const ready = await catalogReady;
@@ -946,7 +981,7 @@ app.http("generateAnswerDraft", {
       inquiries,
       documents,
       generations,
-      composer: answerDraftComposer,
+      composer: await getAnswerDraftComposer(),
     });
     context.log("generate answer draft", { inquiryId, status: result.status });
     return { status: result.status, jsonBody: result.body };
