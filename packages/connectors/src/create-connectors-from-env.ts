@@ -21,14 +21,24 @@ export function createBacklogIssueReaderFromEnv(
   env: NodeJS.ProcessEnv = process.env,
   overrides?: { apiKey?: string; spaceKey?: string },
 ): BacklogIssueReader & { mode: ConnectorMode } {
-  const apiKey = overrides?.apiKey?.trim() || env.BACKLOG_API_KEY?.trim() || "";
+  const apiKey =
+    overrides?.apiKey?.trim() ||
+    env.BACKLOG_API_KEY?.trim() ||
+    env["BACKLOG-API-KEY"]?.trim() ||
+    "";
   const spaceKey =
     overrides?.spaceKey?.trim() ||
     env.BACKLOG_SPACE_KEY?.trim() ||
     "npcdotcom";
+  const requested = (env.BACKLOG_CONNECTOR_MODE ?? "").trim().toLowerCase();
   const mode = resolveConnectorMode(env.BACKLOG_CONNECTOR_MODE, Boolean(apiKey));
   if (mode === "live") {
     return new LiveBacklogIssueReader({ spaceKey, apiKey });
+  }
+  if (requested === "live" && !apiKey) {
+    console.error(
+      "BACKLOG_CONNECTOR_MODE=live but no API key resolved; falling back to mock",
+    );
   }
   return new MockBacklogIssueReader();
 }
@@ -40,6 +50,7 @@ export function createGitHubIssueWriterFromEnv(
   const token =
     overrides?.token?.trim() ||
     env.GITHUB_TOKEN?.trim() ||
+    env["GITHUB-TOKEN"]?.trim() ||
     env.GH_TOKEN?.trim() ||
     env.GITHUB_PAT?.trim() ||
     "";

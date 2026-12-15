@@ -48,10 +48,11 @@ export async function getEnsureGitHubLinkDeps(): Promise<EnsureGitHubLinkHandler
     kind: "github_pat",
     secrets: new EnvSecretValueLoader(process.env),
   });
-  const github = createGitHubIssueWriterFromEnv(
-    process.env,
-    secret.kind === "loaded" ? { token: secret.value } : undefined,
-  );
+  const tokenOverride =
+    secret.kind === "loaded" && secret.value.trim()
+      ? { token: secret.value }
+      : undefined;
+  const github = createGitHubIssueWriterFromEnv(process.env, tokenOverride);
   console.log(
     `github issue writer mode=${github.mode} credential=${secret.kind}`,
   );

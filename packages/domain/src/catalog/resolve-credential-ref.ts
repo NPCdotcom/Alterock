@@ -84,14 +84,25 @@ export async function loadConnectorSecret(input: {
   };
 }
 
-/** Env/map loader: SECRET__{name} or exact name key. */
+/** Env/map loader: SECRET__{name} or exact name key (also tries _ / - aliases). */
 export class EnvSecretValueLoader implements SecretValueLoader {
   constructor(private readonly env: Record<string, string | undefined>) {}
 
   async getSecret(kvSecretName: string): Promise<string | null> {
-    const direct = this.env[kvSecretName]?.trim();
-    if (direct) return direct;
-    const prefixed = this.env[`SECRET__${kvSecretName}`]?.trim();
-    return prefixed || null;
+    for (const key of secretEnvCandidates(kvSecretName)) {
+      const direct = this.env[key]?.trim();
+      if (direct) return direct;
+      const prefixed = this.env[`SECRET__${key}`]?.trim();
+      if (prefixed) return prefixed;
+    }
+    return null;
   }
+}
+
+export function secretEnvCandidates(kvSecretName: string): string[] {
+  const name = kvSecretName.trim();
+  if (!name) return [];
+  const underscored = name.replaceAll("-", "_");
+  const hyphenated = name.replaceAll("_", "-");
+  return [...new Set([name, underscored, hyphenated])];
 }

@@ -49,13 +49,22 @@ export async function bootstrapFetchCanonicalIssueDeps(input?: {
     kind: "backlog_api_key",
     secrets: new EnvSecretValueLoader(process.env),
   });
-  const backlog = createBacklogIssueReaderFromEnv(
-    process.env,
-    secret.kind === "loaded" ? { apiKey: secret.value } : undefined,
-  );
+  const apiKeyOverride =
+    secret.kind === "loaded" && secret.value.trim()
+      ? { apiKey: secret.value }
+      : undefined;
+  const backlog = createBacklogIssueReaderFromEnv(process.env, apiKeyOverride);
   console.log(
-    `backlog issue reader mode=${backlog.mode} credential=${secret.kind}`,
+    `backlog issue reader mode=${backlog.mode} credential=${secret.kind} tenant=${tenantId}`,
   );
+  if (
+    backlog.mode === "mock" &&
+    (process.env.BACKLOG_CONNECTOR_MODE ?? "").trim().toLowerCase() === "live"
+  ) {
+    console.error(
+      "backlog reader unexpected mock under BACKLOG_CONNECTOR_MODE=live; check API key / credential ref",
+    );
+  }
   const deps: FetchCanonicalIssueHandlerDeps = {
     repository: created.repository as IntakeStore,
     backlog,
@@ -72,6 +81,16 @@ export function setFetchCanonicalIssueDeps(
 }
 
 export async function getFetchCanonicalIssueDeps(): Promise<FetchCanonicalIssueHandlerDeps> {
+  const wantsLive =
+    (process.env.BACKLOG_CONNECTOR_MODE ?? "").trim().toLowerCase() === "live";
+  // Avoid sticky mock from an earlier cold start before API key was injected.
+  const cachedMode = (
+    defaultDeps?.backlog as { mode?: string } | undefined
+  )?.mode;
+  if (defaultDeps && wantsLive && cachedMode === "mock") {
+    defaultDeps = null;
+    bootstrapPromise = null;
+  }
   if (defaultDeps) {
     return defaultDeps;
   }

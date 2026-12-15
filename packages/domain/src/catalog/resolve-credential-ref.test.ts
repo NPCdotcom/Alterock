@@ -5,7 +5,26 @@ import { InMemoryTenantProductCatalogRepository } from "./in-memory-catalog-repo
 import {
   EnvSecretValueLoader,
   loadConnectorSecret,
+  secretEnvCandidates,
 } from "./resolve-credential-ref.js";
+
+test("secretEnvCandidates tries underscore and hyphen aliases", () => {
+  assert.deepEqual(secretEnvCandidates("BACKLOG-API-KEY"), [
+    "BACKLOG-API-KEY",
+    "BACKLOG_API_KEY",
+  ]);
+  assert.deepEqual(secretEnvCandidates("BACKLOG_API_KEY"), [
+    "BACKLOG_API_KEY",
+    "BACKLOG-API-KEY",
+  ]);
+});
+
+test("EnvSecretValueLoader resolves hyphen KV name from underscore env", async () => {
+  const loader = new EnvSecretValueLoader({
+    BACKLOG_API_KEY: "key-from-underscore",
+  });
+  assert.equal(await loader.getSecret("BACKLOG-API-KEY"), "key-from-underscore");
+});
 
 test("loadConnectorSecret resolves KV name via env map", async () => {
   const repository = new InMemoryTenantProductCatalogRepository();
