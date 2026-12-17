@@ -147,7 +147,7 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
 | 許可メンバー | Charter 共同者: `NPCdotcom` · `Takasaki-06` · `waho75` · `fuwa-shacho`（メンター言及の 5 枠のうち 4） |
 | 招待 | 2026-12-17 発行（有効 7 日 · リンクは `.deploy/swa-invites.json` · 未 commit） |
 | API | `ALTEROCK_AUTHZ_MODE=swa` · reflect は approver のみ · BYO 向け `ALTEROCK_SWA_ROLE_OVERRIDES` |
-| 通常 UI | レビュー器（`ReviewWorkspace`）。従来パネルは Debug |
+| 通常 UI | レビュー器（`ReviewWorkspace`）。従来パネルは Debug。2026-12-17 に SWA + API 反映 |
 | Check | [`../../reviews/2026-12-12-mvp-g2-swa-auth-check.md`](../../reviews/2026-12-12-mvp-g2-swa-auth-check.md) · 運用メモ [`../../reviews/2026-12-17-swa-invite-lock-check.md`](../../reviews/2026-12-17-swa-invite-lock-check.md) · [`../../reviews/2026-12-17-review-workspace-vessel-check.md`](../../reviews/2026-12-17-review-workspace-vessel-check.md) |
 
 ### Live connectors / secrets（G3 · 2026-12-12）
@@ -185,6 +185,5 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
 - Queue stranded reclaim 自動化
 - Japan East の Y1 quota 申請（任意）
 - SWA 招待 3 名の受諾（期限 2026-12-24）
-- レビュー器の SWA + API 反映（GET inquiry の `body` を含む）
 - GitHub token を durable PAT/App へ
 - L5 Identity picker は Alterbooth Azure Go 後

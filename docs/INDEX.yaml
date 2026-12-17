@@ -79,8 +79,8 @@ docs:
   - path: docs/reviews/2026-12-17-review-workspace-vessel-check.md
     tier: L2
     tags: [reviews, review, workspace, vessel, ui]
-    when: "レビュー器 B のローカル到達 · SWA 反映前"
-    lines: 60
+    when: "レビュー器 B · SWA/API 反映"
+    lines: 42
 
   - path: docs/design/programs/durable-binding-and-ai-adapters.md
     tier: L3

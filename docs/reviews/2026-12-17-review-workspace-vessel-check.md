@@ -2,7 +2,7 @@
 title: Review workspace vessel — local landed note
 kind: review
 status: recorded
-verdict: pass-local
+verdict: pass
 reviewed_at: "2026-12-17"
 role: builder
 ---
@@ -13,7 +13,7 @@ role: builder
 
 ## Verdict
 
-**pass-local** — 通常画面の顔をレビュー器にした。ライブ SWA への反映はデプロイ後に追記する。
+**pass** — 通常画面の顔をレビュー器にし、SWA と API へ反映した。
 
 ## Change
 
@@ -25,15 +25,18 @@ role: builder
 | 従来パネル | 常時表示 | Debug 時のみ |
 | 承認 / 反映 | 画面は薄い | 画面は `approver`。review API はまだ `agent` |
 
-## Evidence（ローカル）
+## Evidence
 
-- `apps/api` · `apps/web` テスト · typecheck pass（実装ターン）
-- ブラウザ: レビュー器表示 · Debug で従来パネル · JA/EN · 1280 二列 · 390 縦積み
-- ライブの選択→編集→承認は、このメモ時点では SWA 未反映のため未実施
+- `apps/api` 39 pass · `apps/web` 29 pass · typecheck pass
+- ローカル: レビュー器表示 · Debug で従来パネル · JA/EN · 1280 二列 · 390 縦積み
+- SWA `https://brave-pond-074176f00.3.azurestaticapps.net/` · NPCdotcom ログイン
+- 通常面: 一覧 → SIKUTTAR-2 質問本文表示（GET inquiry `body`）
+- Debug: SIKUTTAR-5 の既存草案を同一画面で表示。承認は `in_review` まで無効
+- 未ログイン `/` は GitHub ログインへ 302。health GET 200
 
 ## Remaining
 
-- SWA と API Functions のデプロイ（GET inquiry の `body` を含む）
-- 招待 3 名の受諾
+- 招待 3 名の受諾（期限 2026-12-24）
 - review API ロールを `approver` に揃えるかは未決
 - モックを器に載せるか、別ファイルの絵のまま 12/24 に出すか
+- ライブの提出→承認→反映は、このメモでは未実施（既存草案の表示まで）

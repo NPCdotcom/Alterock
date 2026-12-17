@@ -4,7 +4,7 @@ status: draft
 created: 2026-12-10
 updated: 2026-12-17
 owner: project-team
-compilation_note: "2026-12-17 — SWA invite-lock · review workspace vessel landed locally"
+compilation_note: "2026-12-17 — SWA invite-lock · review workspace live on SWA/API"
 ---
 
 # Alterock — 現状マップ
@@ -20,7 +20,7 @@ compilation_note: "2026-12-17 — SWA invite-lock · review workspace vessel lan
 | Scope focus | H3 · durable binding + AI adapters（**agreed · Wave 1/2 landed**） | [`design/programs/durable-binding-and-ai-adapters.md`](design/programs/durable-binding-and-ai-adapters.md) |
 | Gate | pass（条件付き） | `gate_status` in project-state |
 | 到達レイヤ | **L-Algo** · **L-Debug** · **L-Product（G1+G2）** · **G3** · Wave 1/2 コード到達 | [`requirements/product-mvp/到達チェックリスト.md`](requirements/product-mvp/到達チェックリスト.md) |
-| 次の人間判断 | 招待 3 名の受諾 · レビュー器の SWA/API 反映 · Alterbooth Azure Go · L5 Identity · orphaned Functions | project-state `conditions` · [定例 draft](design/programs/standup-2026-12-17-deliberation.md) |
+| 次の人間判断 | 招待 3 名の受諾 · Alterbooth Azure Go · L5 Identity · orphaned Functions | project-state `conditions` · [定例 draft](design/programs/standup-2026-12-17-deliberation.md) |
 | エージェント限界 | ライブ Azure / Backlog / GitHub セッションは人が保持 | [`operations/debug-deploy/account-boundaries.md`](operations/debug-deploy/account-boundaries.md) |
 
 ## 2. 合意済み仕様（docs）
@@ -50,7 +50,7 @@ compilation_note: "2026-12-17 — SWA invite-lock · review workspace vessel lan
 | `inquiry-intake` | Must | accept〜outbox〜Queue〜worker · catalog 解決 · live webhook | Phase0 + intake reviews |
 | `label-catalog-and-classification` | Must | seed/confirm/API · **`LABEL_ASSIGNER=azure_openai`**（taxonomy 制約 · smoke OK） | taxonomy reviews · Wave 2 |
 | `label-retrieval` | Must | ラベル検索 + HTTP API（ベクター未） | label-retrieval-* |
-| `answer-draft-and-review` | Must | API/UI · **`ANSWER_DRAFT_COMPOSER=azure_openai`** · **`INQUIRY_PIPELINE=unified`** 配線済 · **レビュー器**（一覧選択→質問+草案→編集→承認） | answer-draft-* · Wave 1/2 · `d018553` · [vessel](reviews/2026-12-17-review-workspace-vessel-check.md) |
+| `answer-draft-and-review` | Must | API/UI · **`ANSWER_DRAFT_COMPOSER=azure_openai`** · **`INQUIRY_PIPELINE=unified`** 配線済 · **レビュー器**（一覧選択→質問+草案→編集→承認）· SWA 反映済 | answer-draft-* · Wave 1/2 · `d018553` · [vessel](reviews/2026-12-17-review-workspace-vessel-check.md) |
 | `answer-reflection` | Must | Backlog/GitHub 反映 · live 経路 G3 | answer-reflection-* · G3 |
 | `knowledge-maintenance` | Must | generation switch / bound reindex | knowledge-generation-* |
 | `audit-and-operations` | Must | inquiry 単位 audit | audit-* · G1.8 |
@@ -83,7 +83,7 @@ compilation_note: "2026-12-17 — SWA invite-lock · review workspace vessel lan
 
 | 項目 | 状態 |
 |------|------|
-| STATUS / README / project-state | 2026-12-17 追従（招待ロック · レビュー器） |
+| STATUS / README / project-state | 2026-12-17 追従（招待ロック · レビュー器 SWA 反映） |
 | linking · durable-binding | Wave 2 done 反映 |
 | reviews 索引 | 招待ロック · レビュー器 note |
 | 設計ギャップ（capability H1–H4） | 後回し維持（§6） |

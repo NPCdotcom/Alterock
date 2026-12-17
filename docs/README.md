@@ -35,7 +35,7 @@ Git: [`.agents/docs/GIT_WORKFLOW.md`](../.agents/docs/GIT_WORKFLOW.md)
 
 - **到達**: L-Algo · L-Debug · L-Product（G1+G2）· G3 · **Wave 1/2**（catalog Postgres · AOAI draft/classify · GitHub discovery · unified pipeline）
 - **SWA**: GitHub ログインだけでは入れない。招待ロール `agent`/`approver` の開発メンバー限定
-- **画面**: 通常はレビュー器（一覧 → 質問+草案 → 承認）。従来パネルは Debug
+- **画面**: 通常はレビュー器（一覧 → 質問+草案 → 承認）。従来パネルは Debug。SWA に反映済み
 - **企業接続前**: Alterbooth Azure Go / L5 Identity は保留
 - **正本プログラム**: [`design/programs/durable-binding-and-ai-adapters.md`](design/programs/durable-binding-and-ai-adapters.md)
 - **定例 2026-12-17**: [`design/programs/standup-2026-12-17-deliberation.md`](design/programs/standup-2026-12-17-deliberation.md)（draft · 会議認識と実装のずれ · レビュー器 B 実装）
