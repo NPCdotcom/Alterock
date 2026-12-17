@@ -51,5 +51,6 @@ sources:
 ## Open / residual
 
 - SWA operator invites · L5 — Alterbooth Azure Go 待ち
+- 追記 2026-12-17: SWA 招待ロックは実施済み（[note](2026-12-17-swa-invite-lock-check.md)）。L5 は Alterbooth Azure Go 後のまま
 - Orphaned Functions cleanup（eastus Y1 share）
 - Webhook query secret 依存（Backlog UI に HMAC 欄なし）

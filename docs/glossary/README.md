@@ -1,6 +1,7 @@
 # Glossary
 
-用語の正本。書式: skill `doc-record` · テンプレ `skills/doc-record/assets/templates/glossary.md`。
+用語の正本。書式: skill `doc-record` · テンプレ `skills/doc-record/assets/templates/glossary.md`。  
+updated: 2026-12-17
 
 Semantics: [DESIGN_SEMANTICS.md](../DESIGN_SEMANTICS.md)
 
@@ -42,6 +43,8 @@ Semantics: [DESIGN_SEMANTICS.md](../DESIGN_SEMANTICS.md)
 | **poison** | process state | 規定回数の再試行後も成功せず、自動処理から隔離して人の判断を待つ状態 |
 | **eventual completion** | property | 受理済み処理が即時完了しなくても、最終的に成功または明示的失敗へ収束する性質 |
 | **generation** | recognition | 同一の taxonomy・prompt・model・chunker から構築した検索索引の世代 |
+| **レビュー器** | recognition | 一覧から問い合わせを選び、質問と草案を同じ画面で直して承認する骨格。見た目は後から差し替えられる |
+| **SWA 招待ロック** | property | GitHub ログインだけでは入れず、招待ロール `agent` / `approver` を持つ開発メンバーだけが UI/API に入れる状態 |
 
 ## Terminology alignment（2026-12-09）
 

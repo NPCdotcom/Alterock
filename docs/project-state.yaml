@@ -2,7 +2,7 @@
 # Session navigation: .agents/memory/state/nav.yaml
 
 current_phase: P6
-phase_note: "L-Product+G3 · Wave1/2 binding+AI landed · pre-enterprise (Alterbooth Azure Go pending)"
+phase_note: "L-Product+G3 · Wave1/2 landed · SWA invite-lock · review workspace vessel local · pre-enterprise (Alterbooth Azure Go pending)"
 
 scope_focus:
   level: H3
@@ -16,19 +16,21 @@ active_pdca:
 gate_status:
   current: pass
   proposal: "Alterbooth Azure Go (SWA invites · enterprise cutover); optional orphaned Functions cleanup"
-  last_decision: "Wave 2 follow-ons A-B/B-C/B-B/A-C landed; unified pipeline wired; smoke OK 2026-12-15"
-  last_decided_at: "2026-12-15"
+  last_decision: "Review vessel B Go; default UI is list→question+draft→approve; SWA invite lock remains"
+  last_decided_at: "2026-12-17"
   conditions:
     - "L-Product reached (G1+G2+G3); pre-enterprise (Alterbooth Azure Go pending)"
     - "Catalog Postgres + Wave2 APIs landed; env remains bootstrap-only for seed"
     - "Orphaned func-alterock-worker-dev / wk-dev (eastus Y1 share) pending cleanup"
     - "Webhook query secret still allowed (Backlog UI has no HMAC secret field)"
-    - "SWA operator invites deferred until Alterbooth Azure Go"
+    - "SWA invite lock live; Takasaki-06 / fuwa-shacho / waho75 must accept invite links by 2026-12-24"
+    - "Review workspace vessel landed locally; SWA/API deploy still required for the live shell"
+    - "Review API still allows agent; UI approve/reflect gated to approver"
     - "Occasional stranded queue jobs need reclaim/requeue"
     - "L5 Identity binding (SWA C1 picker) deferred until Alterbooth Azure Go"
   gate_keeper: user
 
-last_gate_passed: "P6-wave2-binding-ai"
+last_gate_passed: "P6-swa-invite-lock"
 allowed_actions:
   - plan-record
   - plan-evaluate

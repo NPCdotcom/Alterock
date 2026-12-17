@@ -3,7 +3,7 @@ title: Debug deploy — operations index
 status: agreed
 agreed_at: "2026-12-10"
 owner: project-team
-updated: 2026-12-12
+updated: 2026-12-17
 ---
 
 # Debug deploy — operations index
@@ -13,7 +13,7 @@ Alterock を **見える・動く・デバッグ運用できる** 状態へ運�
 | Doc | Purpose | 到達メモ |
 |-----|---------|----------|
 | [phase0-roadmap.md](phase0-roadmap.md) | Phase 0 合意ロードマップ | 0a–0e 概ね観測済み |
-| [azure-dev-personal.md](azure-dev-personal.md) | 当面サブ `alterock-dev-personal` の識別子 | agreed · AlterBooth 移設可 |
+| [azure-dev-personal.md](azure-dev-personal.md) | 当面サブ `alterock-dev-personal` の識別子 · SWA 招待ロック | agreed · AlterBooth 移設可 |
 | [account-boundaries.md](account-boundaries.md) | アカウント · 秘密 · 代理人の限界 | エージェントはライブセッション非保持 |
 
 関連:

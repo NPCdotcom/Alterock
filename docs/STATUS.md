@@ -2,9 +2,9 @@
 title: Alterock — documentation & capability status
 status: draft
 created: 2026-12-10
-updated: 2026-12-15
+updated: 2026-12-17
 owner: project-team
-compilation_note: "docs-maintain 2026-12-15 — Wave1/2 landed · STATUS/project-state sync"
+compilation_note: "2026-12-17 — SWA invite-lock · review workspace vessel landed locally"
 ---
 
 # Alterock — 現状マップ
@@ -20,7 +20,7 @@ compilation_note: "docs-maintain 2026-12-15 — Wave1/2 landed · STATUS/project
 | Scope focus | H3 · durable binding + AI adapters（**agreed · Wave 1/2 landed**） | [`design/programs/durable-binding-and-ai-adapters.md`](design/programs/durable-binding-and-ai-adapters.md) |
 | Gate | pass（条件付き） | `gate_status` in project-state |
 | 到達レイヤ | **L-Algo** · **L-Debug** · **L-Product（G1+G2）** · **G3** · Wave 1/2 コード到達 | [`requirements/product-mvp/到達チェックリスト.md`](requirements/product-mvp/到達チェックリスト.md) |
-| 次の人間判断 | Alterbooth Azure Go（SWA 招待 · 企業接続）· 残 orphaned Functions 整理 | project-state `conditions` |
+| 次の人間判断 | 招待 3 名の受諾 · レビュー器の SWA/API 反映 · Alterbooth Azure Go · L5 Identity · orphaned Functions | project-state `conditions` · [定例 draft](design/programs/standup-2026-12-17-deliberation.md) |
 | エージェント限界 | ライブ Azure / Backlog / GitHub セッションは人が保持 | [`operations/debug-deploy/account-boundaries.md`](operations/debug-deploy/account-boundaries.md) |
 
 ## 2. 合意済み仕様（docs）
@@ -34,6 +34,7 @@ compilation_note: "docs-maintain 2026-12-15 — Wave1/2 landed · STATUS/project
 | H1–H4 intake 設計 | [`design/`](design/README.md) | agreed |
 | H4 linking roadmap | [`design/programs/linking-integration-roadmap.md`](design/programs/linking-integration-roadmap.md) | agreed · L0–L4/L6–L8 **done** · L5 保留 |
 | H3 binding + AI | [`design/programs/durable-binding-and-ai-adapters.md`](design/programs/durable-binding-and-ai-adapters.md) | agreed · Wave 1+2 **landed** |
+| 定例 2026-12-17 | [`design/programs/standup-2026-12-17-deliberation.md`](design/programs/standup-2026-12-17-deliberation.md) | **draft**（実装照合 · レビュー器 B 実装） |
 | Ops Phase 0 | [`operations/debug-deploy/`](operations/debug-deploy/) | agreed · L-Debug 到達 |
 | ADR | [`adr/`](adr/README.md) | accepted ×5 |
 | Glossary | [`glossary/README.md`](glossary/README.md) | プロジェクト語彙あり |
@@ -49,11 +50,11 @@ compilation_note: "docs-maintain 2026-12-15 — Wave1/2 landed · STATUS/project
 | `inquiry-intake` | Must | accept〜outbox〜Queue〜worker · catalog 解決 · live webhook | Phase0 + intake reviews |
 | `label-catalog-and-classification` | Must | seed/confirm/API · **`LABEL_ASSIGNER=azure_openai`**（taxonomy 制約 · smoke OK） | taxonomy reviews · Wave 2 |
 | `label-retrieval` | Must | ラベル検索 + HTTP API（ベクター未） | label-retrieval-* |
-| `answer-draft-and-review` | Must | API/UI · **`ANSWER_DRAFT_COMPOSER=azure_openai`** · **`INQUIRY_PIPELINE=unified`** 配線済 | answer-draft-* · Wave 1/2 · `d018553` |
+| `answer-draft-and-review` | Must | API/UI · **`ANSWER_DRAFT_COMPOSER=azure_openai`** · **`INQUIRY_PIPELINE=unified`** 配線済 · **レビュー器**（一覧選択→質問+草案→編集→承認） | answer-draft-* · Wave 1/2 · `d018553` · [vessel](reviews/2026-12-17-review-workspace-vessel-check.md) |
 | `answer-reflection` | Must | Backlog/GitHub 反映 · live 経路 G3 | answer-reflection-* · G3 |
 | `knowledge-maintenance` | Must | generation switch / bound reindex | knowledge-generation-* |
 | `audit-and-operations` | Must | inquiry 単位 audit | audit-* · G1.8 |
-| `operations-dashboard` | Should | list / retry / cancel · SWA 認可 · catalog 管理 | ops reviews · G2 |
+| `operations-dashboard` | Should | list / retry / cancel · SWA **招待ロール限定** · catalog 管理 | ops reviews · G2 · [invite lock](reviews/2026-12-17-swa-invite-lock-check.md) |
 | `vector-retrieval-experiment` | Could | 未着手 | — |
 | Won't 系 | Won't | 対象外 | — |
 
@@ -67,7 +68,7 @@ compilation_note: "docs-maintain 2026-12-15 — Wave1/2 landed · STATUS/project
 | G3 live connectors | pass | Backlog SIKUTTAR · GitHub Sikuttar · KV |
 | **Wave 1**（B-A + A-A） | **landed** | catalog Postgres · AOAI draft · credential refs（`fbf78e3`） |
 | **Wave 2**（A-B · B-C · B-B · A-C） | **landed** | classify · GitHub discovery · snapshot · unified（`e8d2f55` + smoke） |
-| 企業接続（Alterbooth Azure） | **前** | SWA 招待保留 · L5 identity 後 |
+| 企業接続（Alterbooth Azure） | **前** | L5 identity 後 · **SWA は開発メンバー招待制（2026-12-17）** |
 
 ## 4. Phase 0 / 運用ドキュメント
 
@@ -82,9 +83,9 @@ compilation_note: "docs-maintain 2026-12-15 — Wave1/2 landed · STATUS/project
 
 | 項目 | 状態 |
 |------|------|
-| STATUS / README / project-state | 2026-12-15 追従 |
+| STATUS / README / project-state | 2026-12-17 追従（招待ロック · レビュー器） |
 | linking · durable-binding | Wave 2 done 反映 |
-| reviews 索引 | Wave 1/2 note 追加 |
+| reviews 索引 | 招待ロック · レビュー器 note |
 | 設計ギャップ（capability H1–H4） | 後回し維持（§6） |
 
 ## 6. 設計ギャップ（意図的に後回し）
@@ -114,5 +115,6 @@ compilation_note: "docs-maintain 2026-12-15 — Wave1/2 landed · STATUS/project
 2. 本 STATUS
 3. [`requirements/product-mvp/到達チェックリスト.md`](requirements/product-mvp/到達チェックリスト.md)
 4. [`design/programs/durable-binding-and-ai-adapters.md`](design/programs/durable-binding-and-ai-adapters.md)（Wave 1/2）
-5. [`design/programs/linking-integration-roadmap.md`](design/programs/linking-integration-roadmap.md)
-6. [`operations/debug-deploy/`](operations/debug-deploy/)
+5. [`design/programs/standup-2026-12-17-deliberation.md`](design/programs/standup-2026-12-17-deliberation.md)（定例照合 · 器）
+6. [`design/programs/linking-integration-roadmap.md`](design/programs/linking-integration-roadmap.md)
+7. [`operations/debug-deploy/`](operations/debug-deploy/)

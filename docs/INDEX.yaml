@@ -1,7 +1,7 @@
 # Product docs tag index — pick ≤1 L3 per turn (see .agents/docs/CONTEXT_TIERS.md).
 # Kit canon stays in .agents/docs/INDEX.yaml. This file indexes consumer docs/ only.
 version: 1
-updated: "2026-12-15"
+updated: "2026-12-17"
 
 docs:
   - path: docs/STATUS.md
@@ -70,6 +70,18 @@ docs:
     when: "テナント·プロダクト·GitHub·実行者の結び付けロードマップ"
     lines: 80
 
+  - path: docs/design/programs/standup-2026-12-17-deliberation.md
+    tier: L3
+    tags: [standup, review, mockup, architecture, flowchart, deliberation]
+    when: "定例 2026-12-17 の議論と実装ギャップ · レビュー器"
+    lines: 282
+
+  - path: docs/reviews/2026-12-17-review-workspace-vessel-check.md
+    tier: L2
+    tags: [reviews, review, workspace, vessel, ui]
+    when: "レビュー器 B のローカル到達 · SWA 反映前"
+    lines: 60
+
   - path: docs/design/programs/durable-binding-and-ai-adapters.md
     tier: L3
     tags: [design, catalog, credential, openai, binding, adapter, wave]
@@ -81,6 +93,12 @@ docs:
     tags: [reviews, wave, binding, openai, catalog]
     when: "Wave 1/2 landed 証拠 · smoke · commit 対応"
     lines: 80
+
+  - path: docs/reviews/2026-12-17-swa-invite-lock-check.md
+    tier: L2
+    tags: [reviews, swa, auth, invite, roles]
+    when: "SWA 招待ロック · 開発メンバー限定"
+    lines: 55
 
   - path: docs/operations/debug-deploy/account-boundaries.md
     tier: L3

@@ -23,7 +23,8 @@ sources:
 | 0e Routing | 観測あり（allowlist · GitHub target · product 絞込み） |
 | 全体 | **L-Debug 到達** · 詳細は §8 PDCA · [`../../STATUS.md`](../../STATUS.md) |
 
-企業接続（Alterbooth Azure / SWA 招待）は後続。当面サブは [`azure-dev-personal.md`](azure-dev-personal.md)。
+企業接続（Alterbooth Azure）は後続。当面サブは [`azure-dev-personal.md`](azure-dev-personal.md)。  
+追記 2026-12-17: SWA は招待ロールで開発メンバー限定にした（Alterbooth Go 前）。
 
 ## 1. 合意要旨（2026-12-10）
 

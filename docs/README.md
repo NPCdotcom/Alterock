@@ -1,6 +1,6 @@
 ---
 title: Alterock project documentation
-updated: 2026-12-15
+updated: 2026-12-17
 ---
 
 # Alterock — プロジェクトドキュメント
@@ -18,6 +18,7 @@ updated: 2026-12-15
 | [design/product/charter.md](design/product/charter.md) | H0 プロダクト合意（`agreed`） |
 | [requirements/](requirements/) | P1 要求 · P2 要件 · MVP 到達チェックリスト |
 | [design/](design/) | H0–H5 設計（capability 深掘りは後回し可） |
+| [design/programs/standup-2026-12-17-deliberation.md](design/programs/standup-2026-12-17-deliberation.md) | 定例の実装照合 · 解釈 · 図草稿 · レビュー器 B |
 | [operations/](operations/) | 運用 · Phase 0 デバッグ到達 |
 | [reviews/](reviews/) | P6 Check / 到達メモ |
 | [glossary/](glossary/) | 用語 |
@@ -30,11 +31,14 @@ updated: 2026-12-15
 実装計画（PDCA）: [`.agents/plans/`](../.agents/plans/README.md)  
 Git: [`.agents/docs/GIT_WORKFLOW.md`](../.agents/docs/GIT_WORKFLOW.md)
 
-## 現状（要約 · 2026-12-15）
+## 現状（要約 · 2026-12-17）
 
 - **到達**: L-Algo · L-Debug · L-Product（G1+G2）· G3 · **Wave 1/2**（catalog Postgres · AOAI draft/classify · GitHub discovery · unified pipeline）
-- **企業接続前**: Alterbooth Azure Go / SWA 招待 / L5 Identity は保留
+- **SWA**: GitHub ログインだけでは入れない。招待ロール `agent`/`approver` の開発メンバー限定
+- **画面**: 通常はレビュー器（一覧 → 質問+草案 → 承認）。従来パネルは Debug
+- **企業接続前**: Alterbooth Azure Go / L5 Identity は保留
 - **正本プログラム**: [`design/programs/durable-binding-and-ai-adapters.md`](design/programs/durable-binding-and-ai-adapters.md)
+- **定例 2026-12-17**: [`design/programs/standup-2026-12-17-deliberation.md`](design/programs/standup-2026-12-17-deliberation.md)（draft · 会議認識と実装のずれ · レビュー器 B 実装）
 - **設計ギャップ**: capability 別 H1–H4 本文は後回し可（STATUS §6）
 
 ## ルール

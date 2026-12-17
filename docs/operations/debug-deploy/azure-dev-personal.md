@@ -4,7 +4,7 @@ kind: operations
 status: agreed
 agreed_at: "2026-12-10"
 owner: project-team
-updated: 2026-12-12
+updated: 2026-12-17
 sources:
   - ./phase0-roadmap.md
   - ./account-boundaries.md
@@ -56,7 +56,7 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
 | Key Vault | `kv-alterock-dev`（グローバル一意のため suffix 可） |
 | Storage (queue) | `stalterockdev`（小文字英数のみ） |
 | Function App (api) | `func-alterock-api-dev` |
-| Function App (worker) | `func-alterock-worker-dev` |
+| Function App (worker) | `func-alterock-worker2-dev`（`func-alterock-worker-dev` は orphan） |
 | Static Web App | `swa-alterock-web-dev` |
 | PostgreSQL Flexible | `psql-alterock-dev` |
 
@@ -136,17 +136,19 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
 | `GITHUB_DEFAULT_REPOSITORY` | `NPCdotcom/Sikuttar` |
 | 観測 | webhook 202 · `productIds=["sikuttar"]` · ops `productId=sikuttar` で 1 件 |
 | Worker | `func-alterock-worker2-dev` · zip 後は `syncfunctiontriggers` |
-| Connector | Backlog/GitHub は当面 mock（title `[mock] …`） |
+| Connector | 2026-12-10 当時 mock。G3（2026-12-12）以降は live |
 
-### SWA auth / roles（G2 · 2026-12-12）
+### SWA auth / roles（G2 · 2026-12-12 · 招待ロック 2026-12-17）
 
 | 項目 | 値 |
 |------|-----|
-| 方針 | GitHub ログイン + 招待ロール `agent` / `approver`（兼任可） |
-| エッジ | `staticwebapp.config.json` — webhook/health 以外は `authenticated` |
-| API | `ALTEROCK_AUTHZ_MODE=swa` · reflect は approver のみ |
-| 招待 | **Alterbooth Azure Go 待ちで保留** |
-| Check | [`../../reviews/2026-12-12-mvp-g2-swa-auth-check.md`](../../reviews/2026-12-12-mvp-g2-swa-auth-check.md) |
+| 方針 | GitHub ログイン + 招待ロール `agent` / `approver`（兼任可）。**招待なしでは閲覧不可** |
+| エッジ | `staticwebapp.config.json` — webhook/health/`/.auth/*` 以外は `agent` または `approver` |
+| 許可メンバー | Charter 共同者: `NPCdotcom` · `Takasaki-06` · `waho75` · `fuwa-shacho`（メンター言及の 5 枠のうち 4） |
+| 招待 | 2026-12-17 発行（有効 7 日 · リンクは `.deploy/swa-invites.json` · 未 commit） |
+| API | `ALTEROCK_AUTHZ_MODE=swa` · reflect は approver のみ · BYO 向け `ALTEROCK_SWA_ROLE_OVERRIDES` |
+| 通常 UI | レビュー器（`ReviewWorkspace`）。従来パネルは Debug |
+| Check | [`../../reviews/2026-12-12-mvp-g2-swa-auth-check.md`](../../reviews/2026-12-12-mvp-g2-swa-auth-check.md) · 運用メモ [`../../reviews/2026-12-17-swa-invite-lock-check.md`](../../reviews/2026-12-17-swa-invite-lock-check.md) · [`../../reviews/2026-12-17-review-workspace-vessel-check.md`](../../reviews/2026-12-17-review-workspace-vessel-check.md) |
 
 ### Live connectors / secrets（G3 · 2026-12-12）
 
@@ -182,5 +184,7 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
 - Orphan worker（eastus）削除
 - Queue stranded reclaim 自動化
 - Japan East の Y1 quota 申請（任意）
-- SWA 招待（Alterbooth Azure Go 後）
+- SWA 招待 3 名の受諾（期限 2026-12-24）
+- レビュー器の SWA + API 反映（GET inquiry の `body` を含む）
 - GitHub token を durable PAT/App へ
+- L5 Identity picker は Alterbooth Azure Go 後

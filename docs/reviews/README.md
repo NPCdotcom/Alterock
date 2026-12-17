@@ -1,11 +1,18 @@
 ---
 title: Reviews index
-updated: 2026-12-15
+updated: 2026-12-17
 ---
 
 # Reviews（P6 Check）
 
 PDCA Check 記録。個別ファイルが正本。計画は [`.agents/plans/`](../../.agents/plans/README.md)。
+
+## 2026-12-17
+
+| Review | Capability / 主題 |
+|--------|-------------------|
+| [swa-invite-lock-check](2026-12-17-swa-invite-lock-check.md) | SWA 招待ロック · 開発メンバー限定 |
+| [review-workspace-vessel-check](2026-12-17-review-workspace-vessel-check.md) | レビュー器 B · 一覧選択→草案承認 |
 
 ## 2026-12-15
 

@@ -43,3 +43,4 @@ role: reviewer
 - fetch/github キューで `transport_state=delivered` + queue 空の stranded が再発 → 手動 requeue で回復。outbox reclaim 強化は follow-up。
 - GitHub token は `gh auth` 由来（debug）。本運用前に durable PAT / App 推奨。
 - SWA 招待ロールは Alterbooth Azure Go 待ちで未実施。
+- 追記 2026-12-17: 招待ロックを実施。詳細は [note](2026-12-17-swa-invite-lock-check.md)。
