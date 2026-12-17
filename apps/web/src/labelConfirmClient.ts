@@ -3,6 +3,7 @@ export type InquiryLabelsView = {
   tenantId: string;
   issueKey: string;
   title: string;
+  body: string;
   classificationStatus: "pending" | "classified" | "failed";
   labelConfirmationStatus: "none" | "proposed" | "confirmed";
   state: string;

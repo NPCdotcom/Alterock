@@ -141,6 +141,10 @@ code {
   text-align: left;
 }
 
+.app-shell--review {
+  max-width: 1120px;
+}
+
 .app-kicker {
   letter-spacing: 0.08em;
   text-transform: uppercase;

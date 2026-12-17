@@ -10,6 +10,7 @@ import { t } from './i18n.ts'
 import { LabelConfirmPanel } from './LabelConfirmPanel.tsx'
 import { LocaleProvider } from './LocaleContext.tsx'
 import { OperationsDashboardPanel } from './OperationsDashboardPanel.tsx'
+import { ReviewWorkspace } from './ReviewWorkspace.tsx'
 import { TopBar } from './TopBar.tsx'
 import {
   applyDebugMode,
@@ -48,7 +49,7 @@ function App() {
               setDebug(next)
             }}
           />
-          <main className="app-shell">
+          <main className="app-shell app-shell--review">
             <p className="app-kicker">{t(locale, 'brand')}</p>
             <h1>{t(locale, 'headline')}</h1>
             <p className="app-lead">{t(locale, 'lead')}</p>
@@ -62,10 +63,15 @@ function App() {
                 </ul>
               </aside>
             ) : null}
-            <OperationsDashboardPanel />
-            <LabelConfirmPanel />
-            <AnswerDraftPanel />
-            <AnswerReflectionPanel />
+            <ReviewWorkspace />
+            {debug ? (
+              <>
+                <OperationsDashboardPanel />
+                <LabelConfirmPanel />
+                <AnswerDraftPanel />
+                <AnswerReflectionPanel />
+              </>
+            ) : null}
           </main>
         </DebugModeProvider>
       </AuthProvider>

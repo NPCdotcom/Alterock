@@ -231,6 +231,7 @@ export const InquiryLabelsViewSchema = z.object({
   tenantId: z.string().min(1),
   issueKey: z.string().min(1),
   title: z.string(),
+  body: z.string(),
   classificationStatus: z.enum(["pending", "classified", "failed"]),
   labelConfirmationStatus: z.enum(["none", "proposed", "confirmed"]),
   state: z.string().min(1),

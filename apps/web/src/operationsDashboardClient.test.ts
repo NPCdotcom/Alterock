@@ -203,6 +203,17 @@ test("AC5 OperationsDashboardPanel is wired in App", async () => {
   assert.match(source, /OperationsDashboardPanel/);
 });
 
+test("fetchCatalog surfaces non-JSON gateway failures", async () => {
+  const catalog = await fetchCatalog(undefined, async () => {
+    return new Response("", { status: 502, statusText: "Bad Gateway" });
+  });
+  assert.equal(catalog.ok, false);
+  if (catalog.ok) {
+    return;
+  }
+  assert.equal(catalog.status, 502);
+});
+
 test("AC5 fetchCatalog returns tenants/products", async () => {
   const catalog = await fetchCatalog(undefined, async (input) => {
     assert.equal(String(input), "/api/catalog");

@@ -154,14 +154,19 @@ export async function fetchCatalog(
     const response = await fetchImpl(catalogPath(input), {
       signal: input?.signal,
     });
-    const body = (await response.json()) as GetCatalogResponse & {
-      message?: string;
-    };
+    const body = await readJsonSafe<GetCatalogResponse>(response);
     if (!response.ok) {
       return {
         ok: false,
         status: response.status,
-        message: body.message ?? `GET catalog failed (${response.status})`,
+        message: body?.message ?? `GET catalog failed (${response.status})`,
+      };
+    }
+    if (!body) {
+      return {
+        ok: false,
+        status: response.status,
+        message: `GET catalog failed (${response.status})`,
       };
     }
     return { ok: true, body };
@@ -169,7 +174,25 @@ export async function fetchCatalog(
     if (error instanceof Error && error.name === "AbortError") {
       return { ok: false, status: 0, message: "aborted" };
     }
-    throw error;
+    return {
+      ok: false,
+      status: 0,
+      message: error instanceof Error ? error.message : "GET catalog failed",
+    };
+  }
+}
+
+async function readJsonSafe<T>(
+  response: Response,
+): Promise<(T & { message?: string }) | null> {
+  const text = await response.text();
+  if (!text.trim()) {
+    return null;
+  }
+  try {
+    return JSON.parse(text) as T & { message?: string };
+  } catch {
+    return null;
   }
 }
 
@@ -180,18 +203,31 @@ export async function fetchOperationsInquiries(
   | { ok: true; body: ListOperationsInquiriesResponse }
   | { ok: false; status: number; message: string }
 > {
-  const response = await fetchImpl(operationsInquiriesPath(input));
-  const body = (await response.json()) as ListOperationsInquiriesResponse & {
-    message?: string;
-  };
-  if (!response.ok) {
+  try {
+    const response = await fetchImpl(operationsInquiriesPath(input));
+    const body = await readJsonSafe<ListOperationsInquiriesResponse>(response);
+    if (!response.ok) {
+      return {
+        ok: false,
+        status: response.status,
+        message: body?.message ?? `GET failed (${response.status})`,
+      };
+    }
+    if (!body) {
+      return {
+        ok: false,
+        status: response.status,
+        message: `GET failed (${response.status})`,
+      };
+    }
+    return { ok: true, body };
+  } catch (error) {
     return {
       ok: false,
-      status: response.status,
-      message: body.message ?? `GET failed (${response.status})`,
+      status: 0,
+      message: error instanceof Error ? error.message : "GET failed",
     };
   }
-  return { ok: true, body };
 }
 
 export async function postRegisterProduct(

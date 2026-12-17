@@ -23,6 +23,7 @@ export function toInquiryLabelsView(inquiry: InquiryRecord): InquiryLabelsView {
     tenantId: inquiry.tenantId,
     issueKey: inquiry.issueKey,
     title: inquiry.title,
+    body: inquiry.body,
     classificationStatus: inquiry.classificationStatus,
     labelConfirmationStatus: inquiry.labelConfirmationStatus,
     state: inquiry.state,

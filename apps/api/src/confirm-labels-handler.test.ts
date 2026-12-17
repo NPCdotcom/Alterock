@@ -107,6 +107,7 @@ test("AC1 GET returns labels and confirmation status", async () => {
   }
   assert.equal(result.body.labelConfirmationStatus, "proposed");
   assert.ok(result.body.labels.length > 0);
+  assert.equal(result.body.body, "auth error");
 
   const missing = await handleGetInquiryLabels(
     "00000000-0000-4000-8000-000000000099",
