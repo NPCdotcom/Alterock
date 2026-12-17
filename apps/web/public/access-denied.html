@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Alterock — アクセス不可</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #0f1419;
+        color: #e8eef4;
+      }
+      main {
+        max-width: 36rem;
+        padding: 2rem;
+        line-height: 1.6;
+      }
+      a { color: #8ec8ff; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>アクセスできません</h1>
+      <p>
+        このアプリは開発メンバー限定です。GitHub でログインできても、招待ロール
+        （<code>agent</code> / <code>approver</code>）が無い場合は閲覧できません。
+      </p>
+      <p>
+        招待リンクを受け取っている場合は、そのリンクを開いてロールを有効化してください。
+      </p>
+      <p><a href="/.auth/logout?post_logout_redirect_uri=/">ログアウト</a></p>
+    </main>
+  </body>
+</html>

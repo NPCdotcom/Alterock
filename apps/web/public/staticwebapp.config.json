@@ -1,34 +1,42 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/api/*", "/.auth/*"]
+    "exclude": ["/assets/*", "/api/*", "/.auth/*", "/access-denied.html"]
   },
   "routes": [
     {
       "route": "/api/webhooks/*",
-      "allowedRoles": ["anonymous", "authenticated"]
+      "allowedRoles": ["anonymous", "authenticated", "agent", "approver"]
     },
     {
       "route": "/api/health",
-      "allowedRoles": ["anonymous", "authenticated"]
+      "allowedRoles": ["anonymous", "authenticated", "agent", "approver"]
     },
     {
       "route": "/api/*",
-      "allowedRoles": ["authenticated"]
+      "allowedRoles": ["agent", "approver"]
     },
     {
       "route": "/.auth/*",
-      "allowedRoles": ["anonymous", "authenticated"]
+      "allowedRoles": ["anonymous", "authenticated", "agent", "approver"]
+    },
+    {
+      "route": "/access-denied.html",
+      "allowedRoles": ["anonymous", "authenticated", "agent", "approver"]
     },
     {
       "route": "/*",
-      "allowedRoles": ["authenticated"]
+      "allowedRoles": ["agent", "approver"]
     }
   ],
   "responseOverrides": {
     "401": {
       "statusCode": 302,
       "redirect": "/.auth/login/github?post_login_redirect_uri=/"
+    },
+    "403": {
+      "rewrite": "/access-denied.html",
+      "statusCode": 403
     }
   }
 }
