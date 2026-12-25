@@ -22,15 +22,18 @@ export type DraftEvidence = {
   resolve(refs: unknown): string[];
 };
 
-/** Puts a short ref on each evidence item; long document ids are easy to mix up. */
+/**
+ * Puts a short ref on each evidence item; long document ids are easy to mix up.
+ * Every hit is shown: the score is the share of the inquiry's labels a document
+ * has, so a cut on it would hide more documents the more labels there are.
+ */
 export function buildDraftEvidence(hits: LabelSearchHit[]): DraftEvidence {
-  const shown = hits.filter((hit) => hit.score >= 0.5);
   const byRef = new Map(
-    shown.map((hit, index) => [`E${index + 1}`, hit.document.documentId]),
+    hits.map((hit, index) => [`E${index + 1}`, hit.document.documentId]),
   );
   return {
     text:
-      shown
+      hits
         .map(
           (hit, index) =>
             `[E${index + 1}] ${hit.citation.title}: ${evidenceTextForHit(hit)}`,
