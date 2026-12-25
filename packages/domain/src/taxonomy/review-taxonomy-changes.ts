@@ -9,6 +9,12 @@ export const FALLBACK_LABEL_KEY = "topic.general";
 
 const LABEL_KEY = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/;
 const MAX_WORDS = 12;
+const MIN_EXAMPLES = 2;
+
+/** Ignores case, width and spaces, so that "ＡＰＩ" and "api" are the same word. */
+function normalize(value: string): string {
+  return value.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+}
 
 function text(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -30,7 +36,8 @@ function words(value: unknown): string[] {
 export function checkTaxonomyChanges(input: {
   raw: unknown[];
   labels: TaxonomyLabelRecord[];
-  inquiryIdByRef: Map<string, string>;
+  /** What the AI read, by the ref it was given. */
+  inquiries: Map<string, { inquiryId: string; text: string }>;
   impactOf: (labelKey: string) => TaxonomyChangeImpact;
 }): TaxonomyChange[] {
   const known = new Set(input.labels.map((label) => label.key));
@@ -48,42 +55,86 @@ export function checkTaxonomyChanges(input: {
     exampleInquiryIds: [
       ...new Set(
         (Array.isArray(row.examples) ? row.examples : [])
-          .map((ref) => input.inquiryIdByRef.get(String(ref)))
+          .map((ref) => input.inquiries.get(String(ref))?.inquiryId)
           .filter((id): id is string => id !== undefined),
       ),
     ],
     impact,
   });
 
+  // A name or alias that a current label already has means the same topic,
+  // unless the AI is replacing that label.
+  const replaced = new Set(
+    rows
+      .filter((row) => row.kind === "merge" || row.kind === "deprecate")
+      .map((row) => row.key),
+  );
+  const ownerOf = new Map<string, string>();
+  for (const label of active.values()) {
+    if (label.key === FALLBACK_LABEL_KEY || replaced.has(label.key)) continue;
+    for (const word of [label.displayName, ...label.aliases]) {
+      ownerOf.set(normalize(word), label.key);
+    }
+  }
+  const texts = [...input.inquiries.values()].map((inquiry) => ({
+    inquiryId: inquiry.inquiryId,
+    text: normalize(inquiry.text),
+  }));
+  /** False for words that mostly appear in inquiries about something else. */
+  const isTelling = (hint: string, exampleIds: string[]) => {
+    const hits = texts.filter(({ text }) => text.includes(normalize(hint)));
+    const own = hits.filter(({ inquiryId }) => exampleIds.includes(inquiryId));
+    return own.length * 2 >= hits.length;
+  };
+
   const added = new Map<string, TaxonomyChange>();
+  const covered: Array<Record<string, unknown>> = [];
   for (const row of rows) {
     const key = text(row.key, 60);
     const displayName = text(row.displayName, 40);
     if (row.kind !== "add" || !LABEL_KEY.test(key) || !displayName) continue;
     if (known.has(key) || added.has(key)) continue;
     const common = base(row, { inquiries: 0, documents: 0 });
-    if (common.exampleInquiryIds.length === 0) continue;
+    if (common.exampleInquiryIds.length < MIN_EXAMPLES) continue;
+    const aliases = words(row.aliases);
+    const owner = [displayName, ...aliases]
+      .map((word) => ownerOf.get(normalize(word)))
+      .find((found) => found !== undefined);
+    if (owner) {
+      covered.push({
+        ...row,
+        kind: "alias",
+        key: owner,
+        aliases: [displayName, ...aliases],
+      });
+      continue;
+    }
     added.set(key, {
       ...common,
       kind: "add",
       key,
       displayName,
-      aliases: words(row.aliases),
-      matchHints: words(row.matchHints),
+      aliases,
+      matchHints: words(row.matchHints).filter((hint) =>
+        isTelling(hint, common.exampleInquiryIds),
+      ),
     });
   }
 
   const others: TaxonomyChange[] = [];
   const removed = new Set<string>();
   const targets = new Set<string>();
-  for (const row of rows) {
+  for (const row of [...rows, ...covered]) {
     const key = text(row.key, 60);
     const label = active.get(key);
     if (!label) continue;
     const common = base(row, input.impactOf(key));
     if (row.kind === "alias") {
       const aliases = words(row.aliases).filter(
-        (alias) => !label.aliases.includes(alias),
+        (alias) =>
+          ![label.displayName, ...label.aliases]
+            .map(normalize)
+            .includes(normalize(alias)),
       );
       if (aliases.length > 0) others.push({ ...common, kind: "alias", key, aliases });
       continue;

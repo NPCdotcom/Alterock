@@ -112,8 +112,14 @@ export async function runNextTaxonomyProposal(input: {
           generationId: generation.generationId,
         })
       : [];
-    const inquiryIdByRef = new Map(
-      inquiries.map((inquiry, index) => [`Q${index + 1}`, inquiry.inquiryId]),
+    const byRef = new Map(
+      inquiries.map((inquiry, index) => [
+        `Q${index + 1}`,
+        {
+          inquiryId: inquiry.inquiryId,
+          text: `${inquiry.title}\n${inquiry.body}`,
+        },
+      ]),
     );
     const raw = await input.proposer.propose({
       labels: catalog.labels.filter((label) => label.status === "active"),
@@ -126,7 +132,7 @@ export async function runNextTaxonomyProposal(input: {
     const changes = checkTaxonomyChanges({
       raw,
       labels: catalog.labels,
-      inquiryIdByRef,
+      inquiries: byRef,
       impactOf: (key) => ({
         inquiries: all.filter((inquiry) =>
           inquiry.labels.some((label) => label.labelKey === key),
