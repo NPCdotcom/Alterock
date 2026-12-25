@@ -51,14 +51,14 @@ test("import, propose, apply and label", async () => {
     proposer: {
       model: "m",
       propose: async () => [
-        { kind: "add", key: "area.search", displayName: "検索", examples: ["Q1"], reason: "r" },
+        { kind: "add", key: "area.search", displayName: "検索", examples: ["Q1", "Q2"], reason: "r" },
       ],
     },
   });
   const shown = await handleGetTaxonomyProposal(home, deps);
   assert.ok(shown.status === 200 && shown.body.proposal);
   assert.equal(shown.body.unlabeledCount, 2);
-  assert.equal(shown.body.proposal.changes[0]?.examples.length, 1);
+  assert.equal(shown.body.proposal.changes[0]?.examples.length, 2);
 
   const { proposalId } = shown.body.proposal;
   const apply = () =>

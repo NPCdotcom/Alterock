@@ -33,7 +33,7 @@ const BAD = [
   "text",
   { kind: "add", key: "area.auth", displayName: "重複", examples: ["Q1"] },
   { kind: "add", key: "Bad Key", displayName: "形式", examples: ["Q1"] },
-  { kind: "add", key: "area.made-up", displayName: "例なし", examples: ["Q99"] },
+  { kind: "add", key: "area.made-up", displayName: "例が1件", examples: ["Q1", "Q99"] },
   { kind: "deprecate", key: "topic.general", examples: [] },
   { kind: "merge", key: "area.api", intoKey: "area.none", examples: [] },
   { kind: "merge", key: "area.api", intoKey: "severity.p1", examples: [] },
@@ -100,6 +100,37 @@ test("a proposal keeps only usable changes and leaves labels alone", async () =>
   const catalog = await deps.taxonomy.getActiveCatalog(home);
   assert.equal(catalog?.version.version, 1);
   assert.equal((await runNextTaxonomyProposal(deps)).kind, "idle");
+});
+
+test("a topic that a current label covers becomes other names for that label", async () => {
+  const login = { kind: "add", key: "area.login", displayName: "ログイン", aliases: ["認証", "OAuth"], reason: "r", examples: ["Q1", "Q2"] };
+  const { deps } = await setup([login]);
+  const result = await runNextTaxonomyProposal(deps);
+  assert.ok(result.kind === "ready");
+  const [change, ...rest] = result.proposal.changes;
+  assert.equal(rest.length, 0);
+  assert.ok(change?.kind === "alias");
+  assert.equal(change.key, "area.auth");
+  assert.deepEqual(change.aliases, ["ログイン", "OAuth"]);
+
+  // Replacing the current label on purpose is kept as suggested.
+  const other = await setup([login, { kind: "merge", key: "area.auth", intoKey: "area.login" }]);
+  const replaced = await runNextTaxonomyProposal(other.deps);
+  assert.ok(replaced.kind === "ready");
+  assert.deepEqual(replaced.proposal.changes.map(({ kind }) => kind), ["add", "merge"]);
+});
+
+test("match words that mostly appear elsewhere are dropped", async () => {
+  const { deps, add } = await setup([
+    { kind: "add", key: "area.count", displayName: "件数", matchHints: ["one", "x"], reason: "r", examples: ["Q1", "Q2"] },
+  ]);
+  await add(home, ["three", "four", "five"]);
+  const result = await runNextTaxonomyProposal(deps);
+  assert.ok(result.kind === "ready");
+  const [change] = result.proposal.changes;
+  // Every body holds "x"; only one inquiry holds "one".
+  assert.ok(change?.kind === "add");
+  assert.deepEqual(change.matchHints, ["one"]);
 });
 
 test("only selected changes are applied, as one version, with the edited name", async () => {
