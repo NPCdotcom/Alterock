@@ -112,7 +112,7 @@ export function LabelConfirmPanel() {
           <ul>
             {view.labels.map((label) => (
               <li key={label.labelId}>
-                {label.labelKey} ({label.confidence})
+                {label.displayName} ({label.confidence})
               </li>
             ))}
           </ul>

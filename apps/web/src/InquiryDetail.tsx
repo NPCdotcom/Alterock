@@ -322,7 +322,7 @@ export function InquiryDetail({
             {inquiry && confirmed && inquiry.labels.length > 0 ? (
               <p className="tags">
                 {inquiry.labels.map((label) => (
-                  <span key={label.labelId}>{label.labelKey}</span>
+                  <span key={label.labelId}>{label.displayName}</span>
                 ))}
               </p>
             ) : null}

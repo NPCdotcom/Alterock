@@ -290,7 +290,10 @@ export const InquiryLabelsViewSchema = z.object({
   classificationStatus: z.enum(["pending", "classified", "failed"]),
   labelConfirmationStatus: z.enum(["none", "proposed", "confirmed"]),
   state: z.string().min(1),
-  labels: z.array(InquiryLabelAssignmentSchema),
+  labels: z.array(
+    /** The name people read; the key when the label no longer has one. */
+    InquiryLabelAssignmentSchema.extend({ displayName: z.string().min(1) }),
+  ),
 });
 
 export type InquiryLabelsView = z.infer<typeof InquiryLabelsViewSchema>;

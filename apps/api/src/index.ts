@@ -720,8 +720,11 @@ app.http("getInquiryLabels", {
         },
       };
     }
-    const repository = await getIntakeRepository();
-    const result = await handleGetInquiryLabels(inquiryId, { repository });
+    const [repository, taxonomy] = await Promise.all([
+      getIntakeRepository(),
+      getTaxonomyRepository(),
+    ]);
+    const result = await handleGetInquiryLabels(inquiryId, { repository, taxonomy });
     context.log("get inquiry labels", { inquiryId, status: result.status });
     return { status: result.status, jsonBody: result.body };
   },
@@ -752,6 +755,7 @@ app.http("reclassifyInquiry", {
     });
     const result = await handleReclassifyInquiry(inquiryId, {
       repository,
+      taxonomy: taxonomy.repository,
       drafts,
       assigner,
     });
@@ -795,12 +799,14 @@ app.http("confirmInquiryLabels", {
       };
     }
 
-    const [repository, audits] = await Promise.all([
+    const [repository, taxonomy, audits] = await Promise.all([
       getIntakeRepository(),
+      getTaxonomyRepository(),
       getAuditRepository(),
     ]);
     const result = await handleConfirmInquiryLabels(inquiryId, json, {
       repository,
+      taxonomy,
       audits,
     });
     context.log("confirm inquiry labels", {

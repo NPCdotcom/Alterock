@@ -53,11 +53,11 @@ export function LabelStep({
             type="button"
             className="label-choice"
             aria-pressed={!dropped.has(label.labelId)}
-            aria-label={t(locale, 'labelsKeep', { label: label.labelKey })}
+            aria-label={t(locale, 'labelsKeep', { label: label.displayName })}
             onClick={() => toggle(label.labelId)}
           >
             <Icon name={dropped.has(label.labelId) ? 'x' : 'check'} />
-            {label.labelKey}
+            {label.displayName}
           </button>
         ))}
       </div>
