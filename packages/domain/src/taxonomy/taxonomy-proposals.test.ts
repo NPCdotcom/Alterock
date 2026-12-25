@@ -94,6 +94,15 @@ test("a proposal keeps only usable changes and leaves labels alone", async () =>
     result.proposal.changes.map((change) => `${change.changeId} ${change.kind} ${change.key}`),
     ["c1 add area.search", "c2 merge topic.defect", "c3 alias area.auth", "c4 deprecate severity.p1"],
   );
+  assert.deepEqual(result.dropped, [
+    "add area.auth: key already used",
+    "add Bad Key: bad key or no name",
+    "add area.made-up: 1 usable examples",
+    "deprecate topic.general: label must stay",
+    "merge area.api: no label to merge into",
+    "merge area.api: no label to merge into",
+    "drop-table area.api: unknown kind",
+  ]);
   assert.equal(result.proposal.changes[0]?.exampleInquiryIds.length, 2);
   assert.equal(seen[0]?.inquiries.length, 2);
   assert.equal(seen[0]?.inquiries[0]?.body.length, 600);

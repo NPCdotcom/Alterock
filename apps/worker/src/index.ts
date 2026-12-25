@@ -41,7 +41,11 @@ app.timer("taxonomyProposals", {
     if (result.kind !== "idle") {
       context.log("taxonomy proposal", {
         kind: result.kind,
-        error: "proposal" in result ? result.proposal.error : undefined,
+        ...("proposal" in result && {
+          error: result.proposal.error,
+          changes: result.proposal.changes.length,
+          dropped: JSON.stringify(result.dropped ?? []),
+        }),
       });
     }
   },
