@@ -76,6 +76,24 @@ export type {
   LabelAssignerMode,
 } from "./classify/azure-openai-label-assigner.js";
 export {
+  loadTaxonomyKeyCanonicalizer,
+  resolveActiveTaxonomyKey,
+} from "./taxonomy/resolve-active-key.js";
+export { findPastQaLabelHints } from "./classify/past-qa-label-hints.js";
+export type {
+  PastQaLabelHint,
+  PastQaLabelHintsDeps,
+} from "./classify/past-qa-label-hints.js";
+export {
+  processReclassifyInquiry,
+  reclassifyInquiry,
+  resolveReclassifyMessage,
+} from "./classify/reclassify-inquiry.js";
+export type {
+  ReclassifyInquiryQueueMessage,
+  ReclassifyInquiryResult,
+} from "./classify/reclassify-inquiry.js";
+export {
   processClassifyInquiry,
   resolveClassifyMessage,
 } from "./classify/process-classify-inquiry.js";
@@ -188,6 +206,13 @@ export {
 } from "./retrieval/search-documents-by-labels.js";
 export { reindexDocumentsIntoGeneration } from "./retrieval/reindex-documents-into-generation.js";
 export type { ReindexDocumentsIntoGenerationResult } from "./retrieval/reindex-documents-into-generation.js";
+export { alignGenerationDocumentLabels } from "./retrieval/align-generation-document-labels.js";
+export type { AlignGenerationDocumentLabelsResult } from "./retrieval/align-generation-document-labels.js";
+export {
+  composeApprovedQaKnowledgeBody,
+  promoteApprovedAnswerToKnowledge,
+} from "./retrieval/promote-approved-answer-to-knowledge.js";
+export type { PromoteApprovedAnswerToKnowledgeResult } from "./retrieval/promote-approved-answer-to-knowledge.js";
 export { InMemoryKnowledgeDocumentRepository } from "./retrieval/in-memory-document-repository.js";
 export type {
   DocumentShareBasis,
@@ -225,10 +250,21 @@ export type { GenerateAnswerDraftResult } from "./draft/generate-answer-draft.js
 export { editAnswerDraft } from "./draft/edit-answer-draft.js";
 export type { EditAnswerDraftResult } from "./draft/edit-answer-draft.js";
 export {
+  reopenAnswerDraftReview,
   decideAnswerDraftReview,
   submitAnswerDraft,
 } from "./draft/review-answer-draft.js";
-export type { ReviewAnswerDraftResult } from "./draft/review-answer-draft.js";
+export type {
+  ReopenAnswerDraftResult,
+  ReviewAnswerDraftResult,
+} from "./draft/review-answer-draft.js";
+export { addReviewComment } from "./draft/add-review-comment.js";
+export type { AddReviewCommentResult } from "./draft/add-review-comment.js";
+export type {
+  InquiryReviewSummary,
+  ReviewCommentRecord,
+  ReviewVerdict,
+} from "./draft/types.js";
 export { InMemoryAnswerDraftRepository } from "./draft/in-memory-draft-repository.js";
 export type {
   AnswerDraftRecord,

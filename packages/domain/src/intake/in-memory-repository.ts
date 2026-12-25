@@ -829,17 +829,27 @@ export class InMemoryIntakeRepository implements IntakeRepository, IntakeWorkerR
     classificationStatus: "classified" | "failed";
     correlationId: string;
     now: string;
+    force?: boolean;
+    /** Apply only if the inquiry is unchanged since it was read. */
+    expectedUpdatedAt?: string;
   }): Promise<
     | { outcome: "applied"; inquiry: InquiryRecord }
     | { outcome: "already_classified"; inquiry: InquiryRecord }
+    | { outcome: "conflict"; inquiry: InquiryRecord }
     | { outcome: "not_found" }
   > {
     const current = this.inquiries.get(input.inquiryId);
     if (!current) {
       return { outcome: "not_found" };
     }
-    if (current.classificationStatus === "classified") {
+    if (!input.force && current.classificationStatus === "classified") {
       return { outcome: "already_classified", inquiry: current };
+    }
+    if (
+      input.expectedUpdatedAt &&
+      current.updatedAt !== input.expectedUpdatedAt
+    ) {
+      return { outcome: "conflict", inquiry: current };
     }
 
     const nextState =
@@ -862,7 +872,7 @@ export class InMemoryIntakeRepository implements IntakeRepository, IntakeWorkerR
       objectId: updated.inquiryId,
       from: current.state,
       to: nextState,
-      actor: "system:classify",
+      actor: input.force ? "system:reclassify" : "system:classify",
       correlationId: input.correlationId,
       createdAt: input.now,
     });

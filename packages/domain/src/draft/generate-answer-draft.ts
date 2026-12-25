@@ -5,6 +5,7 @@ import {
   searchDocumentsForInquiry,
 } from "../retrieval/search-documents-by-labels.js";
 import type { KnowledgeDocumentRepository } from "../retrieval/types.js";
+import type { TaxonomyRepository } from "../taxonomy/types.js";
 import {
   MockAnswerDraftComposer,
   type AnswerDraftComposer,
@@ -24,6 +25,7 @@ export async function generateAnswerDraft(input: {
   documentRepository: KnowledgeDocumentRepository;
   generationRepository: KnowledgeGenerationRepository;
   draftRepository: AnswerDraftRepository;
+  taxonomyRepository?: TaxonomyRepository;
   composer?: AnswerDraftComposer;
   homeId?: string;
   limit?: number;
@@ -41,6 +43,7 @@ export async function generateAnswerDraft(input: {
     inquiryRepository: input.inquiryRepository,
     documentRepository: input.documentRepository,
     generationRepository: input.generationRepository,
+    taxonomyRepository: input.taxonomyRepository,
     homeId: input.homeId,
     limit: input.limit,
   });

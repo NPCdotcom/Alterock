@@ -23,6 +23,15 @@ export type OperationsInquiryRow = {
   labelConfirmationStatus: "none" | "proposed" | "confirmed";
   productIds: string[];
   attention: "none" | "stuck" | "failed";
+  answer?: {
+    draftId: string;
+    status: "draft" | "in_review" | "approved" | "rejected";
+    excerpt: string;
+    citationCount: number;
+    decidedBy?: string;
+    updatedAt: string;
+  };
+  commentCount?: number;
   jobs: OperationsJobView[];
   createdAt: string;
   updatedAt?: string;
@@ -33,6 +42,8 @@ export type ListOperationsInquiriesResponse = {
   productId?: string;
   focus: "all" | "attention";
   rows: OperationsInquiryRow[];
+  /** "mock": approved answers are not really posted to Backlog. */
+  backlogReplyMode?: "mock" | "live";
 };
 
 export type RetryPoisonJobResponse = {

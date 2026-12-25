@@ -135,4 +135,60 @@ export class PostgresKnowledgeGenerationRepository
     );
     return result.rows[0] ? mapGeneration(result.rows[0]) : null;
   }
+
+  async switchActiveGeneration(input: {
+    fromGenerationId: string;
+    toGenerationId: string;
+    expectedToState: "draft" | "retired";
+    now: string;
+  }): Promise<KnowledgeGenerationRecord | null> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      // Lock both rows first so a concurrent switch waits and then sees new states.
+      const locked = await client.query<GenerationRow>(
+        `SELECT * FROM knowledge_generations
+         WHERE generation_id IN ($1, $2)
+         ORDER BY generation_id
+         FOR UPDATE`,
+        [input.fromGenerationId, input.toGenerationId],
+      );
+      const states = new Map(
+        locked.rows.map((item) => {
+          const generation = mapGeneration(item);
+          return [generation.generationId, generation.state] as const;
+        }),
+      );
+      if (
+        states.get(input.fromGenerationId) !== "active" ||
+        states.get(input.toGenerationId) !== input.expectedToState
+      ) {
+        await client.query("ROLLBACK");
+        return null;
+      }
+      await client.query(
+        `UPDATE knowledge_generations
+         SET state = 'retired', updated_at = $2::timestamptz
+         WHERE generation_id = $1`,
+        [input.fromGenerationId, input.now],
+      );
+      const activated = await client.query<GenerationRow>(
+        `UPDATE knowledge_generations
+         SET state = 'active',
+             updated_at = $2::timestamptz,
+             activated_at = $2::timestamptz
+         WHERE generation_id = $1
+         RETURNING *`,
+        [input.toGenerationId, input.now],
+      );
+      const row = activated.rows[0]!;
+      await client.query("COMMIT");
+      return mapGeneration(row);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
 }

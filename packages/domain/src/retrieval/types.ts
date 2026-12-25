@@ -71,6 +71,7 @@ export type KnowledgeDocumentRepository = {
     source: KnowledgeDocumentSource;
     now: string;
   }): Promise<{ outcome: "created" | "updated"; document: KnowledgeDocumentRecord }>;
+  deleteByNaturalKey(naturalKey: string): Promise<boolean>;
   listVisibleDocuments(input: {
     tenantId: string;
     homeId?: string;

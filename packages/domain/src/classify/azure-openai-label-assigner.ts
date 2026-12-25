@@ -1,14 +1,19 @@
 import type { InquiryLabelAssignment, InquiryRecord } from "../intake/types.js";
+import type { KnowledgeGenerationRepository } from "../knowledge/types.js";
+import type { KnowledgeDocumentRepository } from "../retrieval/types.js";
 import { CatalogLabelAssigner } from "../taxonomy/catalog-label-assigner.js";
 import { ensureTaxonomyCatalog } from "../taxonomy/ensure-taxonomy-catalog.js";
 import type { TaxonomyLabelRecord, TaxonomyRepository } from "../taxonomy/types.js";
 import { taxonomyHomeKey } from "../taxonomy/types.js";
 import type { LabelAssigner } from "./assign-labels.js";
+import { findPastQaLabelHintsOrEmpty } from "./past-qa-label-hints.js";
 
 export type LabelAssignerMode = "catalog" | "azure_openai";
 
 export type AzureOpenAILabelAssignerConfig = {
   repository: TaxonomyRepository;
+  documents?: KnowledgeDocumentRepository;
+  generations?: KnowledgeGenerationRepository;
   endpoint: string;
   apiKey: string;
   deployment: string;
@@ -30,8 +35,12 @@ export class AzureOpenAILabelAssigner implements LabelAssigner {
   private readonly fetchImpl: typeof fetch;
 
   constructor(private readonly config: AzureOpenAILabelAssignerConfig) {
+    const pastQa =
+      config.documents && config.generations
+        ? { documents: config.documents, generations: config.generations }
+        : undefined;
     this.fallback =
-      config.fallback ?? new CatalogLabelAssigner(config.repository);
+      config.fallback ?? new CatalogLabelAssigner(config.repository, pastQa);
     this.apiVersion = config.apiVersion ?? "2024-10-21";
     this.promptVersion =
       config.promptVersion ?? "azure-openai-label-assigner@1";
@@ -90,11 +99,34 @@ export class AzureOpenAILabelAssigner implements LabelAssigner {
       "confidence is 0..1. Japanese/English inquiry text both OK.",
     ].join(" ");
 
-    const user = [
+    const pastHints =
+      this.config.documents && this.config.generations
+        ? await findPastQaLabelHintsOrEmpty({
+            inquiry,
+            documentRepository: this.config.documents,
+            generationRepository: this.config.generations,
+            activeLabelKeys: new Set(byKey.keys()),
+          })
+        : [];
+
+    const userParts = [
       `Title: ${inquiry.title}`,
       `Body: ${inquiry.body}`,
       `Allowed labels:\n${JSON.stringify(allowed, null, 2)}`,
-    ].join("\n\n");
+    ];
+    if (pastHints.length > 0) {
+      userParts.push(
+        `Past approved Q&A examples (reference only; choose only from allowed labels):\n${JSON.stringify(
+          pastHints.map((hint) => ({
+            title: hint.title,
+            confirmedLabels: hint.labelKeys,
+          })),
+          null,
+          2,
+        )}`,
+      );
+    }
+    const user = userParts.join("\n\n");
 
     const response = await this.fetchImpl(url, {
       method: "POST",
@@ -201,20 +233,30 @@ export function createLabelAssignerFromEnv(
     AZURE_OPENAI_API_VERSION?: string;
     AZURE_OPENAI_LABEL_PROMPT_VERSION?: string;
   },
-  deps: { repository: TaxonomyRepository },
+  deps: {
+    repository: TaxonomyRepository;
+    documents?: KnowledgeDocumentRepository;
+    generations?: KnowledgeGenerationRepository;
+  },
 ): LabelAssigner {
+  const pastQa =
+    deps.documents && deps.generations
+      ? { documents: deps.documents, generations: deps.generations }
+      : undefined;
   const mode = resolveLabelAssignerMode(env.LABEL_ASSIGNER);
   if (mode === "catalog") {
-    return new CatalogLabelAssigner(deps.repository);
+    return new CatalogLabelAssigner(deps.repository, pastQa);
   }
   const endpoint = env.AZURE_OPENAI_ENDPOINT?.trim() ?? "";
   const apiKey = env.AZURE_OPENAI_API_KEY?.trim() ?? "";
   const deployment = env.AZURE_OPENAI_DEPLOYMENT?.trim() ?? "";
   if (!endpoint || !apiKey || !deployment) {
-    return new CatalogLabelAssigner(deps.repository);
+    return new CatalogLabelAssigner(deps.repository, pastQa);
   }
   return new AzureOpenAILabelAssigner({
     repository: deps.repository,
+    documents: deps.documents,
+    generations: deps.generations,
     endpoint,
     apiKey,
     deployment,

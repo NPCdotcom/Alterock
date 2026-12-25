@@ -7,13 +7,15 @@ updated: 2026-12-17
 
 製品ドキュメントの入口。キット運用の正本は [`.agents/docs/`](../.agents/docs/)（PM routing · memory · lifecycle 詳細）。
 
-**いま読むなら**: [`STATUS.md`](STATUS.md)
+**いま読むなら**: [`STATUS.md`](STATUS.md)  
+**チーム共有面**: [GitHub Wiki](https://github.com/NPCdotcom/Alterock/wiki)（正本は本 `docs/`。Wiki は切り離して追従。原稿は [`share/`](share/)）
 
 ## 地図
 
 | Path | Purpose |
 |------|---------|
 | [STATUS.md](STATUS.md) | Capability × レイヤ到達 × 次アクション |
+| [share/](share/) | Wiki 共有面の原稿（正本ではない · 追従用） |
 | [project-state.yaml](project-state.yaml) | Phase / gate / scope（制御面） |
 | [design/product/charter.md](design/product/charter.md) | H0 プロダクト合意（`agreed`） |
 | [requirements/](requirements/) | P1 要求 · P2 要件 · MVP 到達チェックリスト |

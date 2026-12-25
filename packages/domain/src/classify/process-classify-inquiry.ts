@@ -75,7 +75,7 @@ export async function processClassifyInquiry(input: {
   if (applied.outcome === "not_found") {
     return { kind: "not_found", inquiryId: resolved.inquiryId };
   }
-  if (applied.outcome === "already_classified") {
+  if (applied.outcome !== "applied") {
     return { kind: "already_classified", inquiry: applied.inquiry };
   }
   return {

@@ -1,6 +1,8 @@
 import { ensureKnowledgeGeneration } from "../knowledge/ensure-knowledge-generation.js";
 import type { KnowledgeGenerationRepository } from "../knowledge/types.js";
 import type { InquiryRecord, IntakeWorkerRepository } from "../intake/types.js";
+import { loadTaxonomyKeyCanonicalizer } from "../taxonomy/resolve-active-key.js";
+import type { TaxonomyRepository } from "../taxonomy/types.js";
 import type {
   DocumentShareBasis,
   KnowledgeDocumentRecord,
@@ -11,6 +13,7 @@ import type {
 } from "./types.js";
 
 const DEFAULT_LIMIT = 20;
+const EVIDENCE_MAX_CHARS = 1200;
 
 function excerpt(body: string, max = 180): string {
   const normalized = body.replace(/\s+/g, " ").trim();
@@ -18,6 +21,13 @@ function excerpt(body: string, max = 180): string {
     return normalized;
   }
   return `${normalized.slice(0, max - 1)}…`;
+}
+
+/** Longer text for draft composers. Confidential documents stay at the excerpt. */
+export function evidenceTextForHit(hit: LabelSearchHit): string {
+  return hit.document.sensitivity === "confidential"
+    ? hit.citation.excerpt
+    : excerpt(hit.document.body, EVIDENCE_MAX_CHARS);
 }
 
 export function resolveDocumentShareVisibility(input: {
@@ -42,20 +52,20 @@ export async function searchDocumentsByLabels(input: {
   homeId?: string;
   limit?: number;
   generationId?: string;
+  /** Skip the document that came from this source (e.g. the inquiry itself). */
+  excludeExternalId?: string;
   repository: KnowledgeDocumentRepository;
   generationRepository: KnowledgeGenerationRepository;
+  /** When set, merged label keys match their surviving key. */
+  taxonomyRepository?: TaxonomyRepository;
 }): Promise<LabelSearchResult | { kind: "rejected"; reason: string }> {
   if (!input.tenantId?.trim()) {
     return { kind: "rejected", reason: "tenantId is required" };
   }
-  const labelKeys = [
-    ...new Set(
-      input.labelKeys
-        .map((key) => key.trim())
-        .filter((key) => key.length > 0),
-    ),
-  ];
-  if (labelKeys.length === 0) {
+  const requestedKeys = input.labelKeys
+    .map((key) => key.trim())
+    .filter((key) => key.length > 0);
+  if (requestedKeys.length === 0) {
     return { kind: "rejected", reason: "at least one labelKey is required" };
   }
 
@@ -64,6 +74,11 @@ export async function searchDocumentsByLabels(input: {
     tenantId: input.tenantId.trim(),
     homeId: homeId ?? "_company",
   };
+  const canonicalKey = await loadTaxonomyKeyCanonicalizer({
+    home,
+    repository: input.taxonomyRepository,
+  });
+  const labelKeys = [...new Set(requestedKeys.map(canonicalKey))];
 
   let generationId = input.generationId?.trim();
   if (generationId) {
@@ -97,6 +112,12 @@ export async function searchDocumentsByLabels(input: {
 
   const hits: LabelSearchHit[] = [];
   for (const document of candidates) {
+    if (
+      input.excludeExternalId &&
+      document.source.externalId === input.excludeExternalId
+    ) {
+      continue;
+    }
     const shareBasis = resolveDocumentShareVisibility({
       viewerTenantId: criteria.tenantId,
       document,
@@ -104,9 +125,9 @@ export async function searchDocumentsByLabels(input: {
     if (!shareBasis) {
       continue;
     }
-    const matchedLabels = document.labelKeys.filter((key) =>
-      labelKeys.includes(key),
-    );
+    const matchedLabels = [
+      ...new Set(document.labelKeys.map(canonicalKey)),
+    ].filter((key) => labelKeys.includes(key));
     if (matchedLabels.length === 0) {
       continue;
     }
@@ -142,6 +163,7 @@ export async function searchDocumentsForInquiry(input: {
   inquiryRepository: IntakeWorkerRepository;
   documentRepository: KnowledgeDocumentRepository;
   generationRepository: KnowledgeGenerationRepository;
+  taxonomyRepository?: TaxonomyRepository;
   homeId?: string;
   generationId?: string;
   limit?: number;
@@ -168,7 +190,9 @@ export async function searchDocumentsForInquiry(input: {
     homeId: input.homeId ?? inquiry.productIds[0] ?? "_company",
     generationId: input.generationId,
     limit: input.limit,
+    excludeExternalId: inquiry.inquiryId,
     repository: input.documentRepository,
     generationRepository: input.generationRepository,
+    taxonomyRepository: input.taxonomyRepository,
   });
 }

@@ -9,6 +9,7 @@ import {
   type EnsureGitHubLinkQueueMessage,
 } from "./ensure-github-link-handler.js";
 import { handleClassifyQueueMessage } from "./classify-queue-handler.js";
+import { handleReclassifyQueueMessage } from "./reclassify-queue-handler.js";
 import { runOutboxRelay } from "./outbox-relay.js";
 import { parseQueueMessage } from "./parse-queue-message.js";
 
@@ -75,6 +76,23 @@ app.storageQueue("ensureGitHubLinkQueue", {
     context.log("ensure-github-link result", {
       jobId: message.jobId,
       kind: result.kind,
+    });
+  },
+});
+
+app.storageQueue("reclassifyQueue", {
+  queueName: "alterock-reclassify",
+  connection: "AzureWebJobsStorage",
+  handler: async (queueItem: unknown, context: InvocationContext): Promise<void> => {
+    const result = await handleReclassifyQueueMessage(queueItem);
+    context.log("reclassify result", {
+      kind: result.kind,
+      inquiryId:
+        result.kind === "reclassified"
+          ? result.inquiry.inquiryId
+          : "inquiryId" in result
+            ? result.inquiryId
+            : undefined,
     });
   },
 });

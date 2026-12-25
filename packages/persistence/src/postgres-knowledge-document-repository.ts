@@ -160,6 +160,14 @@ export class PostgresKnowledgeDocumentRepository
     return { outcome: "created", document: mapDocument(inserted.rows[0]!) };
   }
 
+  async deleteByNaturalKey(naturalKey: string): Promise<boolean> {
+    const result = await this.pool.query(
+      `DELETE FROM knowledge_documents WHERE natural_key = $1`,
+      [naturalKey],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
   async listVisibleDocuments(input: {
     tenantId: string;
     homeId?: string;

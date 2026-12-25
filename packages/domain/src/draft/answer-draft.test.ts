@@ -282,13 +282,17 @@ test("AC3-AC5 edit submit approve reject boundaries", async () => {
   }
   assert.equal(submitted.draft.status, "in_review");
 
-  const cannotEdit = await editAnswerDraft({
+  const reviewEdit = await editAnswerDraft({
     draftId: generated.draft.draftId,
     actor: "user:alice",
-    title: "nope",
+    title: "Fixed in review",
     draftRepository: drafts,
   });
-  assert.equal(cannotEdit.kind, "rejected");
+  assert.equal(reviewEdit.kind, "edited");
+  if (reviewEdit.kind !== "edited") {
+    return;
+  }
+  assert.equal(reviewEdit.draft.status, "in_review");
 
   const approved = await decideAnswerDraftReview({
     draftId: generated.draft.draftId,
@@ -303,6 +307,14 @@ test("AC3-AC5 edit submit approve reject boundaries", async () => {
   }
   assert.equal(approved.draft.status, "approved");
   assert.equal(approved.draft.decidedBy, "user:bob");
+
+  const cannotEdit = await editAnswerDraft({
+    draftId: generated.draft.draftId,
+    actor: "user:alice",
+    title: "nope",
+    draftRepository: drafts,
+  });
+  assert.equal(cannotEdit.kind, "rejected");
 
   const again = await decideAnswerDraftReview({
     draftId: generated.draft.draftId,

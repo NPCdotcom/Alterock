@@ -30,3 +30,13 @@ export function requireAuthz(
   }
   return { decision };
 }
+
+/** Record who is really signed in, not the name the browser sent. */
+export function withSignedInActor(
+  body: unknown,
+  decision: AuthzDecision & { ok: true },
+): unknown {
+  return decision.actorHint && body && typeof body === "object"
+    ? { ...body, actor: decision.actorHint }
+    : body;
+}

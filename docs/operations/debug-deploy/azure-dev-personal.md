@@ -147,6 +147,7 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
 | 許可メンバー | Charter 共同者: `NPCdotcom` · `Takasaki-06` · `waho75` · `fuwa-shacho`（メンター言及の 5 枠のうち 4） |
 | 招待 | 2026-12-17 発行（有効 7 日 · リンクは `.deploy/swa-invites.json` · 未 commit） |
 | API | `ALTEROCK_AUTHZ_MODE=swa` · reflect は approver のみ · BYO 向け `ALTEROCK_SWA_ROLE_OVERRIDES` |
+| API の前提 | App Service 認証（Easy Auth）が有効であること。`WEBSITE_AUTH_ENABLED=True` か `ALTEROCK_PLATFORM_AUTH=enforced` が無いと、権限が必要な API は 401。後者は Easy Auth の有効を確認してから設定する |
 | 通常 UI | レビュー器（`ReviewWorkspace`）。従来パネルは Debug。2026-12-17 に SWA + API 反映 |
 | Check | [`../../reviews/2026-12-12-mvp-g2-swa-auth-check.md`](../../reviews/2026-12-12-mvp-g2-swa-auth-check.md) · 運用メモ [`../../reviews/2026-12-17-swa-invite-lock-check.md`](../../reviews/2026-12-17-swa-invite-lock-check.md) · [`../../reviews/2026-12-17-review-workspace-vessel-check.md`](../../reviews/2026-12-17-review-workspace-vessel-check.md) |
 

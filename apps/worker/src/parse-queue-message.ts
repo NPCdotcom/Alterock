@@ -23,7 +23,12 @@ export function parseQueueMessage<T extends Record<string, unknown>>(
 
   if (typeof queueItem === "object") {
     const record = queueItem as Record<string, unknown>;
-    if (typeof record.jobId === "string" || typeof record.outboxId === "string") {
+    if (
+      typeof record.jobId === "string" ||
+      typeof record.outboxId === "string" ||
+      (typeof record.schemaVersion === "string" &&
+        typeof record.inquiryId === "string")
+    ) {
       return record as T;
     }
     // Avoid treating opaque host objects as messages.

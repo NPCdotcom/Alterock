@@ -1,5 +1,7 @@
 import { ensureKnowledgeGeneration } from "../knowledge/ensure-knowledge-generation.js";
 import type { KnowledgeGenerationRepository } from "../knowledge/types.js";
+import { ensureTaxonomyCatalog } from "../taxonomy/ensure-taxonomy-catalog.js";
+import type { TaxonomyRepository } from "../taxonomy/types.js";
 import type {
   KnowledgeDocumentRecord,
   KnowledgeDocumentRepository,
@@ -33,6 +35,8 @@ export async function indexKnowledgeDocument(input: {
   source: KnowledgeDocumentSource & { externalId: string };
   repository: KnowledgeDocumentRepository;
   generationRepository: KnowledgeGenerationRepository;
+  /** When set, labelKeys must be active in this home's taxonomy. */
+  taxonomyRepository?: TaxonomyRepository;
   /** Defaults to active generation for the home. */
   generationId?: string;
   now?: string;
@@ -62,6 +66,28 @@ export async function indexKnowledgeDocument(input: {
     homeId: input.homeId.trim(),
   };
   const now = input.now ?? new Date().toISOString();
+
+  if (input.taxonomyRepository) {
+    const catalog = (
+      await ensureTaxonomyCatalog({
+        home,
+        repository: input.taxonomyRepository,
+        now,
+      })
+    ).catalog;
+    const activeKeys = new Set(
+      catalog.labels
+        .filter((label) => label.status === "active")
+        .map((label) => label.key),
+    );
+    const unknown = labelKeys.filter((key) => !activeKeys.has(key));
+    if (unknown.length > 0) {
+      return {
+        kind: "rejected",
+        reason: `labelKeys not in active taxonomy: ${unknown.join(", ")}`,
+      };
+    }
+  }
 
   let generationId = input.generationId?.trim();
   if (generationId) {

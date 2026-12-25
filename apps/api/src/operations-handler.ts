@@ -13,6 +13,7 @@ import {
   listOperationsInquiries,
   resolveActor,
   retryPoisonJob,
+  type AnswerDraftRepository,
   type AuditRepository,
   type IntakeWorkerRepository,
   type OperationsFocus,
@@ -23,6 +24,8 @@ import {
 export type OperationsHandlerDeps = {
   inquiries: IntakeWorkerRepository;
   audits?: AuditRepository;
+  drafts?: AnswerDraftRepository;
+  backlogReplyMode?: "mock" | "live";
   defaultTenantId: string;
   defaultServiceActor?: string;
   now?: string;
@@ -52,6 +55,8 @@ function toRowView(row: OperationsInquiryRow) {
     labelConfirmationStatus: row.labelConfirmationStatus,
     productIds: row.productIds,
     attention: row.attention,
+    answer: row.answer,
+    commentCount: row.commentCount,
     jobs: row.jobs.map(toJobView),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -83,6 +88,7 @@ export async function handleListOperationsInquiries(
     productId: query?.productId,
     focus,
     repository: deps.inquiries,
+    draftRepository: deps.drafts,
   });
   if (result.kind === "rejected") {
     return {
@@ -101,6 +107,7 @@ export async function handleListOperationsInquiries(
       productId: query?.productId,
       focus,
       rows: result.rows.map(toRowView),
+      backlogReplyMode: deps.backlogReplyMode,
     }),
   };
 }

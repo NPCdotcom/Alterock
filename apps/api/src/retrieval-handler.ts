@@ -16,11 +16,13 @@ import {
   type KnowledgeDocumentRepository,
   type KnowledgeGenerationRepository,
   type LabelSearchResult,
+  type TaxonomyRepository,
 } from "@alterock/domain";
 
 export type RetrievalHandlerDeps = {
   documents: KnowledgeDocumentRepository;
   generations: KnowledgeGenerationRepository;
+  taxonomy?: TaxonomyRepository;
   inquiries?: IntakeWorkerRepository;
   defaultTenantId: string;
   now?: string;
@@ -84,6 +86,7 @@ export async function handleIndexKnowledgeDocument(
     source: parsed.data.source,
     repository: deps.documents,
     generationRepository: deps.generations,
+    taxonomyRepository: deps.taxonomy,
     generationId: parsed.data.generationId,
     now: deps.now,
   });
@@ -135,6 +138,7 @@ export async function handleSearchByLabels(
     generationId: parsed.data.generationId,
     repository: deps.documents,
     generationRepository: deps.generations,
+    taxonomyRepository: deps.taxonomy,
   });
 
   if ("kind" in result) {
@@ -200,6 +204,7 @@ export async function handleSearchForInquiry(
     inquiryRepository: deps.inquiries,
     documentRepository: deps.documents,
     generationRepository: deps.generations,
+    taxonomyRepository: deps.taxonomy,
     homeId: query?.homeId,
     limit,
   });

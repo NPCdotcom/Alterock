@@ -1,6 +1,8 @@
 /**
  * Azure Static Web Apps client principal (x-ms-client-principal).
- * BYO Functions may also receive Easy Auth / x-ms-auth-token variants.
+ * These headers are not signed. They are trusted only because App Service
+ * authentication ("Easy Auth", set up when SWA links the Function App) rejects
+ * requests that did not come through SWA. See isPlatformAuthEnforced.
  * @see https://learn.microsoft.com/azure/static-web-apps/user-information
  */
 
@@ -105,28 +107,9 @@ function collectRoles(raw: Record<string, unknown>): string[] {
   ];
 }
 
-function decodeJwtPayload(
-  token: string | null | undefined,
-): Record<string, unknown> | null {
-  if (!token?.trim()) return null;
-  const raw = token.trim().replace(/^Bearer\s+/i, "");
-  const parts = raw.split(".");
-  if (parts.length < 2) return null;
-  try {
-    const payload = parts[1]!.replaceAll("-", "+").replaceAll("_", "/");
-    const padded = payload + "=".repeat((4 - (payload.length % 4)) % 4);
-    return JSON.parse(Buffer.from(padded, "base64").toString("utf8")) as Record<
-      string,
-      unknown
-    >;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Resolve SWA / Easy Auth principal from BYO Function request headers.
- * Prefer explicit client-principal; fall back to auth-token JWT payload.
+ * Bearer / x-ms-auth-token JWTs are ignored: their signature is not verified here.
  * Always applies ALTEROCK_SWA_ROLE_OVERRIDES (BYO custom-role gap).
  */
 export function resolveSwaPrincipalFromHeaders(
@@ -137,20 +120,8 @@ export function resolveSwaPrincipalFromHeaders(
     headers.get("X-MS-CLIENT-PRINCIPAL");
   const fromPrincipal = parseSwaClientPrincipalHeader(principalHeader);
 
-  const authToken =
-    headers.get("x-ms-auth-token") ??
-    headers.get("X-MS-AUTH-TOKEN") ??
-    headers.get("authorization");
-  const fromToken = normalizePrincipal(decodeJwtPayload(authToken) ?? {});
-
-  if (fromPrincipal && fromToken) {
-    return mergePrincipals(fromPrincipal, fromToken);
-  }
   if (fromPrincipal) {
     return applyRoleOverrides(fromPrincipal);
-  }
-  if (fromToken) {
-    return applyRoleOverrides(fromToken);
   }
 
   const userId =
@@ -171,23 +142,6 @@ export function resolveSwaPrincipalFromHeaders(
     userId: userId || userDetails || "",
     userDetails: userDetails || userId || "",
     userRoles: ["authenticated"],
-  });
-}
-
-function mergePrincipals(
-  primary: SwaClientPrincipal | null,
-  secondary: SwaClientPrincipal,
-): SwaClientPrincipal {
-  if (!primary) {
-    return applyRoleOverrides(secondary);
-  }
-  return applyRoleOverrides({
-    identityProvider: primary.identityProvider || secondary.identityProvider,
-    userId: primary.userId || secondary.userId,
-    userDetails: primary.userDetails || secondary.userDetails,
-    userRoles: [
-      ...new Set([...primary.userRoles, ...secondary.userRoles]),
-    ],
   });
 }
 
@@ -274,6 +228,23 @@ export function resolveAuthzMode(explicit?: string | null): string {
   return process.env.WEBSITE_SITE_NAME ? "swa" : "open";
 }
 
+/**
+ * On Azure, identity headers are forgeable unless Easy Auth is in front.
+ * WEBSITE_AUTH_ENABLED is set by the platform; ALTEROCK_PLATFORM_AUTH=enforced is
+ * an operator's statement for hosts that do not expose it.
+ */
+export function isPlatformAuthEnforced(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (!env.WEBSITE_SITE_NAME) {
+    return true;
+  }
+  return (
+    env.WEBSITE_AUTH_ENABLED?.trim().toLowerCase() === "true" ||
+    env.ALTEROCK_PLATFORM_AUTH?.trim().toLowerCase() === "enforced"
+  );
+}
+
 export function authorizeSwaRequest(input: {
   principalHeader?: string | null | undefined;
   headers?: HeaderReader;
@@ -283,6 +254,14 @@ export function authorizeSwaRequest(input: {
   const mode = resolveAuthzMode(input.authzMode);
   if (mode === "open" || mode === "off" || mode === "disabled") {
     return { ok: true, principal: null };
+  }
+
+  if (!isPlatformAuthEnforced()) {
+    return {
+      ok: false,
+      status: 401,
+      message: "App Service authentication is not enabled; identity headers are not trusted",
+    };
   }
 
   const principal = input.headers
@@ -323,7 +302,7 @@ export function authorizeSwaRequest(input: {
       return {
         ok: false,
         status: 403,
-        message: "approver role required for customer-facing reflection",
+        message: "approver role required",
       };
     }
     return {

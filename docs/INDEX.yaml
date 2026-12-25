@@ -8,7 +8,13 @@ docs:
     tier: L2
     tags: [status, map, capability, overview, organize]
     when: "プロジェクト現状 · どこまで実装したか · 次に何を読むか"
-    lines: 120
+    lines: 121
+
+  - path: docs/share/README.md
+    tier: L2
+    tags: [share, wiki, digest, overview]
+    when: "チーム共有用 Wiki 原稿 · 正本ではない · 追従用"
+    lines: 36
 
   - path: docs/design/product/charter.md
     tier: L3

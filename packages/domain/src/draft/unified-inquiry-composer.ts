@@ -3,6 +3,7 @@ import type { InquiryLabelAssignment, InquiryRecord } from "../intake/types.js";
 import { ensureTaxonomyCatalog } from "../taxonomy/ensure-taxonomy-catalog.js";
 import type { TaxonomyRepository } from "../taxonomy/types.js";
 import { taxonomyHomeKey } from "../taxonomy/types.js";
+import { evidenceTextForHit } from "../retrieval/search-documents-by-labels.js";
 import type { LabelSearchHit } from "../retrieval/types.js";
 import type {
   AnswerDraftComposer,
@@ -96,7 +97,7 @@ export class AzureOpenAIUnifiedInquiryComposer {
       .filter((hit) => hit.score >= 0.5)
       .map(
         (hit, index) =>
-          `[${index + 1}] ${hit.citation.title}: ${hit.citation.excerpt}`,
+          `[${index + 1}] ${hit.citation.title}: ${evidenceTextForHit(hit)}`,
       )
       .join("\n");
 
