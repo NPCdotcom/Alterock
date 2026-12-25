@@ -104,6 +104,8 @@ resource functionApi 'Microsoft.Web/sites@2023-12-01' = {
     siteConfig: {
       linuxFxVersion: 'Node|24'
       ftpsState: 'Disabled'
+      // Keeps API and worker together under the database connection limit.
+      functionAppScaleLimit: 2
       appSettings: [
         {
           name: 'AzureWebJobsStorage'
@@ -137,6 +139,7 @@ resource functionWorker 'Microsoft.Web/sites@2023-12-01' = {
     siteConfig: {
       linuxFxVersion: 'Node|24'
       ftpsState: 'Disabled'
+      functionAppScaleLimit: 2
       appSettings: [
         {
           name: 'AzureWebJobsStorage'
@@ -153,6 +156,10 @@ resource functionWorker 'Microsoft.Web/sites@2023-12-01' = {
         {
           name: 'WEBSITE_NODE_DEFAULT_VERSION'
           value: '~24'
+        }
+        {
+          name: 'DATABASE_POOL_MAX'
+          value: '4'
         }
       ]
     }

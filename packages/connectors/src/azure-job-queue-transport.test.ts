@@ -38,7 +38,7 @@ function createFakeSender() {
   return { resolve, calls, created };
 }
 
-test("AC1 send posts JSON JobQueueMessage to the named queue", async () => {
+test("AC1 send posts base64 JSON, as Functions triggers expect", async () => {
   const fake = createFakeSender();
   const transport = new AzureJobQueueTransport(fake.resolve);
 
@@ -54,7 +54,8 @@ test("AC1 send posts JSON JobQueueMessage to the named queue", async () => {
 
   assert.equal(fake.calls.length, 1);
   assert.equal(fake.calls[0]?.queueName, "alterock-fetch-canonical-issue");
-  assert.deepEqual(JSON.parse(fake.calls[0]!.messageText), {
+  const text = Buffer.from(fake.calls[0]!.messageText, "base64").toString("utf8");
+  assert.deepEqual(JSON.parse(text), {
     jobId: "11111111-1111-1111-1111-111111111111",
     jobType: "fetch-canonical-issue",
     schemaVersion: "IntakeJobQueue.v1",

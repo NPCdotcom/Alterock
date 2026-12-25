@@ -53,8 +53,10 @@ export class AzureJobQueueTransport implements JobQueueTransport {
       this.#ensured.add(input.queueName);
     }
 
-    // SDK base64-encodes for the Queue REST API; pass plain JSON for Functions triggers.
-    await sender.sendMessage(JSON.stringify(input.message), {
+    // Functions queue triggers expect base64 and the SDK sends text as it is.
+    // Plain JSON goes to the poison queue without the function ever running.
+    const text = Buffer.from(JSON.stringify(input.message)).toString("base64");
+    await sender.sendMessage(text, {
       visibilityTimeout: input.visibilityTimeoutSeconds,
     });
   }

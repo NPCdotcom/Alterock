@@ -14,7 +14,9 @@ export function getSharedPool(databaseUrl: string): Pool {
   }
   const pool = new Pool({
     connectionString: databaseUrl,
-    max: 10,
+    // Every running instance holds its own pool, and small databases allow few
+    // connections in total, so background apps set a lower limit.
+    max: Number(process.env.DATABASE_POOL_MAX) || 10,
     idleTimeoutMillis: 5 * 60_000,
     // Stops the network from silently dropping quiet connections.
     keepAlive: true,

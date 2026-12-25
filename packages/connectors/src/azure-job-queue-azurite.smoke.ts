@@ -174,14 +174,9 @@ test("AC2 peek returns JSON schemaVersion", async () => {
   const peeked = await queue.peekMessages({ numberOfMessages: 1 });
   const raw = peeked.peekedMessageItems[0]?.messageText;
   assert.ok(raw);
-  let parsed: { schemaVersion?: string };
-  try {
-    parsed = JSON.parse(raw) as { schemaVersion?: string };
-  } catch {
-    parsed = JSON.parse(Buffer.from(raw, "base64").toString("utf8")) as {
-      schemaVersion?: string;
-    };
-  }
+  const parsed = JSON.parse(Buffer.from(raw, "base64").toString("utf8")) as {
+    schemaVersion?: string;
+  };
   assert.equal(parsed.schemaVersion, "InquiryAcceptedQueue.v1");
 });
 

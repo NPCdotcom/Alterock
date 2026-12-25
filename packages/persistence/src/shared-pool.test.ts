@@ -10,6 +10,16 @@ test("the same database shares one pool that survives a lost idle connection", a
   assert.doesNotThrow(() => pool.emit("error", new Error("lost"), {} as never));
 });
 
+test("DATABASE_POOL_MAX limits the connections of one instance", () => {
+  assert.equal(getSharedPool("postgres://localhost/c").options.max, 10);
+  process.env.DATABASE_POOL_MAX = "4";
+  try {
+    assert.equal(getSharedPool("postgres://localhost/d").options.max, 4);
+  } finally {
+    delete process.env.DATABASE_POOL_MAX;
+  }
+});
+
 test("every repository factory uses the shared pool", () => {
   const dir = new URL(".", import.meta.url);
   const factories = readdirSync(dir).filter((name) => /^create-.*\.ts$/.test(name));
