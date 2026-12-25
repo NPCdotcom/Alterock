@@ -12,15 +12,34 @@ import {
   type InquiryRecord,
   type IntakeWorkerRepository,
   type LabelAssigner,
+  type TaxonomyRepository,
 } from "@alterock/domain";
 
 export type ConfirmLabelsHandlerDeps = {
   repository: IntakeWorkerRepository;
+  taxonomy: Pick<TaxonomyRepository, "getActiveCatalog">;
   audits?: AuditRepository;
   now?: string;
 };
 
-export function toInquiryLabelsView(inquiry: InquiryRecord): InquiryLabelsView {
+async function toInquiryLabelsView(
+  inquiry: InquiryRecord,
+  taxonomy: ConfirmLabelsHandlerDeps["taxonomy"],
+): Promise<InquiryLabelsView> {
+  // Names are only for reading: a failed lookup must not report a saved change
+  // as failed, so the key is shown instead.
+  const catalog =
+    inquiry.labels.length === 0
+      ? null
+      : await taxonomy
+          .getActiveCatalog({
+            tenantId: inquiry.tenantId,
+            homeId: inquiry.productIds[0] ?? "_company",
+          })
+          .catch(() => null);
+  const names = new Map(
+    catalog?.labels.map((label) => [label.key, label.displayName]),
+  );
   return InquiryLabelsViewSchema.parse({
     inquiryId: inquiry.inquiryId,
     tenantId: inquiry.tenantId,
@@ -30,7 +49,10 @@ export function toInquiryLabelsView(inquiry: InquiryRecord): InquiryLabelsView {
     classificationStatus: inquiry.classificationStatus,
     labelConfirmationStatus: inquiry.labelConfirmationStatus,
     state: inquiry.state,
-    labels: inquiry.labels,
+    labels: inquiry.labels.map((label) => ({
+      ...label,
+      displayName: names.get(label.labelKey) || label.labelKey,
+    })),
   });
 }
 
@@ -116,7 +138,7 @@ export async function handleReclassifyInquiry(
     body: {
       status: "reclassified",
       previousState: result.previousState,
-      inquiry: toInquiryLabelsView(result.inquiry),
+      inquiry: await toInquiryLabelsView(result.inquiry, deps.taxonomy),
     },
   };
 }
@@ -139,7 +161,7 @@ export async function handleGetInquiryLabels(
       },
     };
   }
-  return { status: 200, body: toInquiryLabelsView(inquiry) };
+  return { status: 200, body: await toInquiryLabelsView(inquiry, deps.taxonomy) };
 }
 
 export async function handleConfirmInquiryLabels(
@@ -210,7 +232,7 @@ export async function handleConfirmInquiryLabels(
       status: 200,
       body: {
         status: "already_confirmed",
-        inquiry: toInquiryLabelsView(result.inquiry),
+        inquiry: await toInquiryLabelsView(result.inquiry, deps.taxonomy),
       },
     };
   }
@@ -220,7 +242,7 @@ export async function handleConfirmInquiryLabels(
     body: {
       status: "confirmed",
       revised: result.revised,
-      inquiry: toInquiryLabelsView(result.inquiry),
+      inquiry: await toInquiryLabelsView(result.inquiry, deps.taxonomy),
     },
   };
 }

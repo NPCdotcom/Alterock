@@ -7,7 +7,12 @@ export type InquiryLabelsView = {
   classificationStatus: "pending" | "classified" | "failed";
   labelConfirmationStatus: "none" | "proposed" | "confirmed";
   state: string;
-  labels: Array<{ labelId: string; labelKey: string; confidence: number }>;
+  labels: Array<{
+    labelId: string;
+    labelKey: string;
+    displayName: string;
+    confidence: number;
+  }>;
 };
 
 export type ConfirmLabelsResponse = {

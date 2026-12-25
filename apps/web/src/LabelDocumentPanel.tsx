@@ -18,6 +18,7 @@ import {
 } from './labelDocumentClient.ts'
 import type { ClientResult, LabelHome } from './labelMaintenanceClient.ts'
 import { useLocale } from './LocaleContext.tsx'
+import { RegisteredDocuments } from './RegisteredDocuments.tsx'
 
 const POLL_MS = 3000
 
@@ -33,7 +34,12 @@ export function LabelDocumentPanel() {
       <h2 className="panel__title">{t(locale, 'docsPanelTitle')}</h2>
       <p className="panel__lead">{t(locale, 'docsLead')}</p>
       <HomePicker>
-        {(home, roles) => <HomeDocuments home={home} {...roles} />}
+        {(home, roles) => (
+          <>
+            <HomeDocuments home={home} {...roles} />
+            <RegisteredDocuments home={home} canApprove={roles.canApprove} />
+          </>
+        )}
       </HomePicker>
     </section>
   )

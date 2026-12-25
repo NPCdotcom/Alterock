@@ -109,7 +109,9 @@ import {
   handleReclassifyInquiry,
 } from "./confirm-labels-handler.js";
 import {
+  handleDeleteRegisteredDocument,
   handleIndexKnowledgeDocument,
+  handleListRegisteredDocuments,
   handleSearchByLabels,
   handleSearchForInquiry,
 } from "./retrieval-handler.js";
@@ -720,8 +722,11 @@ app.http("getInquiryLabels", {
         },
       };
     }
-    const repository = await getIntakeRepository();
-    const result = await handleGetInquiryLabels(inquiryId, { repository });
+    const [repository, taxonomy] = await Promise.all([
+      getIntakeRepository(),
+      getTaxonomyRepository(),
+    ]);
+    const result = await handleGetInquiryLabels(inquiryId, { repository, taxonomy });
     context.log("get inquiry labels", { inquiryId, status: result.status });
     return { status: result.status, jsonBody: result.body };
   },
@@ -752,6 +757,7 @@ app.http("reclassifyInquiry", {
     });
     const result = await handleReclassifyInquiry(inquiryId, {
       repository,
+      taxonomy: taxonomy.repository,
       drafts,
       assigner,
     });
@@ -795,12 +801,14 @@ app.http("confirmInquiryLabels", {
       };
     }
 
-    const [repository, audits] = await Promise.all([
+    const [repository, taxonomy, audits] = await Promise.all([
       getIntakeRepository(),
+      getTaxonomyRepository(),
       getAuditRepository(),
     ]);
     const result = await handleConfirmInquiryLabels(inquiryId, json, {
       repository,
+      taxonomy,
       audits,
     });
     context.log("confirm inquiry labels", {
@@ -977,6 +985,59 @@ app.http("indexKnowledgeDocument", {
       defaultTenantId,
     });
     context.log("index knowledge document", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+async function registeredDocumentDeps() {
+  const [documents, generations, taxonomy, audits, defaultTenantId] =
+    await Promise.all([
+      getKnowledgeDocumentRepository(),
+      getKnowledgeGenerationRepository(),
+      getTaxonomyRepository(),
+      getAuditRepository(),
+      getDefaultTenantId(),
+    ]);
+  return { documents, generations, taxonomy, audits, defaultTenantId };
+}
+
+app.http("listRegisteredDocuments", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "knowledge/documents",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "authenticated");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleListRegisteredDocuments(
+      {
+        tenantId: request.query.get("tenantId") ?? undefined,
+        homeId: request.query.get("homeId") ?? undefined,
+      },
+      await registeredDocumentDeps(),
+    );
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("deleteRegisteredDocument", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "knowledge/documents/{documentId}/delete",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const documentId = request.params.documentId ?? "";
+    const result = await handleDeleteRegisteredDocument(
+      documentId,
+      await request.json().catch(() => null),
+      authz.decision.actorHint ?? defaultServiceActor,
+      await registeredDocumentDeps(),
+    );
+    context.log("delete registered document", { documentId, status: result.status });
     return { status: result.status, jsonBody: result.body };
   },
 });

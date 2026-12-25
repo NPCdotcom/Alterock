@@ -4,6 +4,7 @@ import {
   acceptSourceEvent,
   InMemoryAnswerDraftRepository,
   InMemoryIntakeRepository,
+  InMemoryTaxonomyRepository,
   MockLabelAssigner,
   processClassifyInquiry,
   processFetchCanonicalIssue,
@@ -26,6 +27,9 @@ const config: IntakeRuntimeConfig = {
   },
   allowlist: [{ spaceKey: "ALTER", projectKey: "SUPPORT", productIds: [] }],
 };
+
+/** A home without a catalog, so labels fall back to their keys. */
+const taxonomy = new InMemoryTaxonomyRepository();
 
 class MockBacklogReader implements BacklogIssueReader {
   async fetchCanonicalIssue(input: {
@@ -102,7 +106,7 @@ async function seedProposed(repository: InMemoryIntakeRepository) {
 test("AC1 GET returns labels and confirmation status", async () => {
   const repository = new InMemoryIntakeRepository();
   const inquiry = await seedProposed(repository);
-  const result = await handleGetInquiryLabels(inquiry.inquiryId, { repository });
+  const result = await handleGetInquiryLabels(inquiry.inquiryId, { repository, taxonomy });
   assert.equal(result.status, 200);
   if (result.status !== 200) {
     return;
@@ -113,7 +117,7 @@ test("AC1 GET returns labels and confirmation status", async () => {
 
   const missing = await handleGetInquiryLabels(
     "00000000-0000-4000-8000-000000000099",
-    { repository },
+    { repository, taxonomy },
   );
   assert.equal(missing.status, 404);
 });
@@ -124,7 +128,7 @@ test("AC2 POST confirm returns confirmed", async () => {
   const result = await handleConfirmInquiryLabels(
     inquiry.inquiryId,
     { actor: "user:alice" },
-    { repository, now: "2026-12-10T02:00:00.000Z" },
+    { repository, taxonomy, now: "2026-12-10T02:00:00.000Z" },
   );
   assert.equal(result.status, 200);
   if (result.status !== 200) {
@@ -140,7 +144,7 @@ test("AC3 POST missing actor is 400", async () => {
   const result = await handleConfirmInquiryLabels(
     inquiry.inquiryId,
     { actor: "" },
-    { repository },
+    { repository, taxonomy },
   );
   assert.equal(result.status, 400);
 });
@@ -181,14 +185,14 @@ test("AC4 POST not_proposed is 409 and not_found is 404", async () => {
   const conflict = await handleConfirmInquiryLabels(
     fetched.inquiry.inquiryId,
     { actor: "user:alice" },
-    { repository },
+    { repository, taxonomy },
   );
   assert.equal(conflict.status, 409);
 
   const missing = await handleConfirmInquiryLabels(
     "00000000-0000-4000-8000-000000000099",
     { actor: "user:alice" },
-    { repository },
+    { repository, taxonomy },
   );
   assert.equal(missing.status, 404);
 });
@@ -200,11 +204,12 @@ test("AC5 POST reclassify returns 200 reclassified and 404 for unknown inquiry",
   await handleConfirmInquiryLabels(
     inquiryId,
     { actor: "user:alice" },
-    { repository },
+    { repository, taxonomy },
   );
 
   const ok = await handleReclassifyInquiry(inquiryId, {
     repository,
+    taxonomy,
     drafts: new InMemoryAnswerDraftRepository(),
     assigner: new MockLabelAssigner(),
   });
@@ -220,9 +225,54 @@ test("AC5 POST reclassify returns 200 reclassified and 404 for unknown inquiry",
     "00000000-0000-4000-8000-000000000099",
     {
       repository,
+      taxonomy,
       drafts: new InMemoryAnswerDraftRepository(),
       assigner: new MockLabelAssigner(),
     },
   );
   assert.equal(missing.status, 404);
+});
+
+test("labels carry the name people read, or the key when there is none", async () => {
+  const repository = new InMemoryIntakeRepository();
+  const inquiry = await seedProposed(repository);
+  const [label] = inquiry.labels;
+  assert.ok(label);
+  const named = new InMemoryTaxonomyRepository();
+  await named.createCatalog({
+    home: { tenantId: "alterbooth", homeId: "_company" },
+    labels: [
+      { key: label.labelKey, displayName: "認証", aliases: [], matchHints: [] },
+    ],
+    now: "2026-12-10T00:00:00.000Z",
+  });
+  const nameWith = async (source: Pick<InMemoryTaxonomyRepository, "getActiveCatalog">) => {
+    const result = await handleGetInquiryLabels(inquiry.inquiryId, {
+      repository,
+      taxonomy: source,
+    });
+    assert.ok(result.status === 200);
+    return result.body.labels[0]?.displayName;
+  };
+  assert.equal(await nameWith(named), "認証");
+  assert.equal(await nameWith(taxonomy), label.labelKey);
+  assert.equal(
+    await nameWith({
+      getActiveCatalog: async () => {
+        throw new Error("lookup failed");
+      },
+    }),
+    label.labelKey,
+  );
+
+  // The screen sends the labels back with their names; only the key is stored.
+  const confirmed = await handleConfirmInquiryLabels(
+    inquiry.inquiryId,
+    { actor: "user:alice", labels: [{ ...label, displayName: "認証" }] },
+    { repository, taxonomy: named },
+  );
+  assert.ok(confirmed.status === 200);
+  assert.equal(confirmed.body.inquiry.labels[0]?.displayName, "認証");
+  const stored = await repository.getInquiry(inquiry.inquiryId);
+  assert.ok(stored?.labels[0] && !("displayName" in stored.labels[0]));
 });

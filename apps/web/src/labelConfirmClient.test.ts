@@ -53,7 +53,7 @@ test("AC5 client calls GET and POST confirm endpoints", async () => {
         classificationStatus: "classified",
         labelConfirmationStatus: "proposed",
         state: "classified",
-        labels: [{ labelId: "l1", labelKey: "topic.defect", confidence: 0.9 }],
+        labels: [{ labelId: "l1", labelKey: "topic.defect", displayName: "不具合", confidence: 0.9 }],
       }),
       { status: 200, headers: { "content-type": "application/json" } },
     );
