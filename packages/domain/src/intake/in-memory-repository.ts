@@ -225,6 +225,19 @@ export class InMemoryIntakeRepository implements IntakeRepository, IntakeWorkerR
     return linkId ? (this.links.get(linkId) ?? null) : null;
   }
 
+  async listExternalLinksByInquiryIds(
+    inquiryIds: string[],
+  ): Promise<Map<string, ExternalLinkRecord>> {
+    const links = new Map<string, ExternalLinkRecord>();
+    for (const inquiryId of inquiryIds) {
+      const link = await this.getExternalLinkByInquiry(inquiryId);
+      if (link) {
+        links.set(inquiryId, link);
+      }
+    }
+    return links;
+  }
+
   async claimJob(input: {
     jobId: string;
     workerId: string;

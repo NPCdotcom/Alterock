@@ -2,7 +2,8 @@ import {
   InMemoryAuditRepository,
   type AuditRepository,
 } from "@alterock/domain";
-import { Pool } from "pg";
+import type { Pool } from "pg";
+import { getSharedPool } from "./shared-pool.js";
 import { applyAuditMigrations } from "./migrate-audit-schema.js";
 import { PostgresAuditRepository } from "./postgres-audit-repository.js";
 
@@ -30,7 +31,7 @@ export async function createAuditRepository(input?: {
       repository: new InMemoryAuditRepository(),
     };
   }
-  const pool = new Pool({ connectionString: databaseUrl });
+  const pool = getSharedPool(databaseUrl);
   await applyAuditMigrations(pool);
   return {
     mode: "postgres",

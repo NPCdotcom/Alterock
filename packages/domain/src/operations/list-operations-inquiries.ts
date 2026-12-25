@@ -83,12 +83,12 @@ export async function listOperationsInquiries(input: {
     tenantId: input.tenantId.trim(),
     productId: input.productId?.trim() || undefined,
   });
-  const jobs = await input.repository.listJobsByInquiryIds(
-    inquiries.map((inquiry) => inquiry.inquiryId),
-  );
-  const reviews = await input.draftRepository?.listReviewSummaries(
-    inquiries.map((inquiry) => inquiry.inquiryId),
-  );
+  const inquiryIds = inquiries.map((inquiry) => inquiry.inquiryId);
+  const [jobs, links, reviews] = await Promise.all([
+    input.repository.listJobsByInquiryIds(inquiryIds),
+    input.repository.listExternalLinksByInquiryIds(inquiryIds),
+    input.draftRepository?.listReviewSummaries(inquiryIds),
+  ]);
   const jobsByInquiry = new Map<string, typeof jobs>();
   for (const job of jobs) {
     if (!job.inquiryId) {
@@ -102,11 +102,10 @@ export async function listOperationsInquiries(input: {
   const rows: OperationsInquiryRow[] = [];
   for (const inquiry of inquiries) {
     const inquiryJobs = (jobsByInquiry.get(inquiry.inquiryId) ?? []).map(toJobView);
-    const link = await input.repository.getExternalLinkByInquiry(inquiry.inquiryId);
     const attention = deriveAttention({
       classificationStatus: inquiry.classificationStatus,
       jobs: inquiryJobs,
-      linkState: link?.state,
+      linkState: links.get(inquiry.inquiryId)?.state,
     });
     const review = reviews?.get(inquiry.inquiryId);
     rows.push({

@@ -259,3 +259,32 @@ test("AC cancel: poison → cancelled with audit; attention clears", async () =>
   }
   assert.ok(audit.records.some((r) => r.action === "job.poison_cancelled"));
 });
+
+test("list asks the database a fixed number of times, whatever the row count", async () => {
+  const repository = new InMemoryIntakeRepository();
+  for (const n of [1, 2, 3]) {
+    await acceptAndFetch(repository, {
+      projectKey: "SUPPORT",
+      issueKey: `SUPPORT-batch-${n}`,
+      notificationId: `n-batch-${n}`,
+    });
+  }
+  let calls = 0;
+  const counted = new Proxy(repository, {
+    get(target, key) {
+      const value = Reflect.get(target, key, target) as unknown;
+      return typeof value === "function"
+        ? (...args: unknown[]) => {
+            calls += 1;
+            return (value as (...a: unknown[]) => unknown).apply(target, args);
+          }
+        : value;
+    },
+  });
+  const listed = await listOperationsInquiries({
+    tenantId: "alterbooth",
+    repository: counted,
+  });
+  assert.equal(listed.kind === "listed" && listed.rows.length, 3);
+  assert.equal(calls, 3);
+});

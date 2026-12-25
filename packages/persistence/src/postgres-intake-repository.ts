@@ -511,7 +511,7 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
         const code = (error as { code?: string }).code;
         if (code === "23505") {
           await client.query("ROLLBACK");
-          const raced = await getEvent(this.pool, input.sourceEventKey);
+          const raced = await getEvent(client, input.sourceEventKey);
           if (!raced) {
             throw error;
           }
@@ -714,6 +714,24 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
     return getLinkByInquiry(this.pool, inquiryId);
   }
 
+  async listExternalLinksByInquiryIds(
+    inquiryIds: string[],
+  ): Promise<Map<string, ExternalLinkRecord>> {
+    if (inquiryIds.length === 0) {
+      return new Map();
+    }
+    const placeholders = inquiryIds.map((_, index) => `$${index + 1}`).join(", ");
+    const result = await this.pool.query<LinkRow>(
+      `SELECT *
+       FROM external_links
+       WHERE inquiry_id IN (${placeholders})`,
+      inquiryIds,
+    );
+    return new Map(
+      result.rows.map((row) => [row.inquiry_id, mapLink(row)] as const),
+    );
+  }
+
   async claimJob(input: {
     jobId: string;
     workerId: string;
@@ -779,7 +797,7 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
       const row = updated.rows[0];
       if (!row) {
         await client.query("ROLLBACK");
-        const latest = await getJobRow(this.pool, input.jobId);
+        const latest = await getJobRow(client, input.jobId);
         return { outcome: "lost", job: latest };
       }
 
@@ -943,12 +961,12 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
         const code = (error as { code?: string }).code;
         if (code === "23505") {
           await client.query("ROLLBACK");
-          const raced = await getInquiryByNaturalKey(this.pool, naturalKey);
+          const raced = await getInquiryByNaturalKey(client, naturalKey);
           if (!raced) {
             throw error;
           }
           const racedOutbox =
-            (await getOutboxForInquiry(this.pool, raced.inquiryId)) ??
+            (await getOutboxForInquiry(client, raced.inquiryId)) ??
             ({
               outboxId: randomUUID(),
               eventType: "InquiryAccepted.v1",
@@ -1086,7 +1104,7 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
         const row = updated.rows[0];
         if (!row) {
           await client.query("ROLLBACK");
-          const latest = await getLinkByInquiry(this.pool, input.inquiry.inquiryId);
+          const latest = await getLinkByInquiry(client, input.inquiry.inquiryId);
           if (latest?.state === "linked") {
             return { outcome: "already_linked", link: latest };
           }

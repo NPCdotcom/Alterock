@@ -1,5 +1,6 @@
 import { InMemoryTaxonomyRepository, type TaxonomyRepository } from "@alterock/domain";
-import { Pool } from "pg";
+import type { Pool } from "pg";
+import { getSharedPool } from "./shared-pool.js";
 import { applyTaxonomyMigrations } from "./migrate-taxonomy-schema.js";
 import { PostgresTaxonomyRepository } from "./postgres-taxonomy-repository.js";
 
@@ -27,7 +28,7 @@ export async function createTaxonomyRepository(input?: {
     };
   }
 
-  const pool = new Pool({ connectionString: databaseUrl });
+  const pool = getSharedPool(databaseUrl);
   await applyTaxonomyMigrations(pool);
   return {
     mode: "postgres",

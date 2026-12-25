@@ -9,6 +9,24 @@ import {
 } from './reviewWorkspaceModel.ts'
 import { StageStamp } from './StageStamp.tsx'
 import type { Locale } from './uiPreferences.ts'
+import { useInquiryEntry } from './useInquiryEntry.ts'
+
+function Excerpt({
+  row,
+  locale,
+}: {
+  row: OperationsInquiryRow
+  locale: Locale
+}) {
+  const { job } = useInquiryEntry(row.inquiryId)
+  return (
+    <span className="row__excerpt">
+      {job
+        ? t(locale, job === 'generate' ? 'answerGenerating' : 'prepClassifying')
+        : row.answer?.excerpt || t(locale, prepStepOf(row))}
+    </span>
+  )
+}
 
 export function InquiryList({
   rows,
@@ -41,9 +59,7 @@ export function InquiryList({
                 </small>
               </span>
               <span className="row__answer">
-                <span className="row__excerpt">
-                  {row.answer?.excerpt || t(locale, prepStepOf(row))}
-                </span>
+                <Excerpt row={row} locale={locale} />
               </span>
               <StageStamp stage={stage} locale={locale} />
               <span className="row__meta">

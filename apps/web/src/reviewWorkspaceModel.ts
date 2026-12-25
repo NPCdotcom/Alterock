@@ -1,5 +1,6 @@
 import type { AnswerDraftSegment, AnswerDraftView } from './answerDraftClient.ts'
 import type { MessageKey } from './i18n.ts'
+import type { InquiryEntry } from './inquiryStore.ts'
 import type { KnowledgeSearchHit } from './knowledgeSearchClient.ts'
 import type { OperationsInquiryRow } from './operationsDashboardClient.ts'
 import type { Locale } from './uiPreferences.ts'
@@ -97,6 +98,42 @@ export function applySegmentTexts(
     ...segment,
     text: texts[index] ?? segment.text,
   }))
+}
+
+/** True when the list shows something the open inquiry has not read yet. */
+export function rowIsAhead(
+  row: OperationsInquiryRow,
+  known: InquiryEntry,
+): boolean {
+  const { inquiry, draft, comments } = known
+  // Undefined parts are already being read.
+  return (
+    (draft !== undefined &&
+      (row.answer?.updatedAt ?? '') > (draft?.updatedAt ?? '')) ||
+    (comments !== undefined && (row.commentCount ?? 0) > comments.length) ||
+    (inquiry !== undefined &&
+      (row.labelConfirmationStatus !== inquiry.labelConfirmationStatus ||
+        row.classificationStatus !== inquiry.classificationStatus))
+  )
+}
+
+/** Answers that changed since the last look and were not changed in this tab. */
+export function answersChangedElsewhere(
+  before: OperationsInquiryRow[],
+  after: OperationsInquiryRow[],
+  knownUpdatedAt: (inquiryId: string) => string | undefined,
+): string[] {
+  const previous = new Map(before.map((row) => [row.inquiryId, row]))
+  return after.flatMap((row) => {
+    const updatedAt = row.answer?.updatedAt
+    const old = previous.get(row.inquiryId)
+    return updatedAt &&
+      old &&
+      updatedAt > (old.answer?.updatedAt ?? '') &&
+      updatedAt > (knownUpdatedAt(row.inquiryId) ?? '')
+      ? [updatedAt]
+      : []
+  })
 }
 
 /** Evidence numbers in the order the answer cites them. */

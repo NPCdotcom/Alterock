@@ -7,8 +7,9 @@ import { useAuth } from './AuthContext.tsx'
 import { useDebugMode } from './DebugModeContext.tsx'
 import { Icon } from './Icon.tsx'
 import { t } from './i18n.ts'
-import { InquiryDetail } from './InquiryDetail.tsx'
+import { InquiryDetail, type LeaveGuard } from './InquiryDetail.tsx'
 import { InquiryList } from './InquiryList.tsx'
+import { inquiryStore } from './inquiryStore.ts'
 import { useLocale } from './LocaleContext.tsx'
 import {
   fetchCatalog,
@@ -19,6 +20,7 @@ import {
   type OperationsInquiryRow,
 } from './operationsDashboardClient.ts'
 import {
+  answersChangedElsewhere,
   countStages,
   filterRows,
   inquiryIdFromHash,
@@ -26,9 +28,11 @@ import {
   STAGES,
   type StageFilter,
 } from './reviewWorkspaceModel.ts'
+import { measureReaction, recordMetric } from './syncMetrics.ts'
 import { TopBar, type TopBarSettings } from './TopBar.tsx'
 
 const FILTERS: StageFilter[] = ['all', ...STAGES]
+const REFRESH_MS = 10_000
 
 export function ReviewWorkspace({ settings }: { settings: TopBarSettings }) {
   const locale = useLocale()
@@ -43,7 +47,10 @@ export function ReviewWorkspace({ settings }: { settings: TopBarSettings }) {
   const [selectedId, setSelectedId] = useState(() =>
     inquiryIdFromHash(window.location.hash),
   )
-  const dirty = useRef(false)
+  const guard = useRef<LeaveGuard | null>(null)
+  const lastList = useRef<{ rows: OperationsInquiryRow[]; at: number } | null>(
+    null,
+  )
   const listRequest = useRef(0)
 
   const actor =
@@ -55,6 +62,7 @@ export function ReviewWorkspace({ settings }: { settings: TopBarSettings }) {
   const loadRows = useCallback(
     async (nextTenantId: string) => {
       const request = ++listRequest.current
+      const started = Date.now()
       const list = await fetchOperationsInquiries({
         tenantId: nextTenantId || undefined,
       })
@@ -70,7 +78,24 @@ export function ReviewWorkspace({ settings }: { settings: TopBarSettings }) {
         return
       }
       setError(null)
-      setRows(list.body.rows)
+      const { rows, serverTime } = list.body
+      const seen = lastList.current
+      // After a longer break the delay says nothing about the system.
+      if (serverTime && seen && started - seen.at < 3 * REFRESH_MS) {
+        const travel = (Date.now() - started) / 2
+        for (const updatedAt of answersChangedElsewhere(
+          seen.rows,
+          rows,
+          (id) => inquiryStore.get(id).draft?.updatedAt,
+        )) {
+          recordMetric(
+            'spread',
+            Date.parse(serverTime) - Date.parse(updatedAt) + travel,
+          )
+        }
+      }
+      lastList.current = { rows, at: Date.now() }
+      setRows(rows)
       setReplyMode(list.body.backlogReplyMode ?? 'live')
     },
     [locale],
@@ -102,35 +127,62 @@ export function ReviewWorkspace({ settings }: { settings: TopBarSettings }) {
     }
   }, [auth.loading, loadCatalog])
 
-  // Teammates work on the same list, so refresh when the person comes back.
+  // Teammates work on the same list, so keep it fresh while it is being looked at.
   useEffect(() => {
-    const onFocus = () => {
-      if (tenantId) {
-        void loadRows(tenantId)
+    if (!tenantId) {
+      return
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let stopped = false
+    const wait = () => {
+      clearTimeout(timer)
+      if (!stopped && document.visibilityState === 'visible') {
+        timer = setTimeout(refresh, REFRESH_MS)
       }
     }
-    window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
+    const refresh = () => {
+      void loadRows(tenantId).finally(wait)
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refresh()
+      } else {
+        clearTimeout(timer)
+      }
+    }
+    wait()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [tenantId, loadRows])
 
   // The address holds the open inquiry, so links and the back button work.
   useEffect(() => {
     let current = window.location.hash
-    const onHashChange = () => {
-      const next = window.location.hash
-      if (next === current) {
+    let leaving = false
+    const onHashChange = async () => {
+      if (leaving || window.location.hash === current) {
         return
       }
-      if (dirty.current && !window.confirm(t(locale, 'answerLeaveConfirm'))) {
-        window.history.replaceState(null, '', current || '#/')
-        return
+      if (guard.current) {
+        leaving = true
+        const saved = (await guard.current.flush?.()) ?? false
+        leaving = false
+        if (!saved && !window.confirm(t(locale, 'answerLeaveConfirm'))) {
+          window.history.replaceState(null, '', current || '#/')
+          return
+        }
       }
-      dirty.current = false
-      current = next
-      setSelectedId(inquiryIdFromHash(next))
+      measureReaction()
+      guard.current = null
+      current = window.location.hash
+      setSelectedId(inquiryIdFromHash(current))
     }
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (dirty.current) {
+      if (guard.current || inquiryStore.hasUnsentComments()) {
         event.preventDefault()
       }
     }
@@ -142,9 +194,13 @@ export function ReviewWorkspace({ settings }: { settings: TopBarSettings }) {
     }
   }, [locale])
 
-  const onDirtyChange = useCallback((next: boolean) => {
-    dirty.current = next
+  const onGuardChange = useCallback((next: LeaveGuard | null) => {
+    guard.current = next
   }, [])
+  const onChanged = useCallback(
+    () => void loadRows(tenantId),
+    [tenantId, loadRows],
+  )
 
   const counts = countStages(rows ?? [])
   const visible = filterRows(rows ?? [], filter)
@@ -161,6 +217,7 @@ export function ReviewWorkspace({ settings }: { settings: TopBarSettings }) {
           window.location.hash = '#/'
           setTenantId(next)
           setRows(null)
+          lastList.current = null
           void loadRows(next)
         }}
       >
@@ -222,8 +279,8 @@ export function ReviewWorkspace({ settings }: { settings: TopBarSettings }) {
             onBack={() => {
               window.location.hash = '#/'
             }}
-            onChanged={() => void loadRows(tenantId)}
-            onDirtyChange={onDirtyChange}
+            onChanged={onChanged}
+            onGuardChange={onGuardChange}
           />
         ) : null}
       </main>

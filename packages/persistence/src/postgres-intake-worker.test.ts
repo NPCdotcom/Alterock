@@ -312,3 +312,22 @@ test("acceptSourceEvent still works against PostgresIntakeRepository", async () 
   });
   assert.equal(result.kind, "accepted");
 });
+
+test("links for many inquiries are read in one query", async () => {
+  const { pool, repository } = await createPgMemWorker();
+  const linked = "11111111-1111-1111-1111-111111111111";
+  const unlinked = "22222222-2222-2222-2222-222222222222";
+  await pool.query(
+    `INSERT INTO external_links (
+       link_id, natural_key, inquiry_id, provider, repository, state, marker,
+       version, created_at, updated_at
+     ) VALUES (
+       '33333333-3333-3333-3333-333333333333','k','${linked}','github','o/r',
+       'creating','m',1,'2026-12-25T00:00:00.000Z','2026-12-25T00:00:00.000Z'
+     )`,
+  );
+  const links = await repository.listExternalLinksByInquiryIds([linked, unlinked]);
+  assert.deepEqual([...links.keys()], [linked]);
+  assert.equal(links.get(linked)?.state, "creating");
+  assert.equal((await repository.listExternalLinksByInquiryIds([])).size, 0);
+});

@@ -1,106 +1,65 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  fetchLatestAnswerDraft,
-  patchEditAnswerDraft,
-  postGenerateAnswerDraft,
   postReviewAnswerDraft,
   postSubmitAnswerDraft,
-  type AnswerDraftView,
 } from './answerDraftClient.ts'
-import {
-  fetchLatestAnswerReflection,
-  postReflectAnswerDraft,
-  type AnswerReflectionView,
-} from './answerReflectionClient.ts'
+import { postReflectAnswerDraft } from './answerReflectionClient.ts'
 import { AnswerSegment } from './AnswerSegment.tsx'
 import { DecisionBar } from './DecisionBar.tsx'
 import { EvidencePanel } from './EvidencePanel.tsx'
 import { Icon } from './Icon.tsx'
 import { t } from './i18n.ts'
+import { inquiryStore } from './inquiryStore.ts'
 import {
-  fetchInquiryKnowledgeSearch,
-  type KnowledgeSearchHit,
-} from './knowledgeSearchClient.ts'
-import {
-  fetchInquiryLabels,
-  postConfirmLabels,
-  type InquiryLabelsView,
-} from './labelConfirmClient.ts'
+  discardComment,
+  must,
+  refreshInquiry,
+  RequestFailed,
+  runInquiryJob,
+  sendComment,
+} from './inquirySync.ts'
+import { postConfirmLabels } from './labelConfirmClient.ts'
 import { LabelStep } from './LabelStep.tsx'
 import {
   postRetryPoisonJob,
   type OperationsInquiryRow,
 } from './operationsDashboardClient.ts'
-import {
-  fetchReviewComments,
-  postReclassifyInquiry,
-  postReopenAnswerDraft,
-  postReviewComment,
-  type ReviewCommentView,
-} from './reviewCommentClient.ts'
+import { postReopenAnswerDraft } from './reviewCommentClient.ts'
 import { ReviewComments } from './ReviewComments.tsx'
 import {
-  applySegmentTexts,
   draftIsEditable,
   formatWhen,
   numberCitations,
+  rowIsAhead,
   stageOfStatus,
 } from './reviewWorkspaceModel.ts'
 import { StageStamp } from './StageStamp.tsx'
+import { measureReaction, timeCommit } from './syncMetrics.ts'
 import type { Locale } from './uiPreferences.ts'
-
-type Loaded = {
-  inquiry: InquiryLabelsView
-  draft: AnswerDraftView | null
-  comments: ReviewCommentView[]
-  hits: KnowledgeSearchHit[]
-  reflection: AnswerReflectionView | null
-}
+import { useDraftEdits } from './useDraftEdits.ts'
+import { useInquiryEntry } from './useInquiryEntry.ts'
 
 type Notice = { tone: 'ok' | 'error'; text: string; reload?: boolean }
 
-class RequestFailed extends Error {
-  readonly status: number
-  constructor(result: { status: number; message: string }) {
-    super(result.message)
-    this.status = result.status
-  }
-}
+/** Asked before leaving; flush is null when only the person can decide to save. */
+export type LeaveGuard = { flush: (() => Promise<boolean>) | null }
 
-function must<T>(
-  result: { ok: true; body: T } | { ok: false; status: number; message: string },
-): T {
-  if (!result.ok) {
-    throw new RequestFailed(result)
+function describe(error: unknown, locale: Locale): Notice {
+  if (!(error instanceof RequestFailed) || error.status === 0) {
+    return { tone: 'error', text: t(locale, 'errNetwork'), reload: true }
   }
-  return result.body
-}
-
-async function loadInquiry(inquiryId: string): Promise<Loaded> {
-  const [labels, latest, comments] = await Promise.all([
-    fetchInquiryLabels(inquiryId),
-    fetchLatestAnswerDraft(inquiryId),
-    fetchReviewComments(inquiryId),
-  ])
-  const inquiry = must(labels)
-  const draft = !latest.ok && latest.status === 404 ? null : must(latest)
-  const [search, reflected] = await Promise.all([
-    inquiry.labelConfirmationStatus === 'confirmed'
-      ? fetchInquiryKnowledgeSearch(inquiryId)
-      : null,
-    draft?.status === 'approved'
-      ? fetchLatestAnswerReflection(draft.draftId)
-      : null,
-  ])
+  if (error.message === 'empty_text') {
+    return { tone: 'error', text: t(locale, 'answerEmptyText') }
+  }
+  if (error.status === 409) {
+    return { tone: 'error', text: t(locale, 'errStale'), reload: true }
+  }
+  if (error.status === 403) {
+    return { tone: 'error', text: t(locale, 'errForbidden') }
+  }
   return {
-    inquiry,
-    draft,
-    comments: must(comments).comments,
-    hits: search ? must(search).hits : [],
-    reflection:
-      !reflected || (!reflected.ok && reflected.status === 404)
-        ? null
-        : must(reflected),
+    tone: 'error',
+    text: t(locale, 'errGeneric', { reason: error.message }),
   }
 }
 
@@ -114,7 +73,7 @@ export function InquiryDetail({
   locale,
   onBack,
   onChanged,
-  onDirtyChange,
+  onGuardChange,
 }: {
   inquiryId: string
   row: OperationsInquiryRow | undefined
@@ -125,180 +84,158 @@ export function InquiryDetail({
   locale: Locale
   onBack: () => void
   onChanged: () => void
-  onDirtyChange: (dirty: boolean) => void
+  onGuardChange: (guard: LeaveGuard | null) => void
 }) {
-  const [data, setData] = useState<Loaded | null>(null)
-  const [title, setTitle] = useState('')
-  const [texts, setTexts] = useState<string[]>([])
+  const entry = useInquiryEntry(inquiryId)
+  const { inquiry, draft, comments, hits, reflection, outbox, job } = entry
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
-  const [generating, setGenerating] = useState(false)
   const [hot, setHot] = useState<string | null>(null)
   const alive = useRef(true)
   const section = useRef<HTMLElement>(null)
+  const labelsConfirmed = row?.labelConfirmationStatus === 'confirmed'
 
-  const describe = useCallback(
-    (error: unknown): Notice => {
-      if (!(error instanceof RequestFailed)) {
-        return { tone: 'error', text: t(locale, 'errNetwork'), reload: true }
+  const fail = useCallback(
+    (error: unknown) => {
+      if (error instanceof RequestFailed && error.status === 409) {
+        // Bring in the other person's version so the screen can say so.
+        refreshInquiry(inquiryStore, inquiryId).catch(() => undefined)
       }
-      if (error.status === 409) {
-        return { tone: 'error', text: t(locale, 'errStale'), reload: true }
-      }
-      if (error.status === 403) {
-        return { tone: 'error', text: t(locale, 'errForbidden') }
-      }
-      return {
-        tone: 'error',
-        text: t(locale, 'errGeneric', { reason: error.message }),
+      if (alive.current) {
+        setNotice(describe(error, locale))
       }
     },
-    [locale],
+    [inquiryId, locale],
   )
 
-  const showDraft = useCallback((draft: AnswerDraftView | null) => {
-    setTitle(draft?.title ?? '')
-    setTexts(draft?.segments.map((segment) => segment.text) ?? [])
-  }, [])
+  const edits = useDraftEdits({
+    inquiryId,
+    draft,
+    actor,
+    paused: busy,
+    onSaved: onChanged,
+    onError: fail,
+  })
+  const { dirty, conflict, automatic, save, discard } = edits
 
-  const reload = useCallback(async () => {
-    const next = await loadInquiry(inquiryId)
-    if (alive.current) {
-      setData(next)
-      showDraft(next.draft)
-    }
-  }, [inquiryId, showDraft])
-
+  const firstLoad = useRef({ labelsConfirmed, fail })
   useEffect(() => {
     alive.current = true
+    const { labelsConfirmed, fail } = firstLoad.current
     section.current?.focus({ preventScroll: true })
-    reload().catch((error: unknown) => {
-      if (alive.current) {
-        setNotice(describe(error))
-      }
-    })
+    refreshInquiry(inquiryStore, inquiryId, {
+      evidence: 'if-old',
+      labelsConfirmed,
+    }).catch(fail)
     return () => {
       alive.current = false
     }
-    // Loading depends on the inquiry only; a language change must not drop edits.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reload])
+  }, [inquiryId])
 
-  const draft = data?.draft ?? null
-  const editable = draftIsEditable(draft?.status)
-  const dirty =
-    draft !== null &&
-    (title !== draft.title ||
-      draft.segments.some((segment, index) => segment.text !== texts[index]))
+  // The list is checked regularly; read the rest only when it shows news.
+  useEffect(() => {
+    const known = inquiryStore.get(inquiryId)
+    if (!row || known.job || !rowIsAhead(row, known)) {
+      return
+    }
+    const before = known.draft?.updatedAt
+    refreshInquiry(inquiryStore, inquiryId, {
+      evidence:
+        row.labelConfirmationStatus !== known.inquiry?.labelConfirmationStatus,
+    })
+      .then(() => {
+        const after = inquiryStore.get(inquiryId).draft?.updatedAt
+        if (alive.current && before && after && after > before) {
+          setNotice({ tone: 'ok', text: t(locale, 'answerChangedByOther') })
+        }
+      })
+      .catch(() => undefined)
+  }, [row, inquiryId, locale])
 
   useEffect(() => {
-    onDirtyChange(dirty)
-    return () => onDirtyChange(false)
-  }, [dirty, onDirtyChange])
+    onGuardChange(
+      dirty
+        ? {
+            flush:
+              automatic && !conflict
+                ? () =>
+                    save().then(
+                      () => true,
+                      () => false,
+                    )
+                : null,
+          }
+        : null,
+    )
+    return () => onGuardChange(null)
+  }, [dirty, automatic, conflict, save, onGuardChange])
 
-  /** One action at a time; every failure becomes a message on screen. */
-  async function run(action: () => Promise<Notice | null>): Promise<boolean> {
+  /** Decisions wait for the database: the screen never claims more than it knows. */
+  async function decideNow(action: () => Promise<Notice | null>) {
+    measureReaction()
     setBusy(true)
     setNotice(null)
-    let done = false
     try {
       const next = await action()
-      done = true
       if (alive.current) {
         setNotice(next)
       }
     } catch (error) {
-      if (alive.current) {
-        setNotice(describe(error))
-      }
+      fail(error)
     }
     if (alive.current) {
       setBusy(false)
     }
     onChanged()
-    return done
   }
 
   const ok = (text: string): Notice => ({ tone: 'ok', text })
 
-  function putDraft(next: AnswerDraftView) {
-    if (alive.current) {
-      setData((current) => (current ? { ...current, draft: next } : current))
-      showDraft(next)
-    }
+  /** The version on screen, saved if needed. */
+  async function savedDraft() {
+    await save()
+    return inquiryStore.get(inquiryId).draft!
   }
 
-  /** Decisions always apply to the text on screen, so unsaved edits go first. */
-  async function saveEdits(current: AnswerDraftView): Promise<AnswerDraftView> {
-    if (!dirty) {
-      return current
-    }
-    if (texts.some((text) => !text.trim())) {
-      throw new RequestFailed({
-        status: 400,
-        message: t(locale, 'answerEmptyText'),
-      })
-    }
-    const saved = must(
-      await patchEditAnswerDraft({
-        draftId: current.draftId,
-        actor,
-        title: title.trim() || current.title,
-        segments: applySegmentTexts(current.segments, texts),
-        expectedUpdatedAt: current.updatedAt,
-      }),
-    ).draft
-    putDraft(saved)
-    return saved
+  function startJob(next: Parameters<typeof runInquiryJob>[2]) {
+    measureReaction()
+    setNotice(null)
+    void runInquiryJob(inquiryStore, inquiryId, next).then(onChanged)
   }
 
-  function generate() {
-    if (draft && !window.confirm(t(locale, 'answerRegenerateConfirm'))) {
-      return
-    }
-    setGenerating(true)
-    void run(async () => {
-      must(await postGenerateAnswerDraft({ inquiryId, actor }))
-      await reload()
-      return null
-    }).finally(() => {
-      if (alive.current) {
-        setGenerating(false)
+  function post(comment: Omit<Parameters<typeof sendComment>[2], 'state'>) {
+    measureReaction()
+    void sendComment(inquiryStore, inquiryId, comment).then((sent) => {
+      if (sent) {
+        onChanged()
       }
     })
   }
 
-  function decide(decision: 'approve' | 'reject', note?: string) {
-    if (!draft) return
-    void run(async () => {
-      const latest = await saveEdits(draft)
-      const result = must(
-        await postReviewAnswerDraft({
-          draftId: latest.draftId,
-          actor,
-          decision,
-          note,
-          expectedUpdatedAt: latest.updatedAt,
-        }),
-      )
-      putDraft(result.draft)
-      return result.knowledge?.status === 'failed'
-        ? {
-            tone: 'error',
-            text: t(locale, 'draftKnowledgeFailed', {
-              reason: result.knowledge.message ?? '',
-            }),
-          }
-        : null
+  function reload() {
+    discard()
+    inquiryStore.setLocal(inquiryId, { jobError: undefined })
+    void decideNow(async () => {
+      await refreshInquiry(inquiryStore, inquiryId, { evidence: true })
+      return null
     })
   }
 
+  const editable = draftIsEditable(draft?.status)
   const numbers = numberCitations(draft?.segments ?? [])
-  const stage = stageOfStatus(draft?.status)
-  const inquiry = data?.inquiry
-  const confirmed = inquiry?.labelConfirmationStatus === 'confirmed'
-  const failedJobs = row?.jobs.filter((job) => job.state === 'poison') ?? []
+  const stage = stageOfStatus(
+    draft === undefined ? row?.answer?.status : draft?.status,
+  )
+  const confirmed = inquiry
+    ? inquiry.labelConfirmationStatus === 'confirmed'
+    : labelsConfirmed
+  const failedJobs = row?.jobs.filter((item) => item.state === 'poison') ?? []
   const hover = { hot, setHot }
+  const shownNotice: Notice | null = conflict
+    ? { tone: 'error', text: t(locale, 'errStaleEdits'), reload: true }
+    : entry.jobError
+      ? describe(entry.jobError, locale)
+      : notice
 
   return (
     <section
@@ -306,7 +243,7 @@ export function InquiryDetail({
       tabIndex={-1}
       className={`detail stage-${stage}`}
       aria-label={inquiry?.title ?? row?.title ?? t(locale, 'detailLoading')}
-      aria-busy={busy || !data}
+      aria-busy={busy || !inquiry}
     >
       <div className="detail__scroll">
         <div className="detail__main">
@@ -331,23 +268,19 @@ export function InquiryDetail({
             </span>
           </header>
 
-          {notice ? (
+          {shownNotice ? (
             <div
-              className={`notice notice--${notice.tone}`}
-              role={notice.tone === 'error' ? 'alert' : 'status'}
+              className={`notice notice--${shownNotice.tone}`}
+              role={shownNotice.tone === 'error' ? 'alert' : 'status'}
             >
-              <Icon name={notice.tone === 'error' ? 'alert' : 'ok'} />
-              <span>{notice.text}</span>
-              {notice.reload ? (
+              <Icon name={shownNotice.tone === 'error' ? 'alert' : 'ok'} />
+              <span>{shownNotice.text}</span>
+              {shownNotice.reload ? (
                 <button
                   type="button"
                   className="button button--plain"
-                  onClick={() => {
-                    void run(async () => {
-                      await reload()
-                      return null
-                    })
-                  }}
+                  disabled={busy}
+                  onClick={reload}
                 >
                   {t(locale, 'errReload')}
                 </button>
@@ -364,9 +297,11 @@ export function InquiryDetail({
                 className="button button--plain"
                 disabled={busy}
                 onClick={() => {
-                  void run(async () => {
-                    for (const job of failedJobs) {
-                      must(await postRetryPoisonJob({ jobId: job.jobId, actor }))
+                  void decideNow(async () => {
+                    for (const item of failedJobs) {
+                      must(
+                        await postRetryPoisonJob({ jobId: item.jobId, actor }),
+                      )
                     }
                     return null
                   })
@@ -377,218 +312,234 @@ export function InquiryDetail({
             </div>
           ) : null}
 
-          {!data || !inquiry ? (
-            notice ? null : (
-              <p className="quiet">{t(locale, 'detailLoading')}</p>
-            )
-          ) : (
-            <>
-              <div className="bubble bubble--ask">
-                <h2>{inquiry.title}</h2>
-                <p className="bubble__body">
-                  {inquiry.body.trim() || t(locale, 'reviewQuestionEmpty')}
-                </p>
-                {confirmed && inquiry.labels.length > 0 ? (
-                  <p className="tags">
-                    {inquiry.labels.map((label) => (
-                      <span key={label.labelId}>{label.labelKey}</span>
-                    ))}
+          <div className="bubble bubble--ask">
+            <h2>{inquiry?.title ?? row?.title ?? t(locale, 'detailLoading')}</h2>
+            <p className="bubble__body">
+              {inquiry
+                ? inquiry.body.trim() || t(locale, 'reviewQuestionEmpty')
+                : t(locale, 'detailLoading')}
+            </p>
+            {inquiry && confirmed && inquiry.labels.length > 0 ? (
+              <p className="tags">
+                {inquiry.labels.map((label) => (
+                  <span key={label.labelId}>{label.labelKey}</span>
+                ))}
+              </p>
+            ) : null}
+          </div>
+
+          {inquiry && !confirmed ? (
+            <LabelStep
+              key={inquiry.labels.map((label) => label.labelId).join()}
+              inquiry={inquiry}
+              working={job === 'reclassify'}
+              busy={busy || job !== undefined}
+              locale={locale}
+              onConfirm={(labels) => {
+                void decideNow(async () => {
+                  must(
+                    await timeCommit(() =>
+                      postConfirmLabels({ inquiryId, actor, labels }),
+                    ),
+                  )
+                  await refreshInquiry(inquiryStore, inquiryId, {
+                    evidence: true,
+                    labelsConfirmed: true,
+                  })
+                  return null
+                })
+              }}
+              onReclassify={() => startJob({ kind: 'reclassify' })}
+            />
+          ) : null}
+
+          <div className="bubble bubble--answer">
+            <div className="bubble__head">
+              <span className="bubble__by">
+                <Icon name="spark" />
+                {t(locale, 'answerTitle')}
+              </span>
+              <StageStamp stage={stage} locale={locale} />
+            </div>
+            {job === 'generate' ? (
+              <p className="quiet" role="status">
+                {t(locale, 'answerGenerating')}
+              </p>
+            ) : draft ? (
+              <>
+                <input
+                  className="answer-title"
+                  value={edits.title}
+                  readOnly={!editable || busy}
+                  aria-label={t(locale, 'draftTitleField')}
+                  onChange={(event) =>
+                    edits.change({ title: event.target.value })
+                  }
+                />
+                <div className="answer-text">
+                  {draft.segments.map((segment, index) => (
+                    <AnswerSegment
+                      key={segment.segmentId}
+                      segment={segment}
+                      text={edits.texts[index] ?? segment.text}
+                      numbers={numbers}
+                      editable={editable && !busy}
+                      hover={hover}
+                      locale={locale}
+                      onChange={(text) =>
+                        edits.change({
+                          texts: edits.texts.map((old, i) =>
+                            i === index ? text : old,
+                          ),
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+                {draft.status === 'rejected' && draft.decisionNote ? (
+                  <p className="decision-note">
+                    <b>{t(locale, 'decidedNote')}</b>
+                    {draft.decisionNote}
                   </p>
                 ) : null}
-              </div>
-
-              {!confirmed ? (
-                <LabelStep
-                  key={inquiry.labels.map((label) => label.labelId).join()}
-                  inquiry={inquiry}
-                  busy={busy}
-                  locale={locale}
-                  onConfirm={(labels) => {
-                    void run(async () => {
-                      must(await postConfirmLabels({ inquiryId, actor, labels }))
-                      await reload()
-                      return null
-                    })
-                  }}
-                  onReclassify={() => {
-                    void run(async () => {
-                      must(await postReclassifyInquiry(inquiryId))
-                      await reload()
-                      return ok(t(locale, 'labelsChanged'))
-                    })
-                  }}
-                />
-              ) : null}
-
-              <div className="bubble bubble--answer">
-                <div className="bubble__head">
-                  <span className="bubble__by">
-                    <Icon name="spark" />
-                    {t(locale, 'answerTitle')}
+                {editable ? (
+                  <span className="bubble__pen">
+                    <Icon name="pen" />
                   </span>
-                  <StageStamp stage={stage} locale={locale} />
-                </div>
-                {generating ? (
-                  <p className="quiet" role="status">
-                    {t(locale, 'answerGenerating')}
-                  </p>
-                ) : draft ? (
-                  <>
-                    <input
-                      className="answer-title"
-                      value={title}
-                      readOnly={!editable || busy}
-                      aria-label={t(locale, 'draftTitleField')}
-                      onChange={(event) => setTitle(event.target.value)}
-                    />
-                    <div className="answer-text">
-                      {draft.segments.map((segment, index) => (
-                        <AnswerSegment
-                          key={segment.segmentId}
-                          segment={segment}
-                          text={texts[index] ?? segment.text}
-                          numbers={numbers}
-                          editable={editable && !busy}
-                          hover={hover}
-                          locale={locale}
-                          onChange={(text) =>
-                            setTexts((current) =>
-                              current.map((old, i) => (i === index ? text : old)),
-                            )
-                          }
-                        />
-                      ))}
-                    </div>
-                    {draft.status === 'rejected' && draft.decisionNote ? (
-                      <p className="decision-note">
-                        <b>{t(locale, 'decidedNote')}</b>
-                        {draft.decisionNote}
-                      </p>
-                    ) : null}
-                    {editable ? (
-                      <span className="bubble__pen">
-                        <Icon name="pen" />
-                      </span>
-                    ) : null}
-                  </>
-                ) : (
-                  <div className="answer-empty">
-                    <p className="quiet">
-                      {t(
-                        locale,
-                        confirmed ? 'prepNoAnswer' : 'answerNeedLabels',
-                      )}
-                    </p>
-                    {confirmed ? (
-                      <button
-                        type="button"
-                        className="button button--primary"
-                        disabled={busy}
-                        onClick={generate}
-                      >
-                        <Icon name="spark" />
-                        {t(locale, 'answerGenerate')}
-                      </button>
-                    ) : null}
-                  </div>
-                )}
+                ) : null}
+              </>
+            ) : draft === undefined ? (
+              <p className="quiet">
+                {row?.answer?.excerpt || t(locale, 'detailLoading')}
+              </p>
+            ) : (
+              <div className="answer-empty">
+                <p className="quiet">
+                  {t(locale, confirmed ? 'prepNoAnswer' : 'answerNeedLabels')}
+                </p>
+                {confirmed ? (
+                  <button
+                    type="button"
+                    className="button button--primary"
+                    disabled={busy || job !== undefined}
+                    onClick={() => startJob({ kind: 'generate', actor })}
+                  >
+                    <Icon name="spark" />
+                    {t(locale, 'answerGenerate')}
+                  </button>
+                ) : null}
               </div>
+            )}
+          </div>
 
-              <ReviewComments
-                comments={data.comments}
-                actor={actor}
-                canPost={draft !== null}
-                busy={busy}
-                locale={locale}
-                onPost={(input) =>
-                  run(async () => {
-                    const comment = must(
-                      await postReviewComment({
-                        ...input,
-                        draftId: draft!.draftId,
-                        actor,
-                      }),
-                    )
-                    if (alive.current) {
-                      setData((current) =>
-                        current
-                          ? {
-                              ...current,
-                              comments: [...current.comments, comment],
-                            }
-                          : current,
-                      )
-                    }
-                    return null
-                  })
-                }
-              />
-            </>
-          )}
-        </div>
-        {data ? (
-          <EvidencePanel
-            hits={data.hits}
-            numbers={numbers}
-            labelsConfirmed={confirmed}
-            hover={hover}
+          <ReviewComments
+            comments={comments}
+            outbox={outbox}
+            actor={actor}
+            draftId={draft?.draftId}
             locale={locale}
+            onPost={post}
+            onDiscard={(commentId) =>
+              discardComment(inquiryStore, inquiryId, commentId)
+            }
           />
-        ) : null}
+        </div>
+        <EvidencePanel
+          hits={hits}
+          numbers={numbers}
+          labelsConfirmed={confirmed}
+          hover={hover}
+          locale={locale}
+        />
       </div>
 
-      {data && draft && !generating ? (
+      {draft && job !== 'generate' ? (
         <DecisionBar
           key={draft.status}
           draft={draft}
-          reflection={data.reflection}
-          issueKey={data.inquiry.issueKey}
+          reflection={reflection}
+          issueKey={inquiry?.issueKey ?? row?.issueKey ?? ''}
           actor={actor}
           canApprove={canApprove}
           replyMode={replyMode}
           dirty={dirty}
+          conflict={conflict}
+          manualSave={!automatic || edits.saveState === 'failed'}
+          saveState={edits.saveState}
           busy={busy}
           locale={locale}
           onSave={() => {
-            void run(async () => {
-              await saveEdits(draft)
-              return ok(t(locale, 'answerSaved'))
+            void decideNow(async () => {
+              await save()
+              return null
             })
           }}
-          onRegenerate={generate}
+          onRegenerate={() => {
+            if (window.confirm(t(locale, 'answerRegenerateConfirm'))) {
+              discard()
+              startJob({ kind: 'generate', actor })
+            }
+          }}
           onSubmit={() => {
-            void run(async () => {
-              const latest = await saveEdits(draft)
-              putDraft(
-                must(
-                  await postSubmitAnswerDraft({
-                    draftId: latest.draftId,
-                    actor,
-                  }),
-                ).draft,
+            void decideNow(async () => {
+              const latest = await savedDraft()
+              const result = must(
+                await timeCommit(() =>
+                  postSubmitAnswerDraft({ draftId: latest.draftId, actor }),
+                ),
               )
+              inquiryStore.commit(inquiryId, { draft: result.draft })
               return ok(t(locale, 'answerSubmitted'))
             })
           }}
-          onDecide={decide}
+          onDecide={(decision, note) => {
+            void decideNow(async () => {
+              const latest = await savedDraft()
+              const result = must(
+                await timeCommit(() =>
+                  postReviewAnswerDraft({
+                    draftId: latest.draftId,
+                    actor,
+                    decision,
+                    note,
+                    expectedUpdatedAt: latest.updatedAt,
+                  }),
+                ),
+              )
+              inquiryStore.commit(inquiryId, {
+                draft: result.draft,
+                reflection: null,
+              })
+              return result.knowledge?.status === 'failed'
+                ? {
+                    tone: 'error',
+                    text: t(locale, 'draftKnowledgeFailed', {
+                      reason: result.knowledge.message ?? '',
+                    }),
+                  }
+                : null
+            })
+          }}
           onUndo={() => {
-            void run(async () => {
-              must(await postReopenAnswerDraft({ draftId: draft.draftId, actor }))
-              await reload()
+            void decideNow(async () => {
+              const result = must(
+                await timeCommit(() =>
+                  postReopenAnswerDraft({ draftId: draft.draftId, actor }),
+                ),
+              )
+              inquiryStore.commit(inquiryId, { draft: result.draft })
               return ok(t(locale, 'undone'))
             })
           }}
           onReply={() => {
-            void run(async () => {
-              const { reflection } = must(
-                await postReflectAnswerDraft({ draftId: draft.draftId, actor }),
+            void decideNow(async () => {
+              const result = must(
+                await timeCommit(() =>
+                  postReflectAnswerDraft({ draftId: draft.draftId, actor }),
+                ),
               )
-              if (alive.current) {
-                setData((current) =>
-                  current ? { ...current, reflection } : current,
-                )
-              }
-              return reflection.status === 'failed'
+              inquiryStore.commit(inquiryId, { reflection: result.reflection })
+              return result.reflection.status === 'failed'
                 ? { tone: 'error', text: t(locale, 'replyFailed') }
                 : null
             })

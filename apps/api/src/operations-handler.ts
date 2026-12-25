@@ -108,6 +108,7 @@ export async function handleListOperationsInquiries(
       focus,
       rows: result.rows.map(toRowView),
       backlogReplyMode: deps.backlogReplyMode,
+      serverTime: new Date().toISOString(),
     }),
   };
 }

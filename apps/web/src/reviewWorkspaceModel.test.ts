@@ -10,6 +10,7 @@ import {
   draftCanSubmit,
   draftIsEditable,
   actorInitial,
+  answersChangedElsewhere,
   countStages,
   filterRows,
   formatWhen,
@@ -17,6 +18,7 @@ import {
   inquiryIdFromHash,
   numberCitations,
   prepStepOf,
+  rowIsAhead,
   safeHttpUrl,
   splitEvidence,
 } from './reviewWorkspaceModel.ts'
@@ -149,4 +151,30 @@ test('names, dates and addresses', () => {
   assert.equal(inquiryIdFromHash(inquiryHash('a/b')), 'a/b')
   assert.equal(inquiryIdFromHash('#/'), null)
   assert.equal(inquiryIdFromHash('#/inquiries/%E0%A4%A'), null)
+})
+
+const at = (updatedAt: string) => ({ ...answer('draft'), updatedAt })
+
+test('the open inquiry is read again only when the list has news', () => {
+  const draft = { updatedAt: '2026-12-25T01:00:00.000Z' } as never
+  const known = { outbox: [], draft, comments: [] }
+  assert.equal(rowIsAhead(row('a', { answer: at('2026-12-25T01:00:00.000Z') }), known), false)
+  assert.equal(rowIsAhead(row('a', { answer: at('2026-12-25T00:59:00.000Z') }), known), false)
+  assert.equal(rowIsAhead(row('a', { answer: at('2026-12-25T01:00:01.000Z') }), known), true)
+  assert.equal(rowIsAhead(row('a', { commentCount: 1 }), known), true)
+  assert.equal(rowIsAhead(row('a', { commentCount: 1 }), { outbox: [] }), false)
+})
+
+test('update delay counts only changes made by others', () => {
+  const before = [row('a', { answer: at('1') }), row('b', { answer: at('1') }), row('c')]
+  const after = [
+    row('a', { answer: at('2') }),
+    row('b', { answer: at('3') }),
+    row('c'),
+    row('new', { answer: at('9') }),
+  ]
+  assert.deepEqual(
+    answersChangedElsewhere(before, after, (id) => (id === 'b' ? '3' : undefined)),
+    ['2'],
+  )
 })

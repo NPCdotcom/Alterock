@@ -3,7 +3,8 @@ import {
   type IntakeRepository,
   type IntakeWorkerRepository,
 } from "@alterock/domain";
-import { Pool } from "pg";
+import type { Pool } from "pg";
+import { getSharedPool } from "./shared-pool.js";
 import { applyIntakeMigrations } from "./migrate-intake-schema.js";
 import { PostgresIntakeRepository } from "./postgres-intake-repository.js";
 
@@ -33,7 +34,7 @@ export async function createIntakeRepository(input?: {
     };
   }
 
-  const pool = new Pool({ connectionString: databaseUrl });
+  const pool = getSharedPool(databaseUrl);
   await applyIntakeMigrations(pool);
   return {
     mode: "postgres",

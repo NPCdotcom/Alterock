@@ -1011,3 +1011,39 @@ time {
     min-width: 0;
   }
 }
+
+.comments .is-sending .comments__body {
+  color: var(--sub);
+}
+.comments__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--warn);
+  font-size: 14px;
+}
+.metrics {
+  margin: 24px 0;
+}
+.metrics h2 {
+  font-size: 18px;
+}
+.metrics table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.metrics :is(th, td) {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.metrics :is(th, td):first-child {
+  text-align: left;
+}
+.metrics .is-over {
+  color: var(--warn);
+  font-weight: 700;
+}

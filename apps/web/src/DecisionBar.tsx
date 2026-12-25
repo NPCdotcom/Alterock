@@ -6,6 +6,7 @@ import { Icon } from './Icon.tsx'
 import { t } from './i18n.ts'
 import { actorName, formatWhen } from './reviewWorkspaceModel.ts'
 import type { Locale } from './uiPreferences.ts'
+import type { SaveState } from './useDraftEdits.ts'
 
 export function DecisionBar({
   draft,
@@ -15,6 +16,9 @@ export function DecisionBar({
   canApprove,
   replyMode,
   dirty,
+  conflict,
+  manualSave,
+  saveState,
   busy,
   locale,
   onSave,
@@ -25,12 +29,17 @@ export function DecisionBar({
   onReply,
 }: {
   draft: AnswerDraftView
-  reflection: AnswerReflectionView | null
+  /** Undefined until it is known whether a reply was sent. */
+  reflection: AnswerReflectionView | null | undefined
   issueKey: string
   actor: string
   canApprove: boolean
   replyMode: 'mock' | 'live'
   dirty: boolean
+  conflict: boolean
+  /** Saving waits for the person: declined answers, or a failed autosave. */
+  manualSave: boolean
+  saveState: SaveState
   busy: boolean
   locale: Locale
   onSave: () => void
@@ -44,6 +53,7 @@ export function DecisionBar({
   const [note, setNote] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const { status } = draft
+  const editable = status !== 'approved'
   const decided = status === 'approved' || status === 'rejected'
   const mine = draft.decidedBy === actor
   const replied = reflection?.status === 'succeeded'
@@ -90,7 +100,7 @@ export function DecisionBar({
                 </time>
               </span>
             ) : null}
-            {decided && mine && !reflection ? (
+            {decided && mine && reflection === null ? (
               <button
                 type="button"
                 className="button button--plain"
@@ -101,7 +111,11 @@ export function DecisionBar({
                 {t(locale, 'undo')}
               </button>
             ) : null}
-            {dirty ? (
+            {busy ? (
+              <span className="quiet" role="status">
+                {t(locale, 'working')}
+              </span>
+            ) : dirty && manualSave && !conflict ? (
               <button
                 type="button"
                 className="button button--plain bar__save"
@@ -111,6 +125,10 @@ export function DecisionBar({
               >
                 {t(locale, 'answerSave')}
               </button>
+            ) : editable && !conflict && (dirty || saveState === 'saved') ? (
+              <span className="quiet" role="status">
+                {t(locale, dirty ? 'answerSaving' : 'answerSaved')}
+              </span>
             ) : null}
             {status === 'in_review' && !canApprove ? (
               <span className="quiet">{t(locale, 'decideNeedApprover')}</span>
@@ -130,7 +148,7 @@ export function DecisionBar({
               <button
                 type="button"
                 className="button button--primary"
-                disabled={busy}
+                disabled={busy || conflict}
                 onClick={onSubmit}
               >
                 {t(locale, 'answerSubmit')}
@@ -142,7 +160,7 @@ export function DecisionBar({
               <button
                 type="button"
                 className="button button--no"
-                disabled={busy}
+                disabled={busy || conflict}
                 onClick={() => setDeclining(true)}
               >
                 <Icon name="x" />
@@ -151,7 +169,7 @@ export function DecisionBar({
               <button
                 type="button"
                 className="button button--yes"
-                disabled={busy || !canApprove}
+                disabled={busy || conflict || !canApprove}
                 onClick={() => onDecide('approve')}
               >
                 <Icon name="check" />
@@ -161,7 +179,7 @@ export function DecisionBar({
           ) : null}
           {status === 'approved' ? (
             <>
-              {replied ? (
+              {reflection === undefined ? null : replied ? (
                 <span className="bar__replied">
                   <Icon name={repliedToMock ? 'alert' : 'ok'} />
                   {t(locale, repliedToMock ? 'replyDoneTest' : 'replyDone')}

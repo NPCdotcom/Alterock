@@ -10,6 +10,7 @@ import { LabelConfirmPanel } from './LabelConfirmPanel.tsx'
 import { LocaleProvider } from './LocaleContext.tsx'
 import { OperationsDashboardPanel } from './OperationsDashboardPanel.tsx'
 import { ReviewWorkspace } from './ReviewWorkspace.tsx'
+import { SyncMetricsPanel } from './SyncMetricsPanel.tsx'
 import { TopBar, type TopBarSettings } from './TopBar.tsx'
 import {
   applyDebugMode,
@@ -70,6 +71,7 @@ function App() {
                     <li>{t(locale, 'mode')}</li>
                   </ul>
                 </aside>
+                <SyncMetricsPanel locale={locale} />
                 <OperationsDashboardPanel />
                 <LabelConfirmPanel />
                 <AnswerDraftPanel />

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Avatar } from './Avatar.tsx'
 import { Icon } from './Icon.tsx'
 import { t } from './i18n.ts'
+import type { OutgoingComment } from './inquiryStore.ts'
 import type { ReviewCommentView, ReviewVerdict } from './reviewCommentClient.ts'
 import { actorName, formatWhen } from './reviewWorkspaceModel.ts'
 import type { Locale } from './uiPreferences.ts'
@@ -13,34 +14,46 @@ const VERDICTS = [
 
 export function ReviewComments({
   comments,
+  outbox,
   actor,
-  canPost,
-  busy,
+  draftId,
   locale,
   onPost,
+  onDiscard,
 }: {
-  comments: ReviewCommentView[]
+  comments: ReviewCommentView[] | undefined
+  outbox: OutgoingComment[]
   actor: string
-  canPost: boolean
-  busy: boolean
+  draftId: string | undefined
   locale: Locale
-  onPost: (input: {
-    commentId: string
-    body: string
-    verdict?: ReviewVerdict
-  }) => Promise<boolean>
+  onPost: (comment: Omit<OutgoingComment, 'state'>) => void
+  onDiscard: (commentId: string) => void
 }) {
   const [body, setBody] = useState('')
   const [verdict, setVerdict] = useState<ReviewVerdict | undefined>()
-  // Kept until the post succeeds, so pressing send again cannot post twice.
-  const [commentId, setCommentId] = useState(() => crypto.randomUUID())
+  const canPost = draftId !== undefined && comments !== undefined
+  const saved = new Set(comments?.map((comment) => comment.commentId))
+  const items: (ReviewCommentView & Partial<OutgoingComment>)[] = [
+    ...(comments ?? []),
+    ...outbox
+      .filter((comment) => !saved.has(comment.commentId))
+      .map((comment) => ({ ...comment, inquiryId: '' })),
+  ]
 
-  async function send() {
-    if (await onPost({ commentId, body: body.trim(), verdict })) {
-      setBody('')
-      setVerdict(undefined)
-      setCommentId(crypto.randomUUID())
+  function send() {
+    if (!draftId) {
+      return
     }
+    onPost({
+      commentId: crypto.randomUUID(),
+      draftId,
+      actor,
+      body: body.trim(),
+      verdict,
+      createdAt: new Date().toISOString(),
+    })
+    setBody('')
+    setVerdict(undefined)
   }
 
   return (
@@ -50,8 +63,11 @@ export function ReviewComments({
         {t(locale, 'commentsTitle')}
       </h3>
       <ul className="comments">
-        {comments.map((comment) => (
-          <li key={comment.commentId}>
+        {items.map((comment) => (
+          <li
+            key={comment.commentId}
+            className={comment.state ? `is-${comment.state}` : undefined}
+          >
             <Avatar actor={comment.actor} mine={comment.actor === actor} />
             <div className="comments__say">
               <p className="comments__who">
@@ -76,6 +92,34 @@ export function ReviewComments({
               {comment.body ? (
                 <p className="comments__body">{comment.body}</p>
               ) : null}
+              {comment.state === 'sending' ? (
+                <p className="quiet" role="status">
+                  {t(locale, 'commentSending')}
+                </p>
+              ) : null}
+              {comment.state === 'failed' ? (
+                <p className="comments__failed" role="alert">
+                  {t(locale, 'commentFailed')}
+                  <button
+                    type="button"
+                    className="button button--plain"
+                    onClick={() => {
+                      const { commentId, draftId, actor, body, verdict, createdAt } =
+                        comment
+                      onPost({ commentId, draftId, actor, body, verdict, createdAt })
+                    }}
+                  >
+                    {t(locale, 'commentResend')}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--plain"
+                    onClick={() => onDiscard(comment.commentId)}
+                  >
+                    {t(locale, 'commentDiscard')}
+                  </button>
+                </p>
+              ) : null}
             </div>
           </li>
         ))}
@@ -86,7 +130,7 @@ export function ReviewComments({
               className="comments__say"
               onSubmit={(event) => {
                 event.preventDefault()
-                void send()
+                send()
               }}
             >
               <div className="grow grow--box" data-value={body}>
@@ -117,7 +161,7 @@ export function ReviewComments({
                 <button
                   type="submit"
                   className="send"
-                  disabled={busy || (!body.trim() && !verdict)}
+                  disabled={!body.trim() && !verdict}
                   title={t(locale, 'commentSend')}
                   aria-label={t(locale, 'commentSend')}
                 >
@@ -128,9 +172,16 @@ export function ReviewComments({
           </li>
         ) : null}
       </ul>
-      {comments.length === 0 ? (
+      {items.length === 0 ? (
         <p className="quiet">
-          {t(locale, canPost ? 'commentNone' : 'commentNeedAnswer')}
+          {t(
+            locale,
+            comments === undefined
+              ? 'detailLoading'
+              : canPost
+                ? 'commentNone'
+                : 'commentNeedAnswer',
+          )}
         </p>
       ) : null}
     </section>
