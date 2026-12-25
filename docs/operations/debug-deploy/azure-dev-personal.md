@@ -4,7 +4,7 @@ kind: operations
 status: agreed
 agreed_at: "2026-12-10"
 owner: project-team
-updated: 2026-12-17
+updated: 2026-12-25
 sources:
   - ./phase0-roadmap.md
   - ./account-boundaries.md
@@ -55,7 +55,7 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
 | Resource Group | `rg-alterock-dev` |
 | Key Vault | `kv-alterock-dev`（グローバル一意のため suffix 可） |
 | Storage (queue) | `stalterockdev`（小文字英数のみ） |
-| Function App (api) | `func-alterock-api-dev` |
+| Function App (api) | `func-alterock-api-jw-dev`（`func-alterock-api-dev` は切り戻し用の旧 API） |
 | Function App (worker) | `func-alterock-worker2-dev`（`func-alterock-worker-dev` は orphan） |
 | Static Web App | `swa-alterock-web-dev` |
 | PostgreSQL Flexible | `psql-alterock-dev` |
@@ -70,8 +70,8 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
 | Queues | `alterock-classify` · `alterock-fetch-canonical-issue` · `alterock-ensure-github-link` | (storage) | Succeeded |
 | Static Web App | `swa-alterock-web-dev` | eastasia | Standard · linked → API |
 | SWA URL | `https://brave-pond-074176f00.3.azurestaticapps.net` | | UI + `/api/*` proxy |
-| Function Plan (API) | `EastUSLinuxDynamicPlan` | eastus | Y1（Linux Consumption · **1 app / plan**） |
-| Function API | `func-alterock-api-dev` | eastus · Node 22 | Running · health 200 |
+| Function API | `func-alterock-api-jw-dev` | japanwest · Node 22 · Y1 | Running · SWA linked（2026-12-25〜） |
+| 旧 Function API | `func-alterock-api-dev`（plan `EastUSLinuxDynamicPlan`） | eastus · Node 22 · Y1 | Running · 未接続（切り戻し用） |
 | Function Plan (Worker) | `WestUS2LinuxDynamicPlan` | westus2 | Y1 |
 | Function Worker | `func-alterock-worker2-dev` | westus2 · Node 22 | Running · timers/queues indexed |
 | Orphans（要掃除） | `func-alterock-worker-dev` · `func-alterock-wk-dev` | eastus | plan 共有破損 · delete 失敗中 |
@@ -79,7 +79,11 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
 
 ### Deploy note
 
-- Japan East **Y1 quota = 0** → Functions は eastus / westus2
+- Japan East **Y1 quota = 0** → API は japanwest（上限 1）、worker は westus2
+- API の接続先を変えるとき（2026-12-25 の実績）:
+  - `az staticwebapp functions unlink` はこの接続に使えない（CLI 2.94.1 で IndexError）。ARM の `staticSites/linkedBackends` を DELETE → PUT する
+  - つなぐと API の未ログイン時の動作が `RedirectToLoginPage` に変わり、`/api/*` が 500 になった。直後に `Return401` へ戻し、API を再起動する
+  - 外せたことを確認してから次へ進む。だめなら同じ手順で旧 API に戻す
 - Linux Y1 Dynamic は **plan あたり 1 Function App**。API と worker を同一 plan に載せると ServerFarm 解決が壊れる
 - SWA Free は BYO Functions link 不可 → **Standard** に上げて API を link
 - Functions パッケージは esbuild **CJS**（ESM だと indexing 0 件になりうる）· `WEBSITE_RUN_FROM_PACKAGE`
