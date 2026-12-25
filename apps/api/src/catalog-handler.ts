@@ -44,8 +44,10 @@ export async function handleGetCatalog(
     now: deps.now,
   });
 
+  // Everything below answers from this one read; each read is a slow round trip.
+  const loaded = { getCatalog: async () => ensured.catalog };
   const scope = await resolveCatalogScope({
-    repository: deps.catalog,
+    repository: loaded,
     tenantId: deps.defaultTenantId,
   });
   if (scope.kind === "rejected") {
@@ -62,7 +64,7 @@ export async function handleGetCatalog(
   const filterTenantId = query?.tenantId?.trim() || undefined;
   if (filterTenantId) {
     const filtered = await resolveCatalogScope({
-      repository: deps.catalog,
+      repository: loaded,
       tenantId: filterTenantId,
     });
     if (filtered.kind === "rejected") {
@@ -77,9 +79,9 @@ export async function handleGetCatalog(
     }
   }
 
-  const tenants = await listCatalogTenants({ repository: deps.catalog });
+  const tenants = await listCatalogTenants({ repository: loaded });
   const products = await listCatalogProducts({
-    repository: deps.catalog,
+    repository: loaded,
     tenantId: filterTenantId,
   });
   const backlogProjectAllows = ensured.catalog.backlogProjectAllows.filter(

@@ -239,24 +239,27 @@ export class PostgresLabelDocumentRepository implements LabelDocumentRepository 
   async saveReferenceAnswers(
     input: Parameters<LabelDocumentRepository["saveReferenceAnswers"]>[0],
   ) {
-    for (const { inquiryId, answer } of input.answers) {
-      await this.pool.query(
-        `INSERT INTO reference_answers (
-           inquiry_id, tenant_id, home_id, answer, saved_by, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6::timestamptz)
-         ON CONFLICT (inquiry_id) DO UPDATE
-         SET answer = EXCLUDED.answer, saved_by = EXCLUDED.saved_by,
-             updated_at = EXCLUDED.updated_at`,
-        [
-          inquiryId,
-          input.home.tenantId,
-          input.home.homeId,
-          answer,
-          input.actor,
-          input.now,
-        ],
-      );
-    }
+    // One statement may not update the same row twice, so the last answer wins here.
+    const answers = new Map(
+      input.answers.map(({ inquiryId, answer }) => [inquiryId, answer]),
+    );
+    if (answers.size === 0) return;
+    const { tenantId, homeId } = input.home;
+    const params: unknown[] = [tenantId, homeId, input.actor, input.now];
+    const p = (value: unknown) => `$${params.push(value)}`;
+    const rows = [...answers].map(
+      ([inquiryId, answer]) =>
+        `(${p(inquiryId)}, $1, $2, ${p(answer)}, $3, $4::timestamptz)`,
+    );
+    await this.pool.query(
+      `INSERT INTO reference_answers (
+         inquiry_id, tenant_id, home_id, answer, saved_by, updated_at
+       ) VALUES ${rows.join(",")}
+       ON CONFLICT (inquiry_id) DO UPDATE
+       SET answer = EXCLUDED.answer, saved_by = EXCLUDED.saved_by,
+           updated_at = EXCLUDED.updated_at`,
+      params,
+    );
   }
 
   async listReferenceAnswers(home: TaxonomyHomeKey): Promise<ReferenceAnswer[]> {
