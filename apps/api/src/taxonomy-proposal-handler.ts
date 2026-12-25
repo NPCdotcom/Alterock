@@ -16,6 +16,7 @@ import {
   listHomeInquiries,
   type DecideTaxonomyProposalResult,
   type IntakeWorkerRepository,
+  type LabelDocumentRepository,
   type TaxonomyHomeKey,
   type TaxonomyProposalRecord,
   type TaxonomyProposalRepository,
@@ -29,6 +30,7 @@ export type TaxonomyProposalDeps = {
   proposals: TaxonomyProposalRepository;
   inquiries: IntakeWorkerRepository;
   catalog: TenantProductCatalogRepository;
+  labelDocuments: LabelDocumentRepository;
   defaultTenantId: string;
   companyGithubRepository: string;
   now?: string;
@@ -204,6 +206,7 @@ export async function handleImportInquiries(
     items: parsed.data.items,
     actor,
     repository: deps.inquiries,
+    answers: deps.labelDocuments,
     now: deps.now,
   });
   return { status: 200, body: ImportInquiriesResponseSchema.parse(result) };

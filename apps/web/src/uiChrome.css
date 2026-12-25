@@ -186,3 +186,35 @@
 .label-change summary {
   cursor: pointer;
 }
+
+.label-change--wide .field {
+  max-width: none;
+}
+
+.label-change--wide blockquote {
+  margin: 0.2rem 0 0.6rem;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+/* The review page hides the marker; here nothing else shows it can open. */
+.panel summary::before {
+  content: '▸ ';
+}
+
+.panel details[open] > summary::before {
+  content: '▾ ';
+}
+
+.published-body {
+  white-space: pre-line;
+}
+
+.check-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}

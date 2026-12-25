@@ -119,6 +119,7 @@ export type {
 } from "./migrate-audit-schema.js";
 export { AUDIT_SCHEMA_SQL } from "./audit-schema.js";
 export { PostgresAuditRepository } from "./postgres-audit-repository.js";
+export { createLabelDocumentRepository } from "./create-label-document-repository.js";
 export { createAuditRepository } from "./create-audit-repository.js";
 export type {
   AuditRepositoryMode,

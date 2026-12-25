@@ -413,3 +413,40 @@ export {
   INTAKE_JOB_QUEUE_NAMES,
 } from "./intake/types.js";
 export type * from "./intake/types.js";
+export {
+  checkLabelDocument,
+  MAX_SECTION_CHARS,
+  sectionBody,
+} from "./documents/check-label-document.js";
+export {
+  canHaveLabelDocument,
+  collectLabelMaterials,
+  filterSourcePaths,
+  primaryLabelKey,
+  questionsOfLabel,
+} from "./documents/collect-label-materials.js";
+export type { LabelMaterials } from "./documents/collect-label-materials.js";
+export { draftLabelDocument } from "./documents/draft-label-document.js";
+export type { DraftLabelDocumentResult } from "./documents/draft-label-document.js";
+export {
+  AzureOpenAILabelDocumentWriter,
+  createLabelDocumentWriterFromEnv,
+} from "./documents/label-document-writer.js";
+export { InMemoryLabelDocumentRepository } from "./documents/in-memory-label-document-repository.js";
+export {
+  dismissLabelDocument,
+  isLabelDocumentOutdated,
+  listConfirmedAnswers,
+  publishLabelDocument,
+  requestLabelDocument,
+  runNextLabelDocument,
+  undoLabelDocument,
+} from "./documents/label-document-flow.js";
+export type {
+  ChangeLabelDocumentResult,
+  LabelDocumentDeps,
+  RunLabelDocumentResult,
+} from "./documents/label-document-flow.js";
+export { isOpenLabelDocument } from "./documents/store-types.js";
+export type * from "./documents/store-types.js";
+export type * from "./documents/types.js";

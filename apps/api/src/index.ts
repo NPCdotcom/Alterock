@@ -30,6 +30,7 @@ import {
   createIntakeRepository,
   createKnowledgeDocumentRepository,
   createKnowledgeGenerationRepository,
+  createLabelDocumentRepository,
   createTaxonomyRepository,
   type AnswerDraftStore,
   type AnswerReflectionStore,
@@ -72,6 +73,14 @@ import {
   handleRequestTaxonomyProposal,
   type TaxonomyProposalDeps,
 } from "./taxonomy-proposal-handler.js";
+import {
+  handleDismissLabelDocument,
+  handleGetLabelDocuments,
+  handlePublishLabelDocument,
+  handleRequestLabelDocument,
+  handleUndoLabelDocument,
+  type LabelDocumentHandlerDeps,
+} from "./label-document-handler.js";
 import {
   handleGetCatalog,
   handleRegisterBacklogAllow,
@@ -1133,14 +1142,30 @@ app.http("mergeTaxonomyLabels", {
   },
 });
 
+let labelDocumentRepositoryPromise: ReturnType<typeof createLabelDocumentRepository> | null =
+  null;
+
+async function getLabelDocumentRepository() {
+  labelDocumentRepositoryPromise ??= getKnowledgeDocumentRepository()
+    .then((documents) => createLabelDocumentRepository({ documents }))
+    .catch((error: unknown) => {
+      labelDocumentRepositoryPromise = null;
+      throw error;
+    });
+  return labelDocumentRepositoryPromise;
+}
+
 async function taxonomyProposalDeps(): Promise<TaxonomyProposalDeps> {
-  const [taxonomy, inquiries, catalog, defaultTenantId] = await Promise.all([
-    getTaxonomyReady(),
-    getIntakeRepository(),
-    resolveCatalogRepo(),
-    getDefaultTenantId(),
-  ]);
+  const [taxonomy, inquiries, catalog, labelDocuments, defaultTenantId] =
+    await Promise.all([
+      getTaxonomyReady(),
+      getIntakeRepository(),
+      resolveCatalogRepo(),
+      getLabelDocumentRepository(),
+      getDefaultTenantId(),
+    ]);
   return {
+    labelDocuments,
     taxonomy: taxonomy.repository,
     proposals: taxonomy.proposals,
     inquiries,
@@ -1226,6 +1251,91 @@ labelWorkRoute("importInquiries", "inquiry-imports", "agent", (input, deps) =>
 );
 labelWorkRoute("classifyUnlabeled", "inquiry-imports/classify", "agent", (input, deps) =>
   handleClassifyUnlabeled(input.body, deps),
+);
+
+async function labelDocumentDeps(): Promise<LabelDocumentHandlerDeps> {
+  const [shared, documents, generations] = await Promise.all([
+    taxonomyProposalDeps(),
+    getKnowledgeDocumentRepository(),
+    getKnowledgeGenerationRepository(),
+  ]);
+  return { ...shared, documents, generations };
+}
+
+app.http("getLabelDocuments", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "label-documents",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "authenticated");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleGetLabelDocuments(
+      {
+        tenantId: request.query.get("tenantId") ?? undefined,
+        homeId: request.query.get("homeId") ?? undefined,
+      },
+      await labelDocumentDeps(),
+    );
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+function labelDocumentRoute(
+  name: string,
+  route: string,
+  role: "agent" | "approver",
+  run: (
+    input: { body: unknown; actor: string; documentId: string },
+    deps: LabelDocumentHandlerDeps,
+  ) => ReturnType<typeof handleGetLabelDocuments>,
+) {
+  app.http(name, {
+    methods: ["POST"],
+    authLevel: "anonymous",
+    route,
+    handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+      const authz = requireAuthz(request, role);
+      if (authz.denied) {
+        return authz.denied;
+      }
+      const body: unknown = await request.json().catch(() => null);
+      const result = await run(
+        {
+          body,
+          actor: authz.decision.actorHint ?? defaultServiceActor,
+          documentId: request.params.documentId ?? "",
+        },
+        await labelDocumentDeps(),
+      );
+      context.log(name, { status: result.status });
+      return { status: result.status, jsonBody: result.body };
+    },
+  });
+}
+
+labelDocumentRoute("requestLabelDocument", "label-documents", "agent", (input, deps) =>
+  handleRequestLabelDocument(input.body, input.actor, deps),
+);
+labelDocumentRoute(
+  "publishLabelDocument",
+  "label-documents/{documentId}/publish",
+  "approver",
+  (input, deps) =>
+    handlePublishLabelDocument(input.documentId, input.body, input.actor, deps),
+);
+labelDocumentRoute(
+  "undoLabelDocument",
+  "label-documents/{documentId}/undo",
+  "approver",
+  (input, deps) => handleUndoLabelDocument(input.documentId, input.actor, deps),
+);
+labelDocumentRoute(
+  "dismissLabelDocument",
+  "label-documents/{documentId}/dismiss",
+  "approver",
+  (input, deps) => handleDismissLabelDocument(input.documentId, input.actor, deps),
 );
 
 app.http("listKnowledgeGenerations", {

@@ -1,7 +1,8 @@
 export type KnowledgeShareScope = "company";
 
 export type KnowledgeDocumentSource = {
-  type: "manual" | "backlog" | "github" | "wiki";
+  /** "generated": drafted by the AI, then checked and published by a person. */
+  type: "manual" | "backlog" | "github" | "wiki" | "generated";
   externalId?: string;
   url?: string;
   title?: string;

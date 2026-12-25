@@ -25,6 +25,7 @@ export {
   LiveGitHubOrgLister,
   type LiveGitHubOrgListerOptions,
 } from "./live-github-org-lister.js";
+export { GitHubSourceReader } from "./github-source-reader.js";
 export {
   createBacklogIssueReaderFromEnv,
   createGitHubIssueWriterFromEnv,

@@ -66,12 +66,28 @@ writeFileSync(
     "",
   ].join("\n"),
 );
-// What the label screen imports: no answers, no holdout, nothing from evaluation.json.
+// What the label screen imports: no holdout, nothing from evaluation.json.
 const build = questions.filter(({ id }) => items[id].use === "build");
 writeFileSync(
   join(dir, "import.json"),
   `${JSON.stringify(
     { items: build.map(({ id, title, body }) => ({ externalId: id, title, body })) },
+    null,
+    2,
+  )}\n`,
+);
+// Separate, because a person has to approve the answers before they are imported.
+writeFileSync(
+  join(dir, "import-answers.json"),
+  `${JSON.stringify(
+    {
+      items: answered.map(({ id, title, body, answer }) => ({
+        externalId: id,
+        title,
+        body,
+        answer,
+      })),
+    },
     null,
     2,
   )}\n`,
