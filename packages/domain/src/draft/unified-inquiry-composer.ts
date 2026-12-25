@@ -3,8 +3,12 @@ import type { InquiryLabelAssignment, InquiryRecord } from "../intake/types.js";
 import { ensureTaxonomyCatalog } from "../taxonomy/ensure-taxonomy-catalog.js";
 import type { TaxonomyRepository } from "../taxonomy/types.js";
 import { taxonomyHomeKey } from "../taxonomy/types.js";
-import { evidenceTextForHit } from "../retrieval/search-documents-by-labels.js";
 import type { LabelSearchHit } from "../retrieval/types.js";
+import {
+  ANSWER_DRAFT_RULES,
+  buildDraftEvidence,
+  checkedSegmentKind,
+} from "./answer-draft-prompt.js";
 import type {
   AnswerDraftComposer,
   ComposeAnswerDraftResult,
@@ -41,7 +45,7 @@ export class AzureOpenAIUnifiedInquiryComposer {
   constructor(private readonly config: UnifiedInquiryComposerConfig) {
     this.apiVersion = config.apiVersion ?? "2024-10-21";
     this.promptVersion =
-      config.promptVersion ?? "azure-openai-unified-inquiry@1";
+      config.promptVersion ?? "azure-openai-unified-inquiry@2";
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
 
@@ -89,30 +93,23 @@ export class AzureOpenAIUnifiedInquiryComposer {
       (label) => label.status === "active",
     );
     const byKey = new Map(active.map((label) => [label.key, label]));
-    const knownDocIds = new Set(hits.map((hit) => hit.document.documentId));
 
     const endpoint = this.config.endpoint.replace(/\/$/, "");
     const url = `${endpoint}/openai/deployments/${encodeURIComponent(this.config.deployment)}/chat/completions?api-version=${encodeURIComponent(this.apiVersion)}`;
-    const evidence = hits
-      .filter((hit) => hit.score >= 0.5)
-      .map(
-        (hit, index) =>
-          `[${index + 1}] ${hit.citation.title}: ${evidenceTextForHit(hit)}`,
-      )
-      .join("\n");
+    const evidence = buildDraftEvidence(hits);
 
     const system = [
       "You are Alterock unified classify+draft assistant.",
-      "Return ONLY JSON object: {labels:[{labelKey,confidence}],segments:[{kind,text,citationDocumentIds}]}.",
-      "labelKey MUST be from allowed taxonomy. kind is fact|inference|missing.",
-      "Do not invent facts without citations. Japanese preferred for text.",
-    ].join(" ");
+      "Return ONLY JSON object: {labels:[{labelKey,confidence}],segments:[{kind,text,citations}]}.",
+      "labelKey MUST be from allowed taxonomy. kind is fact|inference|missing. citations is an array of evidence refs.",
+      ANSWER_DRAFT_RULES,
+    ].join("\n");
     const user = [
+      `Product: ${inquiry.productIds.join(", ") || "(unknown)"}`,
       `Title: ${inquiry.title}`,
       `Body: ${inquiry.body}`,
       `Allowed labels: ${JSON.stringify(active.map((label) => label.key))}`,
-      `Evidence:\n${evidence || "(none)"}`,
-      `Known document ids: ${[...knownDocIds].join(", ") || "(none)"}`,
+      `Evidence:\n${evidence.text}`,
     ].join("\n\n");
 
     const response = await this.fetchImpl(url, {
@@ -167,13 +164,12 @@ export class AzureOpenAIUnifiedInquiryComposer {
         continue;
       }
       if (!row.text.trim()) continue;
+      const citationDocumentIds = evidence.resolve(row.citations);
       segments.push({
         segmentId: globalThis.crypto?.randomUUID?.() ?? `seg-${Date.now()}`,
-        kind: row.kind,
+        kind: checkedSegmentKind(row.kind, citationDocumentIds),
         text: row.text.trim(),
-        citationDocumentIds: row.citationDocumentIds.filter((id) =>
-          knownDocIds.has(id),
-        ),
+        citationDocumentIds,
       });
     }
     if (segments.length === 0) {
@@ -202,7 +198,7 @@ function parseUnifiedObject(content: string): {
   segments: Array<{
     kind: string;
     text: string;
-    citationDocumentIds: string[];
+    citations: unknown;
   }>;
 } {
   const fenced = content.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -242,10 +238,9 @@ function parseUnifiedObject(content: string): {
         const record = row as Record<string, unknown>;
         const kind = typeof record.kind === "string" ? record.kind : "";
         const text = typeof record.text === "string" ? record.text : "";
-        const citationDocumentIds = Array.isArray(record.citationDocumentIds)
-          ? record.citationDocumentIds.map(String)
-          : [];
-        return kind && text ? { kind, text, citationDocumentIds } : null;
+        return kind && text
+          ? { kind, text, citations: record.citations }
+          : null;
       })
       .filter(
         (
@@ -253,7 +248,7 @@ function parseUnifiedObject(content: string): {
         ): row is {
           kind: string;
           text: string;
-          citationDocumentIds: string[];
+          citations: unknown;
         } => Boolean(row),
       ),
   };

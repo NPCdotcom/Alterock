@@ -4,6 +4,7 @@ import { CatalogLabelAssigner } from "../taxonomy/catalog-label-assigner.js";
 import { InMemoryTaxonomyRepository } from "../taxonomy/in-memory-taxonomy-repository.js";
 import { DEFAULT_TAXONOMY_SEED } from "../taxonomy/seed-default-catalog.js";
 import type { InquiryRecord } from "../intake/types.js";
+import { draftHit } from "./draft-hit.fixture.js";
 import { MockAnswerDraftComposer } from "./answer-draft-composer.js";
 import {
   AzureOpenAIUnifiedInquiryComposer,
@@ -109,4 +110,49 @@ test("unified composer falls back to split on HTTP failure", async () => {
   assert.equal(result.pipeline, "split");
   assert.ok(result.labels.length > 0);
   assert.ok(result.draft.segments.length > 0);
+});
+
+test("unified composer cites by ref and drops refs that were not shown", async () => {
+  const repository = await seed();
+  let prompt = "";
+  const composer = new AzureOpenAIUnifiedInquiryComposer({
+    repository,
+    endpoint: "https://example.openai.azure.com",
+    apiKey: "key",
+    deployment: "gpt-4o-mini",
+    assigner: new CatalogLabelAssigner(repository),
+    composer: new MockAnswerDraftComposer(),
+    fetchImpl: async (_url, init) => {
+      prompt = String(init?.body);
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                labels: [{ labelKey: "area.auth", confidence: 0.9 }],
+                segments: [
+                  { kind: "fact", text: "再ログインします。", citations: ["E2", "E9"] },
+                  { kind: "fact", text: "根拠のない文です。", citations: ["E9"] },
+                ],
+              }),
+            },
+          },
+        ],
+      });
+    },
+  });
+  const result = await composer.compose({
+    inquiry,
+    hits: [draftHit("doc-a", 1), draftHit("doc-b", 1)],
+  });
+  assert.equal(result.pipeline, "unified");
+  assert.ok(prompt.includes("Product: sikuttar"));
+  assert.ok(prompt.includes("[E2] title doc-b"));
+  assert.deepEqual(
+    result.draft.segments.map((s) => [s.kind, s.citationDocumentIds]),
+    [
+      ["fact", ["doc-b"]],
+      ["inference", []],
+    ],
+  );
 });
