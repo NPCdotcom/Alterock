@@ -39,7 +39,12 @@ export function checkTaxonomyChanges(input: {
   /** What the AI read, by the ref it was given. */
   inquiries: Map<string, { inquiryId: string; text: string }>;
   impactOf: (labelKey: string) => TaxonomyChangeImpact;
-}): TaxonomyChange[] {
+}): { changes: TaxonomyChange[]; dropped: string[] } {
+  /** What was left out and why, for the log. */
+  const dropped: string[] = [];
+  const drop = (row: Record<string, unknown>, why: string) => {
+    dropped.push(`${text(row.kind, 20)} ${text(row.key, 60)}: ${why}`);
+  };
   const known = new Set(input.labels.map((label) => label.key));
   const active = new Map(
     input.labels
@@ -92,10 +97,20 @@ export function checkTaxonomyChanges(input: {
   for (const row of rows) {
     const key = text(row.key, 60);
     const displayName = text(row.displayName, 40);
-    if (row.kind !== "add" || !LABEL_KEY.test(key) || !displayName) continue;
-    if (known.has(key) || added.has(key)) continue;
+    if (row.kind !== "add") continue;
+    if (!LABEL_KEY.test(key) || !displayName) {
+      drop(row, "bad key or no name");
+      continue;
+    }
+    if (known.has(key) || added.has(key)) {
+      drop(row, "key already used");
+      continue;
+    }
     const common = base(row, { inquiries: 0, documents: 0 });
-    if (common.exampleInquiryIds.length < MIN_EXAMPLES) continue;
+    if (common.exampleInquiryIds.length < MIN_EXAMPLES) {
+      drop(row, `${common.exampleInquiryIds.length} usable examples`);
+      continue;
+    }
     const aliases = words(row.aliases);
     const owner = [displayName, ...aliases]
       .map((word) => ownerOf.get(normalize(word)))
@@ -127,7 +142,10 @@ export function checkTaxonomyChanges(input: {
   for (const row of [...rows, ...covered]) {
     const key = text(row.key, 60);
     const label = active.get(key);
-    if (!label) continue;
+    if (!label) {
+      if (row.kind !== "add") drop(row, "not a current label");
+      continue;
+    }
     const common = base(row, input.impactOf(key));
     if (row.kind === "alias") {
       const aliases = words(row.aliases).filter(
@@ -136,26 +154,42 @@ export function checkTaxonomyChanges(input: {
             .map(normalize)
             .includes(normalize(alias)),
       );
-      if (aliases.length > 0) others.push({ ...common, kind: "alias", key, aliases });
+      if (aliases.length > 0) {
+        others.push({ ...common, kind: "alias", key, aliases });
+      } else {
+        drop(row, "no new words");
+      }
       continue;
     }
-    if (key === FALLBACK_LABEL_KEY || removed.has(key) || targets.has(key)) continue;
+    if (row.kind === "add") continue;
+    if (key === FALLBACK_LABEL_KEY || removed.has(key) || targets.has(key)) {
+      drop(row, "label must stay");
+      continue;
+    }
     if (row.kind === "merge") {
       const intoKey = text(row.intoKey, 60);
       const exists = active.has(intoKey) || added.has(intoKey);
-      if (!exists || intoKey === key || removed.has(intoKey)) continue;
+      if (!exists || intoKey === key || removed.has(intoKey)) {
+        drop(row, "no label to merge into");
+        continue;
+      }
       targets.add(intoKey);
       removed.add(key);
       others.push({ ...common, kind: "merge", key, intoKey });
     } else if (row.kind === "deprecate") {
       removed.add(key);
       others.push({ ...common, kind: "deprecate", key });
+    } else {
+      drop(row, "unknown kind");
     }
   }
-  return [...added.values(), ...others].map((change, index) => ({
-    ...change,
-    changeId: `c${index + 1}`,
-  }));
+  return {
+    changes: [...added.values(), ...others].map((change, index) => ({
+      ...change,
+      changeId: `c${index + 1}`,
+    })),
+    dropped,
+  };
 }
 
 function unique(values: string[]): string[] {

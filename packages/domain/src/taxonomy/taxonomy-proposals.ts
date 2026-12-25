@@ -37,7 +37,12 @@ export async function listHomeInquiries(
 export type RunTaxonomyProposalResult =
   | { kind: "idle" }
   | { kind: "lost"; proposalId: string }
-  | { kind: "ready" | "failed"; proposal: TaxonomyProposalRecord };
+  | {
+      kind: "ready" | "failed";
+      proposal: TaxonomyProposalRecord;
+      /** Suggestions left out by the checks, with the reason. */
+      dropped?: string[];
+    };
 
 /** Worker step: takes one waiting proposal and fills it in. Labels stay as they are. */
 export async function runNextTaxonomyProposal(input: {
@@ -129,7 +134,7 @@ export async function runNextTaxonomyProposal(input: {
         body: inquiry.body.slice(0, MAX_BODY_CHARS),
       })),
     });
-    const changes = checkTaxonomyChanges({
+    const { changes, dropped } = checkTaxonomyChanges({
       raw,
       labels: catalog.labels,
       inquiries: byRef,
@@ -141,13 +146,14 @@ export async function runNextTaxonomyProposal(input: {
           .length,
       }),
     });
-    return await finish({
+    const result = await finish({
       state: "ready",
       baseVersionId: catalog.version.taxonomyVersionId,
       inquiryCount: inquiries.length,
       changes,
       model: input.proposer.model,
     });
+    return "proposal" in result ? { ...result, dropped } : result;
   } catch (error) {
     return finish({
       state: "failed",
