@@ -422,9 +422,13 @@ export type IntakeWorkerRepository = {
     classificationStatus: Exclude<InquiryClassificationStatus, "pending">;
     correlationId: string;
     now: string;
+    force?: boolean;
+    /** Apply only if the inquiry is unchanged since it was read. */
+    expectedUpdatedAt?: string;
   }): Promise<
     | { outcome: "applied"; inquiry: InquiryRecord }
     | { outcome: "already_classified"; inquiry: InquiryRecord }
+    | { outcome: "conflict"; inquiry: InquiryRecord }
     | { outcome: "not_found" }
   >;
   confirmInquiryLabels(input: {

@@ -3,6 +3,8 @@
 Backlog 問い合わせ対応を支援する AI 活用 Web アプリ（社内エンジニア向け）。
 
 - Charter: [`docs/design/product/charter.md`](docs/design/product/charter.md)（`agreed`）
+- チーム共有（Wiki · 正本は docs/）: https://github.com/NPCdotcom/Alterock/wiki
+- 正本ドキュメント: [`docs/README.md`](docs/README.md)
 - Repository: https://github.com/NPCdotcom/Alterock
 
 ## Stack (MVP)

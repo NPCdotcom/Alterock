@@ -8,7 +8,11 @@ import {
   type LabelAssigner,
   type TaxonomyRepository,
 } from "@alterock/domain";
-import { createTaxonomyRepository } from "@alterock/persistence";
+import {
+  createKnowledgeDocumentRepository,
+  createKnowledgeGenerationRepository,
+  createTaxonomyRepository,
+} from "@alterock/persistence";
 import { getFetchCanonicalIssueDeps } from "./fetch-canonical-issue-handler.js";
 
 export type ClassifyQueueHandlerDeps = {
@@ -31,12 +35,22 @@ export async function getClassifyQueueDeps(): Promise<ClassifyQueueHandlerDeps> 
     return defaultDeps;
   }
   const shared = await getFetchCanonicalIssueDeps();
-  const taxonomy = await createTaxonomyRepository({
-    databaseUrl: process.env.DATABASE_URL,
-  });
+  const [taxonomy, documents, generations] = await Promise.all([
+    createTaxonomyRepository({
+      databaseUrl: process.env.DATABASE_URL,
+    }),
+    createKnowledgeDocumentRepository({
+      databaseUrl: process.env.DATABASE_URL,
+    }),
+    createKnowledgeGenerationRepository({
+      databaseUrl: process.env.DATABASE_URL,
+    }),
+  ]);
   const requested = resolveLabelAssignerMode(process.env.LABEL_ASSIGNER);
   const assigner = createLabelAssignerFromEnv(process.env, {
     repository: taxonomy.repository,
+    documents: documents.repository,
+    generations: generations.repository,
   });
   const runtime =
     assigner instanceof AzureOpenAILabelAssigner ? "azure_openai" : "catalog";

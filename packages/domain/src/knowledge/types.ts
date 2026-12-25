@@ -47,6 +47,17 @@ export type KnowledgeGenerationRepository = {
     generation: KnowledgeGenerationRecord;
     expectedState: KnowledgeGenerationState;
   }): Promise<KnowledgeGenerationRecord | null>;
+  /**
+   * Atomically retire the active generation and activate the target, so readers
+   * never see a home without an active generation. Returns null, changing
+   * nothing, when either state no longer matches.
+   */
+  switchActiveGeneration(input: {
+    fromGenerationId: string;
+    toGenerationId: string;
+    expectedToState: "draft" | "retired";
+    now: string;
+  }): Promise<KnowledgeGenerationRecord | null>;
 };
 
 export function knowledgeHomeKey(input: {

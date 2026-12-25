@@ -1,3 +1,4 @@
+import type { AnswerDraftStatus } from "../draft/types.js";
 import type {
   InquiryClassificationStatus,
   InquiryLabelConfirmationStatus,
@@ -20,6 +21,15 @@ export type OperationsJobView = {
   nextAttemptAt?: string;
 };
 
+export type OperationsAnswerSummary = {
+  draftId: string;
+  status: AnswerDraftStatus;
+  excerpt: string;
+  citationCount: number;
+  decidedBy?: string;
+  updatedAt: string;
+};
+
 export type OperationsInquiryRow = {
   inquiryId: string;
   tenantId: string;
@@ -30,6 +40,8 @@ export type OperationsInquiryRow = {
   labelConfirmationStatus: InquiryLabelConfirmationStatus;
   productIds: string[];
   attention: OperationsAttention;
+  answer?: OperationsAnswerSummary;
+  commentCount: number;
   jobs: OperationsJobView[];
   createdAt: string;
   updatedAt?: string;

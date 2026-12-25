@@ -115,6 +115,16 @@ export async function reflectApprovedAnswer(input: {
     ? ((await input.reflectionRepository.saveReflection(base)) ?? base)
     : await input.reflectionRepository.createReflection(base);
 
+  // The approval may have been taken back since the first read.
+  const latest = await input.draftRepository.getDraft(draft.draftId);
+  if (latest?.status !== "approved" || latest.updatedAt !== draft.updatedAt) {
+    return {
+      kind: "not_approved",
+      draftId: draft.draftId,
+      status: latest?.status ?? "missing",
+    };
+  }
+
   try {
     const reflected = await input.backlog.reflectAnswer({
       tenantId: inquiry.tenantId,

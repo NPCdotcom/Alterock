@@ -1,4 +1,5 @@
 import type { InquiryRecord } from "../intake/types.js";
+import { evidenceTextForHit } from "../retrieval/search-documents-by-labels.js";
 import type { LabelSearchHit } from "../retrieval/types.js";
 import { composeDraftSegments } from "./compose-draft-segments.js";
 import type { AnswerDraftSegment } from "./types.js";
@@ -100,7 +101,7 @@ export class AzureOpenAIDraftComposer implements AnswerDraftComposer {
       .filter((hit) => hit.score >= 0.5)
       .map(
         (hit, index) =>
-          `[${index + 1}] ${hit.citation.title}: ${hit.citation.excerpt}`,
+          `[${index + 1}] ${hit.citation.title}: ${evidenceTextForHit(hit)}`,
       )
       .join("\n");
 

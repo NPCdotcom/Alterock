@@ -125,7 +125,13 @@ export function AnswerDraftPanel() {
       return
     }
     setDraft(result.body.draft)
-    setMessage(t(locale, 'draftStatus', { status: result.body.status }))
+    setMessage(
+      result.body.knowledge?.status === 'failed'
+        ? t(locale, 'draftKnowledgeFailed', {
+            reason: result.body.knowledge.message ?? '',
+          })
+        : t(locale, 'draftStatus', { status: result.body.status }),
+    )
   }
 
   return (

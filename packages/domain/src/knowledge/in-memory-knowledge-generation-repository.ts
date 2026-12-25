@@ -84,6 +84,32 @@ export class InMemoryKnowledgeGenerationRepository
     return this.#clone(stored);
   }
 
+  async switchActiveGeneration(input: {
+    fromGenerationId: string;
+    toGenerationId: string;
+    expectedToState: "draft" | "retired";
+    now: string;
+  }): Promise<KnowledgeGenerationRecord | null> {
+    const from = this.generations.get(input.fromGenerationId);
+    const to = this.generations.get(input.toGenerationId);
+    if (from?.state !== "active" || to?.state !== input.expectedToState) {
+      return null;
+    }
+    this.generations.set(from.generationId, {
+      ...from,
+      state: "retired",
+      updatedAt: input.now,
+    });
+    const activated: KnowledgeGenerationRecord = {
+      ...to,
+      state: "active",
+      updatedAt: input.now,
+      activatedAt: input.now,
+    };
+    this.generations.set(to.generationId, activated);
+    return this.#clone(activated);
+  }
+
   #clone(generation: KnowledgeGenerationRecord): KnowledgeGenerationRecord {
     return { ...generation };
   }

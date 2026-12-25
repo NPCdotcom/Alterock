@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   acceptSourceEvent,
+  InMemoryAnswerDraftRepository,
   InMemoryIntakeRepository,
   MockLabelAssigner,
   processClassifyInquiry,
@@ -13,6 +14,7 @@ import {
 import {
   handleConfirmInquiryLabels,
   handleGetInquiryLabels,
+  handleReclassifyInquiry,
 } from "./confirm-labels-handler.js";
 
 const config: IntakeRuntimeConfig = {
@@ -187,6 +189,40 @@ test("AC4 POST not_proposed is 409 and not_found is 404", async () => {
     "00000000-0000-4000-8000-000000000099",
     { actor: "user:alice" },
     { repository },
+  );
+  assert.equal(missing.status, 404);
+});
+
+test("AC5 POST reclassify returns 200 reclassified and 404 for unknown inquiry", async () => {
+  const repository = new InMemoryIntakeRepository();
+  const inquiry = await seedProposed(repository);
+  const inquiryId = inquiry.inquiryId;
+  await handleConfirmInquiryLabels(
+    inquiryId,
+    { actor: "user:alice" },
+    { repository },
+  );
+
+  const ok = await handleReclassifyInquiry(inquiryId, {
+    repository,
+    drafts: new InMemoryAnswerDraftRepository(),
+    assigner: new MockLabelAssigner(),
+  });
+  assert.equal(ok.status, 200);
+  if (ok.status !== 200) {
+    return;
+  }
+  assert.equal(ok.body.status, "reclassified");
+  assert.equal(ok.body.previousState, "labels_confirmed");
+  assert.equal(ok.body.inquiry.labelConfirmationStatus, "proposed");
+
+  const missing = await handleReclassifyInquiry(
+    "00000000-0000-4000-8000-000000000099",
+    {
+      repository,
+      drafts: new InMemoryAnswerDraftRepository(),
+      assigner: new MockLabelAssigner(),
+    },
   );
   assert.equal(missing.status, 404);
 });

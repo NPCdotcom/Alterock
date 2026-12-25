@@ -1,12 +1,18 @@
 import { emitAudit } from "../audit/emit-audit.js";
 import type { AuditRepository } from "../audit/types.js";
 import type { IntakeWorkerRepository } from "../intake/types.js";
+import type { KnowledgeGenerationRepository } from "../knowledge/types.js";
+import type { AnswerReflectionRepository } from "../reflection/types.js";
+import { knowledgeDocumentNaturalKey } from "../retrieval/index-knowledge-document.js";
+import type { KnowledgeDocumentRepository } from "../retrieval/types.js";
 import type { AnswerDraftRecord, AnswerDraftRepository } from "./types.js";
 
 export type ReviewAnswerDraftResult =
   | { kind: "submitted" | "approved" | "rejected"; draft: AnswerDraftRecord }
   | { kind: "already_submitted" | "already_approved" | "already_rejected"; draft: AnswerDraftRecord }
   | { kind: "not_found"; draftId: string }
+  /** Someone else changed the draft after it was read. */
+  | { kind: "stale"; draftId: string }
   | { kind: "rejected_input"; reason: string };
 
 export async function submitAnswerDraft(input: {
@@ -36,14 +42,19 @@ export async function submitAnswerDraft(input: {
   }
 
   const now = input.now ?? new Date().toISOString();
-  const saved = await input.draftRepository.saveDraft({
-    ...current,
-    status: "in_review",
-    updatedBy: input.actor.trim(),
-    updatedAt: now,
-  });
+  const saved = await input.draftRepository.saveDraft(
+    {
+      ...current,
+      status: "in_review",
+      updatedBy: input.actor.trim(),
+      updatedAt: now,
+      decidedBy: undefined,
+      decisionNote: undefined,
+    },
+    { expectedUpdatedAt: current.updatedAt },
+  );
   if (!saved) {
-    return { kind: "not_found", draftId: input.draftId };
+    return { kind: "stale", draftId: input.draftId };
   }
   return { kind: "submitted", draft: saved };
 }
@@ -53,6 +64,8 @@ export async function decideAnswerDraftReview(input: {
   actor: string;
   decision: "approve" | "reject";
   note?: string;
+  /** updatedAt of the version the reviewer was looking at. */
+  expectedUpdatedAt?: string;
   draftRepository: AnswerDraftRepository;
   inquiryRepository?: IntakeWorkerRepository;
   auditRepository?: AuditRepository;
@@ -79,18 +92,25 @@ export async function decideAnswerDraftReview(input: {
     };
   }
 
+  if (input.expectedUpdatedAt && input.expectedUpdatedAt !== current.updatedAt) {
+    return { kind: "stale", draftId: input.draftId };
+  }
+
   const now = input.now ?? new Date().toISOString();
   const nextStatus = input.decision === "approve" ? "approved" : "rejected";
-  const saved = await input.draftRepository.saveDraft({
-    ...current,
-    status: nextStatus,
-    updatedBy: input.actor.trim(),
-    decidedBy: input.actor.trim(),
-    decisionNote: input.note?.trim() || undefined,
-    updatedAt: now,
-  });
+  const saved = await input.draftRepository.saveDraft(
+    {
+      ...current,
+      status: nextStatus,
+      updatedBy: input.actor.trim(),
+      decidedBy: input.actor.trim(),
+      decisionNote: input.note?.trim() || undefined,
+      updatedAt: now,
+    },
+    { expectedUpdatedAt: current.updatedAt },
+  );
   if (!saved) {
-    return { kind: "not_found", draftId: input.draftId };
+    return { kind: "stale", draftId: input.draftId };
   }
 
   const inquiry = input.inquiryRepository
@@ -117,4 +137,109 @@ export async function decideAnswerDraftReview(input: {
     kind: input.decision === "approve" ? "approved" : "rejected",
     draft: saved,
   };
+}
+
+export type ReopenAnswerDraftResult =
+  | { kind: "reopened" | "already_open"; draft: AnswerDraftRecord }
+  | { kind: "not_found"; draftId: string }
+  | { kind: "stale"; draftId: string }
+  /** Only the person who decided may take the decision back. */
+  | { kind: "not_decider"; decidedBy?: string }
+  /** A reply to the customer was started, so the approval must stand. */
+  | { kind: "already_reflected"; draftId: string }
+  | { kind: "rejected_input"; reason: string };
+
+/** Take back a decision: the draft returns to review and leaves the knowledge base. */
+export async function reopenAnswerDraftReview(input: {
+  draftId: string;
+  actor: string;
+  draftRepository: AnswerDraftRepository;
+  inquiryRepository: IntakeWorkerRepository;
+  reflectionRepository: AnswerReflectionRepository;
+  documentRepository: KnowledgeDocumentRepository;
+  generationRepository: KnowledgeGenerationRepository;
+  auditRepository?: AuditRepository;
+  now?: string;
+}): Promise<ReopenAnswerDraftResult> {
+  const actor = input.actor?.trim();
+  if (!actor) {
+    return { kind: "rejected_input", reason: "actor is required" };
+  }
+  const { draftId } = input;
+  const current = await input.draftRepository.getDraft(draftId);
+  if (!current) {
+    return { kind: "not_found", draftId };
+  }
+  if (current.status === "in_review") {
+    return { kind: "already_open", draft: current };
+  }
+  if (current.status === "draft") {
+    return { kind: "rejected_input", reason: "draft has no decision to undo" };
+  }
+  if (current.decidedBy !== actor) {
+    return { kind: "not_decider", decidedBy: current.decidedBy };
+  }
+  if (await input.reflectionRepository.getLatestForDraft(draftId)) {
+    return { kind: "already_reflected", draftId };
+  }
+
+  const inquiry = await input.inquiryRepository.getInquiry(current.inquiryId);
+  if (current.status === "approved" && inquiry) {
+    // Remove from knowledge first: an unapproved answer must never be searchable.
+    const home = {
+      tenantId: inquiry.tenantId,
+      homeId: inquiry.productIds[0] ?? "_company",
+    };
+    for (const generation of await input.generationRepository.listGenerations(home)) {
+      await input.documentRepository.deleteByNaturalKey(
+        knowledgeDocumentNaturalKey({
+          ...home,
+          generationId: generation.generationId,
+          sourceType: "backlog",
+          externalId: inquiry.inquiryId,
+        }),
+      );
+    }
+  }
+
+  const now = input.now ?? new Date().toISOString();
+  const saved = await input.draftRepository.saveDraft(
+    {
+      ...current,
+      status: "in_review",
+      updatedBy: actor,
+      updatedAt: now,
+      decidedBy: undefined,
+      decisionNote: undefined,
+    },
+    { expectedUpdatedAt: current.updatedAt },
+  );
+  if (!saved) {
+    return { kind: "stale", draftId };
+  }
+  // A reply may have started between the check above and the save. The reply path
+  // re-reads the draft after recording itself, so at least one side backs off.
+  if (await input.reflectionRepository.getLatestForDraft(draftId)) {
+    await input.draftRepository.saveDraft(current, {
+      expectedUpdatedAt: saved.updatedAt,
+    });
+    return { kind: "already_reflected", draftId };
+  }
+
+  await emitAudit({
+    auditRepository: input.auditRepository,
+    tenantId: current.tenantId,
+    inquiryId: current.inquiryId,
+    correlationId: `draft-review:${draftId}`,
+    category: "decision",
+    action: "draft.reopened",
+    actor,
+    objectType: "AnswerDraft",
+    objectId: draftId,
+    productIds: inquiry?.productIds,
+    fromState: current.status,
+    toState: "in_review",
+    now,
+  });
+  return { kind: "reopened", draft: saved };
 }

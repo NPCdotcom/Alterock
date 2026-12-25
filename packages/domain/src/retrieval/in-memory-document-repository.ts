@@ -79,6 +79,15 @@ export class InMemoryKnowledgeDocumentRepository
     return { outcome: "created", document: this.#clone(document) };
   }
 
+  async deleteByNaturalKey(naturalKey: string): Promise<boolean> {
+    const id = this.byNaturalKey.get(naturalKey);
+    if (!id) {
+      return false;
+    }
+    this.byNaturalKey.delete(naturalKey);
+    return this.documents.delete(id);
+  }
+
   async listVisibleDocuments(input: {
     tenantId: string;
     homeId?: string;

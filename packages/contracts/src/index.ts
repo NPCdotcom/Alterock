@@ -99,6 +99,7 @@ export const EditAnswerDraftRequestSchema = z
     actor: z.string().min(1),
     title: z.string().min(1).optional(),
     segments: z.array(AnswerDraftSegmentSchema).min(1).optional(),
+    expectedUpdatedAt: z.string().min(1).optional(),
   })
   .refine((value) => value.title !== undefined || value.segments !== undefined, {
     message: "title or segments is required",
@@ -134,6 +135,7 @@ export const DecideAnswerDraftReviewRequestSchema = z.object({
   actor: z.string().min(1),
   decision: z.enum(["approve", "reject"]),
   note: z.string().optional(),
+  expectedUpdatedAt: z.string().min(1).optional(),
 });
 
 export type DecideAnswerDraftReviewRequest = z.infer<
@@ -148,10 +150,63 @@ export const DecideAnswerDraftReviewResponseSchema = z.object({
     "already_rejected",
   ]),
   draft: AnswerDraftViewSchema,
+  /** Present on approval. "failed" leaves the approval in place; retry via promote-knowledge. */
+  knowledge: z
+    .object({
+      status: z.enum(["promoted", "failed"]),
+      message: z.string().optional(),
+    })
+    .optional(),
 });
 
 export type DecideAnswerDraftReviewResponse = z.infer<
   typeof DecideAnswerDraftReviewResponseSchema
+>;
+
+export const ReopenAnswerDraftRequestSchema = z.object({
+  actor: z.string().min(1),
+});
+
+export const ReopenAnswerDraftResponseSchema = z.object({
+  status: z.enum(["reopened", "already_open"]),
+  draft: AnswerDraftViewSchema,
+});
+
+export type ReopenAnswerDraftResponse = z.infer<
+  typeof ReopenAnswerDraftResponseSchema
+>;
+
+export const ReviewCommentViewSchema = z.object({
+  commentId: z.string().min(1),
+  inquiryId: z.string().min(1),
+  draftId: z.string().min(1),
+  actor: z.string().min(1),
+  verdict: z.enum(["good", "needs_fix"]).optional(),
+  body: z.string(),
+  createdAt: z.string().min(1),
+});
+
+export type ReviewCommentView = z.infer<typeof ReviewCommentViewSchema>;
+
+export const AddReviewCommentRequestSchema = z
+  .object({
+    actor: z.string().min(1),
+    /** Client-generated; resending the same id does not post twice. */
+    commentId: z.string().uuid().optional(),
+    body: z.string().max(4000).default(""),
+    verdict: z.enum(["good", "needs_fix"]).optional(),
+  })
+  .refine((value) => value.body.trim() || value.verdict, {
+    message: "body or verdict is required",
+  });
+
+export const ListReviewCommentsResponseSchema = z.object({
+  inquiryId: z.string().min(1),
+  comments: z.array(ReviewCommentViewSchema),
+});
+
+export type ListReviewCommentsResponse = z.infer<
+  typeof ListReviewCommentsResponseSchema
 >;
 
 export const AnswerReflectionViewSchema = z.object({
@@ -394,6 +449,17 @@ export const OperationsInquiryRowSchema = z.object({
   labelConfirmationStatus: z.enum(["none", "proposed", "confirmed"]),
   productIds: z.array(z.string()),
   attention: z.enum(["none", "stuck", "failed"]),
+  answer: z
+    .object({
+      draftId: z.string().min(1),
+      status: z.enum(["draft", "in_review", "approved", "rejected"]),
+      excerpt: z.string(),
+      citationCount: z.number().int().nonnegative(),
+      decidedBy: z.string().optional(),
+      updatedAt: z.string(),
+    })
+    .optional(),
+  commentCount: z.number().int().nonnegative(),
   jobs: z.array(OperationsJobViewSchema),
   createdAt: z.string().min(1),
   updatedAt: z.string().optional(),
@@ -404,6 +470,8 @@ export const ListOperationsInquiriesResponseSchema = z.object({
   productId: z.string().min(1).optional(),
   focus: z.enum(["all", "attention"]),
   rows: z.array(OperationsInquiryRowSchema),
+  /** "mock": approved answers are not really posted to Backlog. */
+  backlogReplyMode: z.enum(["mock", "live"]).optional(),
 });
 
 export const RetryPoisonJobRequestSchema = z.object({
@@ -548,3 +616,117 @@ export type RegisterCredentialRefRequest = z.infer<
 export type RegisterCredentialRefResponse = z.infer<
   typeof RegisterCredentialRefResponseSchema
 >;
+
+export const TaxonomyHomeQuerySchema = z.object({
+  tenantId: z.string().min(1).optional(),
+  homeId: z.string().min(1).default("_company"),
+});
+
+export const TaxonomyLabelViewSchema = z.object({
+  key: z.string().min(1),
+  displayName: z.string(),
+  status: z.enum(["active", "deprecated", "merged"]),
+  mergedIntoKey: z.string().optional(),
+});
+
+export const GetTaxonomyResponseSchema = z.object({
+  tenantId: z.string().min(1),
+  homeId: z.string().min(1),
+  taxonomyVersionId: z.string().min(1),
+  version: z.number().int().positive(),
+  labels: z.array(TaxonomyLabelViewSchema),
+});
+
+export type GetTaxonomyResponse = z.infer<typeof GetTaxonomyResponseSchema>;
+
+export const DeprecateTaxonomyLabelRequestSchema = z.object({
+  tenantId: z.string().min(1).optional(),
+  homeId: z.string().min(1).default("_company"),
+  labelKey: z.string().min(1),
+});
+
+export const MergeTaxonomyLabelsRequestSchema = z.object({
+  tenantId: z.string().min(1).optional(),
+  homeId: z.string().min(1).default("_company"),
+  fromKey: z.string().min(1),
+  intoKey: z.string().min(1),
+});
+
+export const EditTaxonomyResponseSchema = z.object({
+  status: z.enum(["applied", "already_applied"]),
+  taxonomy: GetTaxonomyResponseSchema,
+});
+
+export type EditTaxonomyResponse = z.infer<typeof EditTaxonomyResponseSchema>;
+
+export const KnowledgeGenerationViewSchema = z.object({
+  generationId: z.string().min(1),
+  tenantId: z.string().min(1),
+  homeId: z.string().min(1),
+  kind: z.literal("label_index"),
+  version: z.number().int().positive(),
+  state: z.enum(["draft", "active", "retired"]),
+});
+
+export const ListKnowledgeGenerationsResponseSchema = z.object({
+  tenantId: z.string().min(1),
+  homeId: z.string().min(1),
+  generations: z.array(KnowledgeGenerationViewSchema),
+});
+
+export const CreateKnowledgeGenerationSuccessorRequestSchema = z.object({
+  tenantId: z.string().min(1).optional(),
+  homeId: z.string().min(1).default("_company"),
+});
+
+export const CreateKnowledgeGenerationSuccessorResponseSchema = z.object({
+  status: z.enum(["created", "already_draft"]),
+  generation: KnowledgeGenerationViewSchema,
+});
+
+export const ReindexKnowledgeGenerationRequestSchema = z.object({
+  sourceGenerationId: z.string().min(1).optional(),
+});
+
+export const ReindexKnowledgeGenerationResponseSchema = z.object({
+  status: z.literal("reindexed"),
+  sourceGenerationId: z.string().min(1),
+  targetGenerationId: z.string().min(1),
+  copied: z.number().int().nonnegative(),
+  updated: z.number().int().nonnegative(),
+});
+
+export const AlignKnowledgeGenerationLabelsResponseSchema = z.object({
+  status: z.literal("aligned"),
+  generationId: z.string().min(1),
+  updated: z.number().int().nonnegative(),
+  unchanged: z.number().int().nonnegative(),
+  skipped: z.number().int().nonnegative(),
+  skippedDocuments: z.array(
+    z.object({
+      documentId: z.string().min(1),
+      title: z.string(),
+      labelKeys: z.array(z.string()),
+    }),
+  ),
+});
+
+export const ActivateKnowledgeGenerationRequestSchema = z.object({
+  force: z.boolean().optional(),
+});
+
+export const ActivateKnowledgeGenerationResponseSchema = z.object({
+  status: z.enum(["activated", "already_active"]),
+  generation: KnowledgeGenerationViewSchema,
+});
+
+export const RollbackKnowledgeGenerationRequestSchema = z.object({
+  tenantId: z.string().min(1).optional(),
+  homeId: z.string().min(1).default("_company"),
+  generationId: z.string().min(1).optional(),
+});
+
+export const RollbackKnowledgeGenerationResponseSchema = z.object({
+  status: z.literal("rolled_back"),
+  generation: KnowledgeGenerationViewSchema,
+});

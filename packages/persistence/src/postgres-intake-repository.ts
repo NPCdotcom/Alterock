@@ -1647,9 +1647,13 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
     classificationStatus: "classified" | "failed";
     correlationId: string;
     now: string;
+    force?: boolean;
+    /** Apply only if the inquiry is unchanged since it was read. */
+    expectedUpdatedAt?: string;
   }): Promise<
     | { outcome: "applied"; inquiry: InquiryRecord }
     | { outcome: "already_classified"; inquiry: InquiryRecord }
+    | { outcome: "conflict"; inquiry: InquiryRecord }
     | { outcome: "not_found" }
   > {
     const nextState =
@@ -1658,34 +1662,55 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
         : "classification_failed";
     const confirmation =
       input.classificationStatus === "classified" ? "proposed" : "none";
-    const updated = await this.pool.query<InquiryRow>(
-      `UPDATE inquiries
-       SET labels = $2::jsonb,
-           classification_status = $3,
-           label_confirmation_status = $4,
-           state = $5,
-           updated_at = $6::timestamptz
-       WHERE inquiry_id = $1
-         AND classification_status = 'pending'
-       RETURNING *`,
-      [
-        input.inquiryId,
-        JSON.stringify(input.labels),
-        input.classificationStatus,
-        confirmation,
-        nextState,
-        input.now,
-      ],
-    );
+    const updated = input.force
+      ? await this.pool.query<InquiryRow>(
+          `UPDATE inquiries
+           SET labels = $2::jsonb,
+               classification_status = $3,
+               label_confirmation_status = $4,
+               state = $5,
+               updated_at = $6::timestamptz
+           WHERE inquiry_id = $1
+             AND ($7::timestamptz IS NULL OR updated_at = $7::timestamptz)
+           RETURNING *`,
+          [
+            input.inquiryId,
+            JSON.stringify(input.labels),
+            input.classificationStatus,
+            confirmation,
+            nextState,
+            input.now,
+            input.expectedUpdatedAt ?? null,
+          ],
+        )
+      : await this.pool.query<InquiryRow>(
+          `UPDATE inquiries
+           SET labels = $2::jsonb,
+               classification_status = $3,
+               label_confirmation_status = $4,
+               state = $5,
+               updated_at = $6::timestamptz
+           WHERE inquiry_id = $1
+             AND classification_status = 'pending'
+           RETURNING *`,
+          [
+            input.inquiryId,
+            JSON.stringify(input.labels),
+            input.classificationStatus,
+            confirmation,
+            nextState,
+            input.now,
+          ],
+        );
     if (updated.rows[0]) {
       const inquiry = mapInquiry(updated.rows[0]);
       await insertTransition(this.pool, {
         transitionId: randomUUID(),
         objectType: "Inquiry",
         objectId: inquiry.inquiryId,
-        from: "classification_pending",
+        from: input.force ? "reclassify_requested" : "classification_pending",
         to: nextState,
-        actor: "system:classify",
+        actor: input.force ? "system:reclassify" : "system:classify",
         correlationId: input.correlationId,
         createdAt: input.now,
       });
@@ -1695,6 +1720,9 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
     const current = await getInquiryById(this.pool, input.inquiryId);
     if (!current) {
       return { outcome: "not_found" };
+    }
+    if (input.force) {
+      return { outcome: "conflict", inquiry: current };
     }
     if (current.classificationStatus === "classified") {
       return { outcome: "already_classified", inquiry: current };

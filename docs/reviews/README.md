@@ -1,11 +1,18 @@
 ---
 title: Reviews index
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 # Reviews（P6 Check）
 
 PDCA Check 記録。個別ファイルが正本。計画は [`.agents/plans/`](../../.agents/plans/README.md)。
+
+## 2026-12-19
+
+| Review | Capability / 主題 |
+|--------|-------------------|
+| [label-hints-from-past-qa-check](2026-12-19-label-hints-from-past-qa-check.md) | 過去 Q&A の確定ラベルを分類ヒントに利用（推奨 B） |
+| [reclassify-inquiry-job-check](2026-12-19-reclassify-inquiry-job-check.md) | `reclassify` job（worker queue + HTTP · 推奨 C） |
 
 ## 2026-12-17
 
@@ -13,6 +20,8 @@ PDCA Check 記録。個別ファイルが正本。計画は [`.agents/plans/`](.
 |--------|-------------------|
 | [swa-invite-lock-check](2026-12-17-swa-invite-lock-check.md) | SWA 招待ロック · 開発メンバー限定 |
 | [review-workspace-vessel-check](2026-12-17-review-workspace-vessel-check.md) | レビュー器 B · 一覧選択→草案承認 |
+| [knowledge-maintenance-http-check](2026-12-17-knowledge-maintenance-http-check.md) | 知識保守 HTTP · taxonomy / generation |
+| [promote-approved-qa-check](2026-12-17-promote-approved-qa-check.md) | 承認済み Q&A の知識化 · 後続検索根拠 |
 
 ## 2026-12-15
 

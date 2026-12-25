@@ -151,3 +151,56 @@ test("Postgres answer draft generate and approve", async () => {
   const reloaded = await drafts.getDraft(generated.draft.draftId);
   assert.equal(reloaded?.status, "approved");
 });
+
+test("Postgres review comments, summaries and conditional save", async () => {
+  const db = newDb({ autoCreateForeignKeyIndices: true });
+  const { Pool } = db.adapters.createPg();
+  const pool = new Pool();
+  await applyAnswerDraftMigrations(pool);
+  const repository = new PostgresAnswerDraftRepository(pool);
+  const inquiryId = "6f1c5894-8295-431c-a1bf-2266ade4805d";
+  const other = "7f1c5894-8295-431c-a1bf-2266ade4805d";
+  const draft = await repository.createDraft({
+    draftId: "8f1c5894-8295-431c-a1bf-2266ade4805d",
+    inquiryId,
+    tenantId: "alterbooth",
+    status: "in_review",
+    title: "Re",
+    segments: [],
+    searchCriteriaLabelKeys: [],
+    createdBy: "user:a",
+    updatedBy: "user:a",
+    createdAt: "2026-12-25T00:00:00.000Z",
+    updatedAt: "2026-12-25T00:00:00.123Z",
+  });
+  const comment = {
+    commentId: "9f1c5894-8295-431c-a1bf-2266ade4805d",
+    inquiryId,
+    draftId: draft.draftId,
+    tenantId: "alterbooth",
+    actor: "user:b",
+    verdict: "good" as const,
+    body: "ok",
+    createdAt: "2026-12-25T01:00:00.000Z",
+  };
+  await repository.addReviewComment(comment);
+  await repository.addReviewComment(comment);
+  assert.deepEqual(await repository.listReviewComments(inquiryId), [comment]);
+
+  const summaries = await repository.listReviewSummaries([inquiryId, other]);
+  assert.equal(summaries.get(inquiryId)?.commentCount, 1);
+  assert.equal(summaries.get(inquiryId)?.draft?.draftId, draft.draftId);
+  assert.deepEqual(summaries.get(other), { commentCount: 0 });
+
+  const next = { ...draft, title: "New", updatedAt: "2026-12-25T02:00:00.000Z" };
+  assert.equal(
+    await repository.saveDraft(next, {
+      expectedUpdatedAt: "2026-12-24T00:00:00.000Z",
+    }),
+    null,
+  );
+  const saved = await repository.saveDraft(next, {
+    expectedUpdatedAt: draft.updatedAt,
+  });
+  assert.equal(saved?.title, "New");
+});

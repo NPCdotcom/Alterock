@@ -1,164 +1,92 @@
-:root,
-:root[data-theme='light'] {
-  --text: #4f5663;
-  --text-h: #151821;
-  --bg: #f7f5f1;
-  --bg-outer: #ebe7e0;
-  --border: #d9d4cb;
-  --code-bg: #ebe6dc;
-  --accent: #0f6e6a;
-  --accent-bg: rgba(15, 110, 106, 0.12);
-  --accent-border: rgba(15, 110, 106, 0.45);
-  --social-bg: rgba(235, 230, 220, 0.55);
-  --shadow:
-    rgba(21, 24, 33, 0.08) 0 10px 15px -3px,
-    rgba(21, 24, 33, 0.04) 0 4px 6px -2px;
-  /* Prefer JP system faces so CJK never falls through Latin-only metrics. */
-  --sans:
-    'IBM Plex Sans', 'Noto Sans JP', 'Segoe UI', 'Hiragino Sans',
-    'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
-  --heading:
-    'IBM Plex Sans', 'Noto Sans JP', 'Segoe UI', 'Hiragino Sans',
-    'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
-  --mono:
-    'IBM Plex Mono', ui-monospace, Consolas, 'MS Gothic', monospace;
+:root {
+  --blue: #1259a7;
+  --blue-t: #e3eefa;
+  --blue-ink: #0c437f;
+  --green: #0a7d53;
+  --green-t: #dcf3e7;
+  --green-line: #7cc7a8;
+  --ink: #15303f;
+  --sub: #546b78;
+  --line: #cfdfe4;
+  --field: #8fa9b3;
+  --bg: #f2f8f8;
+  --surface: #fff;
+  --off: #63727a;
+  --off-t: #e8edef;
+  --warn: #9a5a00;
+  --warn-t: #fdf1dc;
+  --mark: #ffef9f;
 
-  font-family: var(--sans);
-  font-size: 18px;
-  line-height: 1.45;
-  letter-spacing: 0.01em;
+  /* Names used by the admin panels */
+  --text: var(--ink);
+  --text-h: var(--ink);
+  --border: var(--line);
+  --code-bg: var(--bg);
+
   color-scheme: light;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: weight style;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 :root[data-theme='dark'] {
-  --text: #a7b0bf;
-  --text-h: #eef2f7;
-  --bg: #12151c;
-  --bg-outer: #0c0e13;
-  --border: #2a3140;
-  --code-bg: #1b2130;
-  --accent: #4db6b0;
-  --accent-bg: rgba(77, 182, 176, 0.16);
-  --accent-border: rgba(77, 182, 176, 0.5);
-  --social-bg: rgba(27, 33, 48, 0.65);
-  --shadow:
-    rgba(0, 0, 0, 0.45) 0 10px 15px -3px, rgba(0, 0, 0, 0.28) 0 4px 6px -2px;
+  --blue: #82b8f2;
+  --blue-t: #17324d;
+  --blue-ink: #cfe4fb;
+  --green: #5ccb9c;
+  --green-t: #143a2d;
+  --green-line: #3c8f6e;
+  --ink: #e3edf1;
+  --sub: #a0b4be;
+  --line: #2f4552;
+  --field: #5c7683;
+  --bg: #101d25;
+  --surface: #182832;
+  --off: #a3b1b8;
+  --off-t: #27373f;
+  --warn: #f0b45c;
+  --warn-t: #3d2e14;
+  --mark: #5d5312;
   color-scheme: dark;
 }
 
-@media (max-width: 1024px) {
-  :root,
-  :root[data-theme='light'],
-  :root[data-theme='dark'] {
-    font-size: 16px;
-  }
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-left: 1px solid var(--border);
-  border-right: 1px solid var(--border);
-  min-height: 100vh;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+* {
   box-sizing: border-box;
-  background: var(--bg);
-  overflow-x: clip;
 }
-
+html,
+body,
+#root {
+  height: 100%;
+}
 body {
   margin: 0;
-  background: var(--bg-outer);
+  font:
+    15px/1.7 'BIZ UDPGothic', 'Hiragino Sans', 'Noto Sans JP',
+    'Noto Sans CJK JP', sans-serif;
+  color: var(--ink);
+  background: var(--bg);
 }
-
 h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 600;
-  color: var(--text-h);
-  overflow-wrap: anywhere;
-  word-break: normal;
-  line-break: strict;
-}
-
-h1 {
-  /* clamp avoids huge fixed px + negative tracking that breaks JP in Opera GX */
-  font-size: clamp(1.75rem, 4.2vw + 1rem, 2.75rem);
-  line-height: 1.25;
-  letter-spacing: 0.02em;
-  margin: 1.25rem 0;
-  max-width: 100%;
-}
-
-:lang(en) h1 {
-  letter-spacing: -0.02em;
-}
-
-h2 {
-  font-size: clamp(1.15rem, 1.2vw + 0.9rem, 1.5rem);
-  line-height: 1.3;
-  letter-spacing: 0.01em;
-  margin: 0 0 0.5rem;
-}
-
-p {
+h2,
+h3,
+p,
+blockquote {
   margin: 0;
+}
+p {
   overflow-wrap: anywhere;
 }
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+button,
+textarea {
+  font: inherit;
+  color: inherit;
 }
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+a {
+  color: var(--blue);
 }
-
-.app-shell {
-  font-family: var(--sans);
-  padding: 2.5rem 2rem 3rem;
-  max-width: 720px;
-  margin: 0 auto;
-  width: 100%;
-  box-sizing: border-box;
-  text-align: left;
+:is(a, button, summary, input, select):focus-visible {
+  outline: 3px solid #6aaef0;
+  outline-offset: 2px;
 }
-
-.app-shell--review {
-  max-width: 1120px;
-}
-
-.app-kicker {
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.7;
-  font-size: 0.85rem;
-}
-
-.app-meta {
-  margin: 1.25rem 0 2rem;
-  padding-left: 1.2rem;
-}
-
-@media (max-width: 640px) {
-  .app-shell {
-    padding: 1.5rem 1rem 2rem;
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
   }
 }

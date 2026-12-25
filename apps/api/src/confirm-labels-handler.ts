@@ -6,9 +6,12 @@ import {
 } from "@alterock/contracts";
 import {
   confirmInquiryLabels,
+  reclassifyInquiry,
+  type AnswerDraftRepository,
   type AuditRepository,
   type InquiryRecord,
   type IntakeWorkerRepository,
+  type LabelAssigner,
 } from "@alterock/domain";
 
 export type ConfirmLabelsHandlerDeps = {
@@ -29,6 +32,93 @@ export function toInquiryLabelsView(inquiry: InquiryRecord): InquiryLabelsView {
     state: inquiry.state,
     labels: inquiry.labels,
   });
+}
+
+export async function handleReclassifyInquiry(
+  inquiryId: string,
+  deps: ConfirmLabelsHandlerDeps & {
+    assigner: LabelAssigner;
+    drafts: AnswerDraftRepository;
+  },
+): Promise<
+  | {
+      status: 200;
+      body: {
+        status: "reclassified";
+        previousState: InquiryRecord["state"];
+        inquiry: InquiryLabelsView;
+      };
+    }
+  | {
+      status: 400 | 404 | 409;
+      body: { error: string; category: string; message: string };
+    }
+> {
+  if (!inquiryId?.trim()) {
+    return {
+      status: 400,
+      body: {
+        error: "invalid_input",
+        category: "invalid_input",
+        message: "inquiryId is required",
+      },
+    };
+  }
+  const result = await reclassifyInquiry({
+    inquiryId,
+    repository: deps.repository,
+    draftRepository: deps.drafts,
+    assigner: deps.assigner,
+    now: deps.now,
+  });
+  if (result.kind === "not_found") {
+    return {
+      status: 404,
+      body: {
+        error: "not_found",
+        category: "not_found",
+        message: `inquiry not found: ${result.inquiryId}`,
+      },
+    };
+  }
+  if (result.kind === "blocked") {
+    return {
+      status: 409,
+      body: {
+        error: "draft_locked",
+        category: "conflict",
+        message: `labels cannot change while the answer draft is ${result.draftStatus}`,
+      },
+    };
+  }
+  if (result.kind === "conflict") {
+    return {
+      status: 409,
+      body: {
+        error: "inquiry_changed",
+        category: "conflict",
+        message: "inquiry changed during reclassification; reload and retry",
+      },
+    };
+  }
+  if (result.kind === "rejected") {
+    return {
+      status: 400,
+      body: {
+        error: "invalid_input",
+        category: "invalid_input",
+        message: result.reason,
+      },
+    };
+  }
+  return {
+    status: 200,
+    body: {
+      status: "reclassified",
+      previousState: result.previousState,
+      inquiry: toInquiryLabelsView(result.inquiry),
+    },
+  };
 }
 
 export async function handleGetInquiryLabels(

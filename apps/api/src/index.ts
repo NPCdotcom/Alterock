@@ -17,8 +17,11 @@ import {
   type TenantProductCatalogRepository,
 } from "@alterock/domain";
 import { resolveWebhookAuthorization } from "./backlog-webhook-auth.js";
-import { requireAuthz } from "./require-authz.js";
-import { resolveSwaPrincipalFromHeaders } from "./swa-principal.js";
+import { requireAuthz, withSignedInActor } from "./require-authz.js";
+import {
+  isPlatformAuthEnforced,
+  resolveSwaPrincipalFromHeaders,
+} from "./swa-principal.js";
 import {
   createAnswerDraftRepository,
   createAnswerReflectionRepository,
@@ -38,12 +41,28 @@ import {
 } from "@alterock/persistence";
 import { handleListAuditForInquiry } from "./audit-handler.js";
 import {
+  handleAddReviewComment,
   handleDecideAnswerDraftReview,
   handleEditAnswerDraft,
   handleGenerateAnswerDraft,
   handleGetLatestAnswerDraft,
+  handleListReviewComments,
+  handleReopenAnswerDraft,
+  handlePromoteApprovedAnswerToKnowledge,
   handleSubmitAnswerDraft,
+  requiredRoleForReview,
 } from "./answer-draft-handler.js";
+import {
+  handleActivateKnowledgeGeneration,
+  handleAlignKnowledgeGenerationLabels,
+  handleCreateKnowledgeGenerationSuccessor,
+  handleDeprecateTaxonomyLabel,
+  handleGetTaxonomy,
+  handleListKnowledgeGenerations,
+  handleMergeTaxonomyLabels,
+  handleReindexKnowledgeGeneration,
+  handleRollbackKnowledgeGeneration,
+} from "./knowledge-maintenance-handler.js";
 import {
   handleGetCatalog,
   handleRegisterBacklogAllow,
@@ -69,12 +88,15 @@ import {
 import {
   handleConfirmInquiryLabels,
   handleGetInquiryLabels,
+  handleReclassifyInquiry,
 } from "./confirm-labels-handler.js";
 import {
   handleIndexKnowledgeDocument,
   handleSearchByLabels,
   handleSearchForInquiry,
 } from "./retrieval-handler.js";
+
+type BacklogReplyConnector = BacklogAnswerReflector & { mode: "mock" | "live" };
 
 let catalogRepositoryPromise: Promise<CatalogStore> | undefined;
 
@@ -132,9 +154,15 @@ let answerDraftComposerPromise: Promise<AnswerDraftComposer> | undefined;
 async function getAnswerDraftComposer(): Promise<AnswerDraftComposer> {
   if (!answerDraftComposerPromise) {
     answerDraftComposerPromise = (async () => {
-      const taxonomy = await getTaxonomyReady();
+      const [taxonomy, documents, generations] = await Promise.all([
+        getTaxonomyReady(),
+        getKnowledgeDocumentRepository(),
+        getKnowledgeGenerationRepository(),
+      ]);
       const assigner = createLabelAssignerFromEnv(process.env, {
         repository: taxonomy.repository,
+        documents,
+        generations,
       });
       const composer = createPipelineAwareDraftComposerFromEnv(process.env, {
         taxonomy: taxonomy.repository,
@@ -178,7 +206,7 @@ let knowledgeGenerationRepositoryPromise: Promise<KnowledgeGenerationStore> | un
 let auditRepositoryPromise: Promise<AuditStore> | undefined;
 let answerDraftRepositoryPromise: Promise<AnswerDraftStore> | undefined;
 let answerReflectionRepositoryPromise: Promise<AnswerReflectionStore> | undefined;
-let backlogAnswerReflector: BacklogAnswerReflector | undefined;
+let backlogAnswerReflector: BacklogReplyConnector | undefined;
 
 async function getIntakeRepository(): Promise<IntakeStore> {
   if (!intakeRepositoryPromise) {
@@ -212,6 +240,10 @@ async function getKnowledgeGenerationRepository(): Promise<KnowledgeGenerationSt
     );
   }
   return knowledgeGenerationRepositoryPromise;
+}
+
+async function getTaxonomyRepository() {
+  return (await getTaxonomyReady()).repository;
 }
 
 async function getAuditRepository(): Promise<AuditStore> {
@@ -248,7 +280,7 @@ async function getAnswerReflectionRepository(): Promise<AnswerReflectionStore> {
   return answerReflectionRepositoryPromise;
 }
 
-function getBacklogAnswerReflector(): BacklogAnswerReflector {
+function getBacklogAnswerReflector(): BacklogReplyConnector {
   if (!backlogAnswerReflector) {
     backlogAnswerReflector = new MockBacklogAnswerReflector();
     console.log("backlog answer reflector mode=mock");
@@ -288,6 +320,7 @@ app.http("authWhoami", {
       status: 200,
       jsonBody: {
         authzMode: process.env.ALTEROCK_AUTHZ_MODE ?? null,
+        platformAuthEnforced: isPlatformAuthEnforced(),
         msHeaders,
         principal,
       },
@@ -676,6 +709,39 @@ app.http("getInquiryLabels", {
   },
 });
 
+app.http("reclassifyInquiry", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "inquiries/{inquiryId}/reclassify",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const inquiryId = request.params.inquiryId ?? "";
+    const [repository, taxonomy, documents, generations, drafts] =
+      await Promise.all([
+        getIntakeRepository(),
+        getTaxonomyReady(),
+        getKnowledgeDocumentRepository(),
+        getKnowledgeGenerationRepository(),
+        getAnswerDraftRepository(),
+      ]);
+    const assigner = createLabelAssignerFromEnv(process.env, {
+      repository: taxonomy.repository,
+      documents,
+      generations,
+    });
+    const result = await handleReclassifyInquiry(inquiryId, {
+      repository,
+      drafts,
+      assigner,
+    });
+    context.log("reclassify inquiry", { inquiryId, status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
 app.http("confirmInquiryLabels", {
   methods: ["POST"],
   authLevel: "anonymous",
@@ -757,12 +823,18 @@ app.http("listOperationsInquiries", {
     if (authz.denied) {
       return authz.denied;
     }
-    const [inquiries, defaultTenantId] = await Promise.all([
+    const [inquiries, drafts, defaultTenantId] = await Promise.all([
       getIntakeRepository(),
+      getAnswerDraftRepository(),
       getDefaultTenantId(),
     ]);
     const result = await handleListOperationsInquiries(
-      { inquiries, defaultTenantId },
+      {
+        inquiries,
+        drafts,
+        defaultTenantId,
+        backlogReplyMode: getBacklogAnswerReflector().mode,
+      },
       {
         productId: request.query.get("productId") ?? undefined,
         focus: request.query.get("focus") ?? undefined,
@@ -857,6 +929,10 @@ app.http("indexKnowledgeDocument", {
   authLevel: "anonymous",
   route: "knowledge/documents",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
     let json: unknown;
     try {
       json = await request.json();
@@ -870,14 +946,16 @@ app.http("indexKnowledgeDocument", {
         },
       };
     }
-    const [documents, generations, defaultTenantId] = await Promise.all([
+    const [documents, generations, taxonomy, defaultTenantId] = await Promise.all([
       getKnowledgeDocumentRepository(),
       getKnowledgeGenerationRepository(),
+      getTaxonomyRepository(),
       getDefaultTenantId(),
     ]);
     const result = await handleIndexKnowledgeDocument(json, {
       documents,
       generations,
+      taxonomy,
       defaultTenantId,
     });
     context.log("index knowledge document", { status: result.status });
@@ -890,6 +968,10 @@ app.http("searchKnowledgeByLabels", {
   authLevel: "anonymous",
   route: "knowledge/search",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "authenticated");
+    if (authz.denied) {
+      return authz.denied;
+    }
     let json: unknown;
     try {
       json = await request.json();
@@ -903,14 +985,16 @@ app.http("searchKnowledgeByLabels", {
         },
       };
     }
-    const [documents, generations, defaultTenantId] = await Promise.all([
+    const [documents, generations, taxonomy, defaultTenantId] = await Promise.all([
       getKnowledgeDocumentRepository(),
       getKnowledgeGenerationRepository(),
+      getTaxonomyRepository(),
       getDefaultTenantId(),
     ]);
     const result = await handleSearchByLabels(json, {
       documents,
       generations,
+      taxonomy,
       defaultTenantId,
     });
     context.log("search knowledge by labels", { status: result.status });
@@ -923,16 +1007,22 @@ app.http("searchKnowledgeForInquiry", {
   authLevel: "anonymous",
   route: "inquiries/{inquiryId}/knowledge/search",
   handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "authenticated");
+    if (authz.denied) {
+      return authz.denied;
+    }
     const inquiryId = request.params.inquiryId;
-    const [documents, generations, inquiries, defaultTenantId] = await Promise.all([
+    const [documents, generations, taxonomy, inquiries, defaultTenantId] = await Promise.all([
       getKnowledgeDocumentRepository(),
       getKnowledgeGenerationRepository(),
+      getTaxonomyRepository(),
       getIntakeRepository(),
       getDefaultTenantId(),
     ]);
     const result = await handleSearchForInquiry(inquiryId ?? "", {
       documents,
       generations,
+      taxonomy,
       inquiries,
       defaultTenantId,
     }, {
@@ -943,6 +1033,262 @@ app.http("searchKnowledgeForInquiry", {
       inquiryId,
       status: result.status,
     });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+async function maintenanceDeps() {
+  const [taxonomy, documents, generations, defaultTenantId] = await Promise.all([
+    getTaxonomyRepository(),
+    getKnowledgeDocumentRepository(),
+    getKnowledgeGenerationRepository(),
+    getDefaultTenantId(),
+  ]);
+  return { taxonomy, documents, generations, defaultTenantId };
+}
+
+app.http("getTaxonomy", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "taxonomy",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "authenticated");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleGetTaxonomy(
+      {
+        tenantId: request.query.get("tenantId") ?? undefined,
+        homeId: request.query.get("homeId") ?? undefined,
+      },
+      await maintenanceDeps(),
+    );
+    context.log("get taxonomy", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("deprecateTaxonomyLabel", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "taxonomy/deprecate",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    let json: unknown;
+    try {
+      json = await request.json();
+    } catch {
+      return {
+        status: 400,
+        jsonBody: {
+          error: "invalid_input",
+          category: "invalid_input",
+          message: "body must be JSON",
+        },
+      };
+    }
+    const result = await handleDeprecateTaxonomyLabel(json, await maintenanceDeps());
+    context.log("deprecate taxonomy label", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("mergeTaxonomyLabels", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "taxonomy/merge",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    let json: unknown;
+    try {
+      json = await request.json();
+    } catch {
+      return {
+        status: 400,
+        jsonBody: {
+          error: "invalid_input",
+          category: "invalid_input",
+          message: "body must be JSON",
+        },
+      };
+    }
+    const result = await handleMergeTaxonomyLabels(json, await maintenanceDeps());
+    context.log("merge taxonomy labels", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("listKnowledgeGenerations", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "knowledge/generations",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "authenticated");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleListKnowledgeGenerations(
+      {
+        tenantId: request.query.get("tenantId") ?? undefined,
+        homeId: request.query.get("homeId") ?? undefined,
+      },
+      await maintenanceDeps(),
+    );
+    context.log("list knowledge generations", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("createKnowledgeGenerationSuccessor", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "knowledge/generations/successor",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    let json: unknown = {};
+    try {
+      const text = await request.text();
+      json = text ? JSON.parse(text) : {};
+    } catch {
+      return {
+        status: 400,
+        jsonBody: {
+          error: "invalid_input",
+          category: "invalid_input",
+          message: "body must be JSON",
+        },
+      };
+    }
+    const result = await handleCreateKnowledgeGenerationSuccessor(
+      json,
+      await maintenanceDeps(),
+    );
+    context.log("create knowledge generation successor", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("reindexKnowledgeGeneration", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "knowledge/generations/{generationId}/reindex",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    let json: unknown = {};
+    try {
+      const text = await request.text();
+      json = text ? JSON.parse(text) : {};
+    } catch {
+      return {
+        status: 400,
+        jsonBody: {
+          error: "invalid_input",
+          category: "invalid_input",
+          message: "body must be JSON",
+        },
+      };
+    }
+    const result = await handleReindexKnowledgeGeneration(
+      request.params.generationId ?? "",
+      json,
+      await maintenanceDeps(),
+    );
+    context.log("reindex knowledge generation", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("alignKnowledgeGenerationLabels", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "knowledge/generations/{generationId}/align-labels",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleAlignKnowledgeGenerationLabels(
+      request.params.generationId ?? "",
+      await maintenanceDeps(),
+    );
+    context.log("align knowledge generation labels", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("activateKnowledgeGenerationHttp", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "knowledge/generations/{generationId}/activate",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    let json: unknown = {};
+    try {
+      const text = await request.text();
+      json = text ? JSON.parse(text) : {};
+    } catch {
+      return {
+        status: 400,
+        jsonBody: {
+          error: "invalid_input",
+          category: "invalid_input",
+          message: "body must be JSON",
+        },
+      };
+    }
+    const result = await handleActivateKnowledgeGeneration(
+      request.params.generationId ?? "",
+      json,
+      await maintenanceDeps(),
+    );
+    context.log("activate knowledge generation", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("rollbackKnowledgeGenerationHttp", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "knowledge/generations/rollback",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    let json: unknown = {};
+    try {
+      const text = await request.text();
+      json = text ? JSON.parse(text) : {};
+    } catch {
+      return {
+        status: 400,
+        jsonBody: {
+          error: "invalid_input",
+          category: "invalid_input",
+          message: "body must be JSON",
+        },
+      };
+    }
+    const result = await handleRollbackKnowledgeGeneration(
+      json,
+      await maintenanceDeps(),
+    );
+    context.log("rollback knowledge generation", { status: result.status });
     return { status: result.status, jsonBody: result.body };
   },
 });
@@ -970,17 +1316,19 @@ app.http("generateAnswerDraft", {
         },
       };
     }
-    const [drafts, inquiries, documents, generations] = await Promise.all([
+    const [drafts, inquiries, documents, generations, taxonomy] = await Promise.all([
       getAnswerDraftRepository(),
       getIntakeRepository(),
       getKnowledgeDocumentRepository(),
       getKnowledgeGenerationRepository(),
+      getTaxonomyRepository(),
     ]);
     const result = await handleGenerateAnswerDraft(inquiryId, json, {
       drafts,
       inquiries,
       documents,
       generations,
+      taxonomy,
       composer: await getAnswerDraftComposer(),
     });
     context.log("generate answer draft", { inquiryId, status: result.status });
@@ -1114,21 +1462,131 @@ app.http("reviewAnswerDraft", {
         },
       };
     }
-    const [drafts, inquiries, documents, generations, audits] = await Promise.all([
-      getAnswerDraftRepository(),
-      getIntakeRepository(),
-      getKnowledgeDocumentRepository(),
-      getKnowledgeGenerationRepository(),
-      getAuditRepository(),
-    ]);
-    const result = await handleDecideAnswerDraftReview(draftId, json, {
+    const reviewAuthz = requireAuthz(request, requiredRoleForReview(json));
+    if (reviewAuthz.denied) {
+      return reviewAuthz.denied;
+    }
+    const [drafts, inquiries, documents, generations, taxonomy, audits] =
+      await Promise.all([
+        getAnswerDraftRepository(),
+        getIntakeRepository(),
+        getKnowledgeDocumentRepository(),
+        getKnowledgeGenerationRepository(),
+        getTaxonomyRepository(),
+        getAuditRepository(),
+      ]);
+    const result = await handleDecideAnswerDraftReview(draftId, withSignedInActor(json, reviewAuthz.decision), {
       drafts,
       inquiries,
       documents,
       generations,
+      taxonomy,
       audits,
     });
     context.log("review answer draft", { draftId, status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("reopenAnswerDraft", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "answer-drafts/{draftId}/reopen",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const draftId = request.params.draftId ?? "";
+    const json = await request.json().catch(() => null);
+    const [drafts, inquiries, documents, generations, taxonomy, reflections, audits] =
+      await Promise.all([
+        getAnswerDraftRepository(),
+        getIntakeRepository(),
+        getKnowledgeDocumentRepository(),
+        getKnowledgeGenerationRepository(),
+        getTaxonomyRepository(),
+        getAnswerReflectionRepository(),
+        getAuditRepository(),
+      ]);
+    const result = await handleReopenAnswerDraft(
+      draftId,
+      withSignedInActor(json, authz.decision),
+      { drafts, inquiries, documents, generations, taxonomy, reflections, audits },
+    );
+    context.log("reopen answer draft", { draftId, status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("listReviewComments", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "inquiries/{inquiryId}/review-comments",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const inquiryId = request.params.inquiryId ?? "";
+    const result = await handleListReviewComments(inquiryId, {
+      drafts: await getAnswerDraftRepository(),
+    });
+    context.log("list review comments", { inquiryId, status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("addReviewComment", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "answer-drafts/{draftId}/comments",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const draftId = request.params.draftId ?? "";
+    const json = await request.json().catch(() => null);
+    const result = await handleAddReviewComment(
+      draftId,
+      withSignedInActor(json, authz.decision),
+      { drafts: await getAnswerDraftRepository() },
+    );
+    context.log("add review comment", { draftId, status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("promoteApprovedAnswerToKnowledge", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "answer-drafts/{draftId}/promote-knowledge",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const draftId = request.params.draftId ?? "";
+    const [drafts, inquiries, documents, generations, taxonomy] =
+      await Promise.all([
+        getAnswerDraftRepository(),
+        getIntakeRepository(),
+        getKnowledgeDocumentRepository(),
+        getKnowledgeGenerationRepository(),
+        getTaxonomyRepository(),
+      ]);
+    const result = await handlePromoteApprovedAnswerToKnowledge(draftId, {
+      drafts,
+      inquiries,
+      documents,
+      generations,
+      taxonomy,
+    });
+    context.log("promote approved answer to knowledge", {
+      draftId,
+      status: result.status,
+    });
     return { status: result.status, jsonBody: result.body };
   },
 });

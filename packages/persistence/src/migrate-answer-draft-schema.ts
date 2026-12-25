@@ -1,9 +1,13 @@
 import type { Pool, PoolClient } from "pg";
-import { ANSWER_DRAFT_SCHEMA_SQL } from "./answer-draft-schema.js";
+import {
+  ANSWER_DRAFT_SCHEMA_SQL,
+  REVIEW_COMMENT_SCHEMA_SQL,
+} from "./answer-draft-schema.js";
 
 export type AnswerDraftMigrationId =
   | "2026-12-10-ensure-answer-drafts-table"
-  | "2026-12-12-answer-draft-composer-provenance";
+  | "2026-12-12-answer-draft-composer-provenance"
+  | "2026-12-25-answer-review-comments";
 
 export type AnswerDraftMigration = {
   id: AnswerDraftMigrationId;
@@ -99,6 +103,11 @@ export const ANSWER_DRAFT_MIGRATIONS: AnswerDraftMigration[] = [
   {
     id: "2026-12-12-answer-draft-composer-provenance",
     up: ensureComposerProvenanceColumns,
+  },
+  {
+    id: "2026-12-25-answer-review-comments",
+    up: (client) =>
+      ensureTable(client, "answer_review_comments", REVIEW_COMMENT_SCHEMA_SQL),
   },
 ];
 

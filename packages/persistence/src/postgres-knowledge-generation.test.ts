@@ -59,3 +59,27 @@ test("Postgres knowledge generation ensure activate rollback", async () => {
   const active = await repository.getActiveGeneration(home);
   assert.equal(active?.generationId, ensured.generation.generationId);
 });
+
+test("Postgres switchActiveGeneration keeps the old generation active when the target is stale", async () => {
+  const db = newDb({ autoCreateForeignKeyIndices: true });
+  const { Pool } = db.adapters.createPg();
+  const pool = new Pool();
+  await applyKnowledgeGenerationMigrations(pool);
+  const repository = new PostgresKnowledgeGenerationRepository(pool);
+  const home = { tenantId: "alterbooth", homeId: "_company" };
+  const active = await ensureKnowledgeGeneration({ home, repository });
+  const successor = await createKnowledgeGenerationSuccessor({ home, repository });
+  assert.equal(successor.kind, "created");
+  if (successor.kind !== "created") {
+    return;
+  }
+  const switched = await repository.switchActiveGeneration({
+    fromGenerationId: active.generation.generationId,
+    toGenerationId: successor.generation.generationId,
+    expectedToState: "retired",
+    now: "2026-12-25T00:00:00.000Z",
+  });
+  assert.equal(switched, null);
+  const after = await repository.getActiveGeneration(home);
+  assert.equal(after?.generationId, active.generation.generationId);
+});

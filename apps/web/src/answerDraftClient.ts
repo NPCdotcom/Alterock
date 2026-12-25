@@ -44,6 +44,7 @@ export type DecideAnswerDraftReviewResponse = {
     | "already_approved"
     | "already_rejected";
   draft: AnswerDraftView;
+  knowledge?: { status: "promoted" | "failed"; message?: string };
 };
 
 type ClientError = { ok: false; status: number; message: string };
@@ -122,6 +123,7 @@ export async function patchEditAnswerDraft(
     actor: string;
     title?: string;
     segments?: AnswerDraftSegment[];
+    expectedUpdatedAt?: string;
   },
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: true; body: EditAnswerDraftResponse } | ClientError> {
@@ -132,6 +134,7 @@ export async function patchEditAnswerDraft(
       actor: input.actor,
       title: input.title,
       segments: input.segments,
+      expectedUpdatedAt: input.expectedUpdatedAt,
     }),
   });
   const body = await readJson(response);
@@ -171,6 +174,7 @@ export async function postReviewAnswerDraft(
     actor: string;
     decision: "approve" | "reject";
     note?: string;
+    expectedUpdatedAt?: string;
   },
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: true; body: DecideAnswerDraftReviewResponse } | ClientError> {
@@ -181,6 +185,7 @@ export async function postReviewAnswerDraft(
       actor: input.actor,
       decision: input.decision,
       note: input.note,
+      expectedUpdatedAt: input.expectedUpdatedAt,
     }),
   });
   const body = await readJson(response);

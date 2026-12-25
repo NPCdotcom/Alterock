@@ -4,6 +4,7 @@ import {
   acceptSourceEvent,
   confirmInquiryLabels,
   InMemoryAnswerDraftRepository,
+  InMemoryAnswerReflectionRepository,
   InMemoryIntakeRepository,
   InMemoryKnowledgeDocumentRepository,
   indexKnowledgeDocument,
@@ -14,13 +15,21 @@ import {
   type CanonicalIssue,
   type IntakeRuntimeConfig,
   InMemoryKnowledgeGenerationRepository,
+  InMemoryTaxonomyRepository,
+  searchDocumentsForInquiry,
 } from "@alterock/domain";
 import {
   handleDecideAnswerDraftReview,
   handleEditAnswerDraft,
   handleGenerateAnswerDraft,
   handleGetLatestAnswerDraft,
+  handlePromoteApprovedAnswerToKnowledge,
+  handleAddReviewComment,
+  handleEditAnswerDraft as editDraft,
+  handleListReviewComments,
+  handleReopenAnswerDraft,
   handleSubmitAnswerDraft,
+  requiredRoleForReview,
 } from "./answer-draft-handler.js";
 
 const config: IntakeRuntimeConfig = {
@@ -238,7 +247,7 @@ test("AC2 GET latest returns draft or 404", async () => {
   assert.equal(latest.body.inquiryId, inquiryId);
 });
 
-test("AC3 PATCH edit editable only in draft|rejected", async () => {
+test("AC3 PATCH edit editable until approved", async () => {
   const inquiries = new InMemoryIntakeRepository();
   const drafts = new InMemoryAnswerDraftRepository();
   const inquiryId = await seedConfirmed(
@@ -272,6 +281,17 @@ test("AC3 PATCH edit editable only in draft|rejected", async () => {
     { actor: "user:alice" },
     deps({ inquiries, drafts }),
   );
+  const inReview = await handleEditAnswerDraft(
+    generated.body.draft.draftId,
+    { actor: "user:alice", title: "Fixed in review" },
+    deps({ inquiries, drafts }),
+  );
+  assert.equal(inReview.status, 200);
+  await handleDecideAnswerDraftReview(
+    generated.body.draft.draftId,
+    { actor: "user:bob", decision: "approve" },
+    deps({ inquiries, drafts }),
+  );
   const blocked = await handleEditAnswerDraft(
     generated.body.draft.draftId,
     { actor: "user:alice", title: "nope" },
@@ -283,6 +303,8 @@ test("AC3 PATCH edit editable only in draft|rejected", async () => {
 test("AC4 submit and review approve/reject with already_*", async () => {
   const inquiries = new InMemoryIntakeRepository();
   const drafts = new InMemoryAnswerDraftRepository();
+  const documents = new InMemoryKnowledgeDocumentRepository();
+  const generations = new InMemoryKnowledgeGenerationRepository();
   const inquiryId = await seedConfirmed(
     inquiries,
     "SUPPORT-draft-api-4",
@@ -291,7 +313,7 @@ test("AC4 submit and review approve/reject with already_*", async () => {
   const generated = await handleGenerateAnswerDraft(
     inquiryId,
     { actor: "user:alice" },
-    deps({ inquiries, drafts }),
+    deps({ inquiries, drafts, documents, generations }),
   );
   assert.equal(generated.status, 200);
   if (generated.status !== 200) {
@@ -325,7 +347,7 @@ test("AC4 submit and review approve/reject with already_*", async () => {
   const approved = await handleDecideAnswerDraftReview(
     draftId,
     { actor: "user:bob", decision: "approve", note: "lgtm" },
-    deps({ inquiries, drafts }),
+    deps({ inquiries, drafts, documents, generations }),
   );
   assert.equal(approved.status, 200);
   if (approved.status !== 200) {
@@ -337,13 +359,14 @@ test("AC4 submit and review approve/reject with already_*", async () => {
   const againApprove = await handleDecideAnswerDraftReview(
     draftId,
     { actor: "user:bob", decision: "approve" },
-    deps({ inquiries, drafts }),
+    deps({ inquiries, drafts, documents, generations }),
   );
   assert.equal(againApprove.status, 200);
   if (againApprove.status !== 200) {
     return;
   }
   assert.equal(againApprove.body.status, "already_approved");
+  assert.equal([...documents.documents.values()].length >= 1, true);
 
   const rejectInquiryId = await seedConfirmed(
     inquiries,
@@ -367,7 +390,7 @@ test("AC4 submit and review approve/reject with already_*", async () => {
   const rejected = await handleDecideAnswerDraftReview(
     forReject.body.draft.draftId,
     { actor: "user:carol", decision: "reject", note: "needs facts" },
-    deps({ inquiries, drafts }),
+    deps({ inquiries, drafts, documents, generations }),
   );
   assert.equal(rejected.status, 200);
   if (rejected.status !== 200) {
@@ -375,6 +398,79 @@ test("AC4 submit and review approve/reject with already_*", async () => {
   }
   assert.equal(rejected.body.status, "rejected");
   assert.equal(rejected.body.draft.status, "rejected");
+  const rejectedPromote = await handlePromoteApprovedAnswerToKnowledge(
+    forReject.body.draft.draftId,
+    deps({ inquiries, drafts, documents, generations }),
+  );
+  assert.equal(rejectedPromote.status, 409);
+});
+
+test("AC6 approve promotes Q&A; explicit promote is idempotent; later search hits", async () => {
+  const inquiries = new InMemoryIntakeRepository();
+  const drafts = new InMemoryAnswerDraftRepository();
+  const documents = new InMemoryKnowledgeDocumentRepository();
+  const generations = new InMemoryKnowledgeGenerationRepository();
+  const taxonomy = new InMemoryTaxonomyRepository();
+  const inquiryId = await seedConfirmed(
+    inquiries,
+    "SUPPORT-draft-api-6",
+    "n-draft-api-6",
+  );
+  const generated = await handleGenerateAnswerDraft(
+    inquiryId,
+    { actor: "user:alice" },
+    deps({ inquiries, drafts, documents, generations }),
+  );
+  assert.equal(generated.status, 200);
+  if (generated.status !== 200) {
+    return;
+  }
+  await handleSubmitAnswerDraft(
+    generated.body.draft.draftId,
+    { actor: "user:alice" },
+    deps({ inquiries, drafts, documents, generations }),
+  );
+  const approved = await handleDecideAnswerDraftReview(
+    generated.body.draft.draftId,
+    { actor: "user:bob", decision: "approve" },
+    { ...deps({ inquiries, drafts, documents, generations }), taxonomy },
+  );
+  assert.equal(approved.status, 200);
+  assert.equal([...documents.documents.values()].length, 1);
+  const promotedDoc = [...documents.documents.values()][0]!;
+  assert.equal(promotedDoc.source.externalId, inquiryId);
+
+  const again = await handlePromoteApprovedAnswerToKnowledge(
+    generated.body.draft.draftId,
+    { ...deps({ inquiries, drafts, documents, generations }), taxonomy },
+  );
+  assert.equal(again.status, 200);
+  if (again.status !== 200) {
+    return;
+  }
+  assert.equal(again.body.status, "updated");
+  assert.equal(again.body.document.documentId, promotedDoc.documentId);
+
+  const laterId = await seedConfirmed(
+    inquiries,
+    "SUPPORT-draft-api-6b",
+    "n-draft-api-6b",
+  );
+  const laterSearch = await searchDocumentsForInquiry({
+    inquiryId: laterId,
+    inquiryRepository: inquiries,
+    documentRepository: documents,
+    generationRepository: generations,
+  });
+  assert.ok(!("kind" in laterSearch));
+  if ("kind" in laterSearch) {
+    return;
+  }
+  assert.ok(
+    laterSearch.hits.some(
+      (hit) => hit.document.documentId === promotedDoc.documentId,
+    ),
+  );
 });
 
 test("AC5 invalid actor is 400", async () => {
@@ -413,4 +509,170 @@ test("AC5 invalid actor is 400", async () => {
     deps({ inquiries, drafts }),
   );
   assert.equal(badReview.status, 400);
+});
+
+test("approval succeeds with a warning when saving to knowledge fails", async () => {
+  const inquiries = new InMemoryIntakeRepository();
+  const drafts = new InMemoryAnswerDraftRepository();
+  const documents = new InMemoryKnowledgeDocumentRepository();
+  const generations = new InMemoryKnowledgeGenerationRepository();
+  const inquiryId = await seedConfirmed(
+    inquiries,
+    "SUPPORT-draft-api-7",
+    "n-draft-api-7",
+  );
+  const all = deps({ inquiries, drafts, documents, generations });
+  const generated = await handleGenerateAnswerDraft(
+    inquiryId,
+    { actor: "user:alice" },
+    all,
+  );
+  assert.equal(generated.status, 200);
+  if (generated.status !== 200) {
+    return;
+  }
+  const { draftId } = generated.body.draft;
+  await handleSubmitAnswerDraft(draftId, { actor: "user:alice" }, all);
+  documents.upsertDocument = async () => {
+    throw new Error("db down");
+  };
+  const approved = await handleDecideAnswerDraftReview(
+    draftId,
+    { actor: "user:bob", decision: "approve" },
+    all,
+  );
+  assert.equal(approved.status, 200);
+  if (approved.status !== 200) {
+    return;
+  }
+  assert.equal(approved.body.status, "approved");
+  assert.equal(approved.body.draft.status, "approved");
+  assert.equal(approved.body.knowledge?.status, "failed");
+});
+
+test("approve requires approver; reject requires agent", () => {
+  assert.equal(
+    requiredRoleForReview({ actor: "user:a", decision: "approve" }),
+    "approver",
+  );
+  assert.equal(
+    requiredRoleForReview({ actor: "user:a", decision: "reject" }),
+    "agent",
+  );
+});
+
+async function submittedDraft(issueKey: string) {
+  const inquiries = new InMemoryIntakeRepository();
+  const drafts = new InMemoryAnswerDraftRepository();
+  const documents = new InMemoryKnowledgeDocumentRepository();
+  const generations = new InMemoryKnowledgeGenerationRepository();
+  const reflections = new InMemoryAnswerReflectionRepository();
+  const inquiryId = await seedConfirmed(inquiries, issueKey, `n-${issueKey}`);
+  const all = {
+    ...deps({ inquiries, drafts, documents, generations }),
+    reflections,
+    now: undefined,
+  };
+  const generated = await handleGenerateAnswerDraft(
+    inquiryId,
+    { actor: "user:alice" },
+    all,
+  );
+  assert.equal(generated.status, 200);
+  if (generated.status !== 200) {
+    throw new Error("generate failed");
+  }
+  const { draftId } = generated.body.draft;
+  await handleSubmitAnswerDraft(draftId, { actor: "user:alice" }, all);
+  return { all, draftId, inquiryId, documents, drafts, reflections };
+}
+
+test("undo returns the answer to review, removes its knowledge, and is limited to the decider", async () => {
+  const { all, draftId, documents } = await submittedDraft("SUPPORT-undo-1");
+  await handleDecideAnswerDraftReview(
+    draftId,
+    { actor: "user:bob", decision: "approve" },
+    all,
+  );
+  assert.equal(documents.documents.size, 1);
+
+  const other = await handleReopenAnswerDraft(draftId, { actor: "user:eve" }, all);
+  assert.equal(other.status, 403);
+  assert.equal(documents.documents.size, 1);
+
+  const undone = await handleReopenAnswerDraft(draftId, { actor: "user:bob" }, all);
+  assert.equal(undone.status, 200);
+  assert.equal(undone.status === 200 && undone.body.draft.status, "in_review");
+  assert.equal(undone.status === 200 && undone.body.draft.decidedBy, undefined);
+  assert.equal(documents.documents.size, 0);
+});
+
+test("undo is refused once a reply to the customer has started", async () => {
+  const { all, draftId, inquiryId, drafts, reflections } =
+    await submittedDraft("SUPPORT-undo-2");
+  await handleDecideAnswerDraftReview(
+    draftId,
+    { actor: "user:bob", decision: "approve" },
+    all,
+  );
+  await reflections.createReflection({
+    reflectionId: "r1",
+    naturalKey: "k1",
+    draftId,
+    inquiryId,
+    tenantId: "alterbooth",
+    target: "backlog",
+    status: "failed",
+    body: "x",
+    actor: "user:bob",
+    attemptCount: 1,
+    createdAt: "2026-12-25T00:00:00.000Z",
+    updatedAt: "2026-12-25T00:00:00.000Z",
+  });
+  const undone = await handleReopenAnswerDraft(draftId, { actor: "user:bob" }, all);
+  assert.equal(undone.status, 409);
+  assert.equal((await drafts.getDraft(draftId))?.status, "approved");
+});
+
+test("editing keeps the answer in review, and approving an outdated version is refused", async () => {
+  const { all, draftId, drafts } = await submittedDraft("SUPPORT-edit-1");
+  const seen = (await drafts.getDraft(draftId))!;
+  const edited = await editDraft(
+    draftId,
+    { actor: "user:alice", title: "New title", expectedUpdatedAt: seen.updatedAt },
+    { ...all, now: "2030-01-01T00:00:00.000Z" },
+  );
+  assert.equal(edited.status, 200);
+  assert.equal(edited.status === 200 && edited.body.draft.status, "in_review");
+
+  const stale = await handleDecideAnswerDraftReview(
+    draftId,
+    { actor: "user:bob", decision: "approve", expectedUpdatedAt: seen.updatedAt },
+    all,
+  );
+  assert.equal(stale.status, 409);
+  assert.equal((await drafts.getDraft(draftId))?.status, "in_review");
+});
+
+test("comments keep the verdict and are not posted twice on resend", async () => {
+  const { all, draftId, inquiryId } = await submittedDraft("SUPPORT-comment-1");
+  const request = {
+    actor: "user:carol",
+    commentId: "6f1c5894-8295-431c-a1bf-2266ade4805d",
+    body: "条件を確認したい",
+    verdict: "needs_fix",
+  };
+  assert.equal((await handleAddReviewComment(draftId, request, all)).status, 200);
+  assert.equal((await handleAddReviewComment(draftId, request, all)).status, 200);
+  assert.equal(
+    (await handleAddReviewComment(draftId, { actor: "user:carol", body: " " }, all))
+      .status,
+    400,
+  );
+  const listed = await handleListReviewComments(inquiryId, all);
+  assert.equal(listed.status, 200);
+  if (listed.status === 200) {
+    assert.equal(listed.body.comments.length, 1);
+    assert.equal(listed.body.comments[0]?.verdict, "needs_fix");
+  }
 });

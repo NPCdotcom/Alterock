@@ -1,5 +1,12 @@
 import { ensureKnowledgeGeneration } from "./ensure-knowledge-generation.js";
 import type {
+  KnowledgeDocumentRecord,
+  KnowledgeDocumentRepository,
+} from "../retrieval/types.js";
+import { ensureTaxonomyCatalog } from "../taxonomy/ensure-taxonomy-catalog.js";
+import { resolveActiveTaxonomyKey } from "../taxonomy/resolve-active-key.js";
+import type { TaxonomyRepository } from "../taxonomy/types.js";
+import type {
   KnowledgeGenerationKind,
   KnowledgeGenerationRecord,
   KnowledgeGenerationRepository,
@@ -15,6 +22,13 @@ export type ActivateKnowledgeGenerationResult =
   | { kind: "activated"; generation: KnowledgeGenerationRecord }
   | { kind: "already_active"; generation: KnowledgeGenerationRecord }
   | { kind: "not_found"; generationId: string }
+  | {
+      kind: "incomplete";
+      /** In the current active generation but not in the target. */
+      missingTitles: string[];
+      /** In the target, but without any active label. */
+      unlabeledTitles: string[];
+    }
   | { kind: "rejected"; reason: string };
 
 export type RollbackKnowledgeGenerationResult =
@@ -55,9 +69,62 @@ export async function createKnowledgeGenerationSuccessor(input: {
   return { kind: "created", generation: created };
 }
 
+function sourceKey(document: KnowledgeDocumentRecord): string {
+  return `${document.source.type}:${document.source.externalId ?? ""}`;
+}
+
+async function findActivationGaps(input: {
+  current: KnowledgeGenerationRecord;
+  target: KnowledgeGenerationRecord;
+  documentRepository: KnowledgeDocumentRepository;
+  taxonomyRepository?: TaxonomyRepository;
+}): Promise<{ missingTitles: string[]; unlabeledTitles: string[] }> {
+  const home = {
+    tenantId: input.target.tenantId,
+    homeId: input.target.homeId,
+  };
+  const [currentDocs, targetDocs] = await Promise.all(
+    [input.current, input.target].map((generation) =>
+      input.documentRepository.listVisibleDocuments({
+        ...home,
+        generationId: generation.generationId,
+      }),
+    ),
+  );
+  const targetKeys = new Set(targetDocs!.map(sourceKey));
+  const missingTitles = currentDocs!
+    .filter((document) => !targetKeys.has(sourceKey(document)))
+    .map((document) => document.title);
+
+  let unlabeledTitles: string[] = [];
+  if (input.taxonomyRepository) {
+    const { catalog } = await ensureTaxonomyCatalog({
+      home,
+      repository: input.taxonomyRepository,
+    });
+    const labelsByKey = new Map(
+      catalog.labels.map((label) => [label.key, label]),
+    );
+    unlabeledTitles = targetDocs!
+      .filter(
+        (document) =>
+          !document.labelKeys.some((key) =>
+            resolveActiveTaxonomyKey(key, labelsByKey),
+          ),
+      )
+      .map((document) => document.title);
+  }
+  return { missingTitles, unlabeledTitles };
+}
+
 export async function activateKnowledgeGeneration(input: {
   generationId: string;
   repository: KnowledgeGenerationRepository;
+  /** When set, refuse to activate a generation that would lose documents. */
+  documentRepository?: KnowledgeDocumentRepository;
+  taxonomyRepository?: TaxonomyRepository;
+  /** Activate even when documents would become unreachable. */
+  force?: boolean;
   now?: string;
 }): Promise<ActivateKnowledgeGenerationResult> {
   const target = await input.repository.getGeneration(input.generationId);
@@ -81,32 +148,34 @@ export async function activateKnowledgeGeneration(input: {
     target.kind,
   );
 
-  if (currentActive && currentActive.generationId !== target.generationId) {
-    const retired = await input.repository.saveGeneration({
-      expectedState: "active",
-      generation: {
-        ...currentActive,
-        state: "retired",
-        updatedAt: now,
-      },
+  if (currentActive && input.documentRepository && !input.force) {
+    const gaps = await findActivationGaps({
+      current: currentActive,
+      target,
+      documentRepository: input.documentRepository,
+      taxonomyRepository: input.taxonomyRepository,
     });
-    if (!retired) {
-      return {
-        kind: "rejected",
-        reason: "failed to retire current active generation",
-      };
+    if (gaps.missingTitles.length > 0 || gaps.unlabeledTitles.length > 0) {
+      return { kind: "incomplete", ...gaps };
     }
   }
 
-  const activated = await input.repository.saveGeneration({
-    expectedState: "draft",
-    generation: {
-      ...target,
-      state: "active",
-      updatedAt: now,
-      activatedAt: now,
-    },
-  });
+  const activated = currentActive
+    ? await input.repository.switchActiveGeneration({
+        fromGenerationId: currentActive.generationId,
+        toGenerationId: target.generationId,
+        expectedToState: "draft",
+        now,
+      })
+    : await input.repository.saveGeneration({
+        expectedState: "draft",
+        generation: {
+          ...target,
+          state: "active",
+          updatedAt: now,
+          activatedAt: now,
+        },
+      });
   if (!activated) {
     return {
       kind: "rejected",
@@ -162,29 +231,11 @@ export async function rollbackKnowledgeGeneration(input: {
   }
 
   const now = input.now ?? new Date().toISOString();
-  const retiredCurrent = await input.repository.saveGeneration({
-    expectedState: "active",
-    generation: {
-      ...currentActive,
-      state: "retired",
-      updatedAt: now,
-    },
-  });
-  if (!retiredCurrent) {
-    return {
-      kind: "rejected",
-      reason: "failed to retire current active generation",
-    };
-  }
-
-  const restored = await input.repository.saveGeneration({
-    expectedState: "retired",
-    generation: {
-      ...target,
-      state: "active",
-      updatedAt: now,
-      activatedAt: now,
-    },
+  const restored = await input.repository.switchActiveGeneration({
+    fromGenerationId: currentActive.generationId,
+    toGenerationId: target.generationId,
+    expectedToState: "retired",
+    now,
   });
   if (!restored) {
     return {

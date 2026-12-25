@@ -4,7 +4,7 @@ status: draft
 created: 2026-12-10
 updated: 2026-12-17
 owner: project-team
-compilation_note: "2026-12-17 — SWA invite-lock · review workspace live on SWA/API"
+compilation_note: "2026-12-17 — SWA invite-lock · review workspace live · approved Q&A promote to knowledge"
 ---
 
 # Alterock — 現状マップ
@@ -48,11 +48,11 @@ compilation_note: "2026-12-17 — SWA invite-lock · review workspace live on SW
 |------------|----------|--------------------|------|
 | `product-scope` | Must | **Postgres catalog** · allow/credential refs · snapshot import/export · GitHub org discovery/bind | Wave 1/2 · [wave note](reviews/2026-12-15-wave1-wave2-binding-ai-check.md) |
 | `inquiry-intake` | Must | accept〜outbox〜Queue〜worker · catalog 解決 · live webhook | Phase0 + intake reviews |
-| `label-catalog-and-classification` | Must | seed/confirm/API · **`LABEL_ASSIGNER=azure_openai`**（taxonomy 制約 · smoke OK） | taxonomy reviews · Wave 2 |
-| `label-retrieval` | Must | ラベル検索 + HTTP API（ベクター未） | label-retrieval-* |
-| `answer-draft-and-review` | Must | API/UI · **`ANSWER_DRAFT_COMPOSER=azure_openai`** · **`INQUIRY_PIPELINE=unified`** 配線済 · **レビュー器**（一覧選択→質問+草案→編集→承認）· SWA 反映済 | answer-draft-* · Wave 1/2 · `d018553` · [vessel](reviews/2026-12-17-review-workspace-vessel-check.md) |
+| `label-catalog-and-classification` | Must | seed/confirm/API · **`LABEL_ASSIGNER=azure_openai`**（taxonomy 制約 · 過去 Q&A ヒント統合 · **`reclassify` worker/HTTP**） | taxonomy reviews · Wave 2 · [label hints](reviews/2026-12-19-label-hints-from-past-qa-check.md) · [reclassify](reviews/2026-12-19-reclassify-inquiry-job-check.md) |
+| `label-retrieval` | Must | ラベル検索 + HTTP API（ベクター未）· 承認 Q&A 昇格文書も検索対象 | label-retrieval-* · [promote](reviews/2026-12-17-promote-approved-qa-check.md) |
+| `answer-draft-and-review` | Must | API/UI · **`ANSWER_DRAFT_COMPOSER=azure_openai`** · **`INQUIRY_PIPELINE=unified`** 配線済 · **レビュー器**（一覧選択→質問+草案→編集→承認）· **承認時に Q&A を知識化** · SWA 反映済 | answer-draft-* · Wave 1/2 · `d018553` · [vessel](reviews/2026-12-17-review-workspace-vessel-check.md) · [promote](reviews/2026-12-17-promote-approved-qa-check.md) |
 | `answer-reflection` | Must | Backlog/GitHub 反映 · live 経路 G3 | answer-reflection-* · G3 |
-| `knowledge-maintenance` | Must | generation switch / bound reindex | knowledge-generation-* |
+| `knowledge-maintenance` | Must | generation switch / bound reindex · **保守 HTTP** · debug 知識シード · **承認 Q&A 昇格**（approve / POST promote-knowledge） | knowledge-generation-* · [HTTP](reviews/2026-12-17-knowledge-maintenance-http-check.md) · [promote](reviews/2026-12-17-promote-approved-qa-check.md) |
 | `audit-and-operations` | Must | inquiry 単位 audit | audit-* · G1.8 |
 | `operations-dashboard` | Should | list / retry / cancel · SWA **招待ロール限定** · catalog 管理 | ops reviews · G2 · [invite lock](reviews/2026-12-17-swa-invite-lock-check.md) |
 | `vector-retrieval-experiment` | Could | 未着手 | — |
@@ -83,7 +83,8 @@ compilation_note: "2026-12-17 — SWA invite-lock · review workspace live on SW
 
 | 項目 | 状態 |
 |------|------|
-| STATUS / README / project-state | 2026-12-17 追従（招待ロック · レビュー器 SWA 反映） |
+| STATUS / README / project-state | 2026-12-17 追従（招待ロック · レビュー器 SWA 反映 · Wiki 共有） |
+| 共有面 | [Wiki](https://github.com/NPCdotcom/Alterock/wiki) · 原稿 [`share/`](share/) · 正本は本 docs · Wiki は追従 |
 | linking · durable-binding | Wave 2 done 反映 |
 | reviews 索引 | 招待ロック · レビュー器 note |
 | 設計ギャップ（capability H1–H4） | 後回し維持（§6） |

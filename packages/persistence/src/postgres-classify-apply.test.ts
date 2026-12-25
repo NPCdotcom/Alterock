@@ -122,4 +122,21 @@ test("Postgres applyInquiryClassification persists labels", async () => {
   assert.ok(reloaded);
   assert.equal(reloaded.classificationStatus, "classified");
   assert.ok(reloaded.labels.length >= 2);
+
+  const reapply = (expectedUpdatedAt: string | undefined) =>
+    repository.applyInquiryClassification({
+      inquiryId: reloaded.inquiryId,
+      labels: [],
+      classificationStatus: "classified",
+      correlationId: "c-force",
+      now: "2026-12-09T12:10:00.000Z",
+      force: true,
+      expectedUpdatedAt,
+    });
+  const stale = await reapply("2026-12-09T12:04:00.000Z");
+  assert.equal(stale.outcome, "conflict");
+  assert.ok((await repository.getInquiry(reloaded.inquiryId))!.labels.length >= 2);
+  assert.ok(reloaded.updatedAt);
+  const fresh = await reapply(reloaded.updatedAt);
+  assert.equal(fresh.outcome, "applied");
 });

@@ -1,5 +1,7 @@
 import type { IntakeWorkerRepository } from "../intake/types.js";
+import type { AnswerDraftRecord, AnswerDraftRepository } from "../draft/types.js";
 import type {
+  OperationsAnswerSummary,
   OperationsFocus,
   OperationsInquiryRow,
   OperationsJobView,
@@ -19,6 +21,28 @@ function toJobView(
     attempts: job.attempts,
     lastErrorCategory: job.lastErrorCategory,
     nextAttemptAt: job.nextAttemptAt,
+  };
+}
+
+const ANSWER_EXCERPT_MAX = 160;
+
+function toAnswerSummary(draft: AnswerDraftRecord): OperationsAnswerSummary {
+  const text = draft.segments
+    .filter((segment) => segment.kind !== "missing")
+    .map((segment) => segment.text.trim())
+    .join(" ");
+  return {
+    draftId: draft.draftId,
+    status: draft.status,
+    excerpt:
+      text.length > ANSWER_EXCERPT_MAX
+        ? `${text.slice(0, ANSWER_EXCERPT_MAX - 1)}…`
+        : text,
+    citationCount: new Set(
+      draft.segments.flatMap((segment) => segment.citationDocumentIds),
+    ).size,
+    decidedBy: draft.decidedBy,
+    updatedAt: draft.updatedAt,
   };
 }
 
@@ -49,6 +73,7 @@ export async function listOperationsInquiries(input: {
   productId?: string;
   focus?: OperationsFocus;
   repository: IntakeWorkerRepository;
+  draftRepository?: AnswerDraftRepository;
 }): Promise<ListOperationsInquiriesResult> {
   if (!input.tenantId?.trim()) {
     return { kind: "rejected", reason: "tenantId is required" };
@@ -59,6 +84,9 @@ export async function listOperationsInquiries(input: {
     productId: input.productId?.trim() || undefined,
   });
   const jobs = await input.repository.listJobsByInquiryIds(
+    inquiries.map((inquiry) => inquiry.inquiryId),
+  );
+  const reviews = await input.draftRepository?.listReviewSummaries(
     inquiries.map((inquiry) => inquiry.inquiryId),
   );
   const jobsByInquiry = new Map<string, typeof jobs>();
@@ -80,6 +108,7 @@ export async function listOperationsInquiries(input: {
       jobs: inquiryJobs,
       linkState: link?.state,
     });
+    const review = reviews?.get(inquiry.inquiryId);
     rows.push({
       inquiryId: inquiry.inquiryId,
       tenantId: inquiry.tenantId,
@@ -90,6 +119,8 @@ export async function listOperationsInquiries(input: {
       labelConfirmationStatus: inquiry.labelConfirmationStatus,
       productIds: [...inquiry.productIds],
       attention,
+      answer: review?.draft ? toAnswerSummary(review.draft) : undefined,
+      commentCount: review?.commentCount ?? 0,
       jobs: inquiryJobs,
       createdAt: inquiry.createdAt,
       updatedAt: inquiry.updatedAt,
