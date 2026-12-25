@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  ensureTenantProductCatalog,
+  InMemoryIntakeRepository,
+  InMemoryKnowledgeDocumentRepository,
+  InMemoryKnowledgeGenerationRepository,
+  InMemoryTaxonomyProposalRepository,
+  InMemoryTaxonomyRepository,
+  InMemoryTenantProductCatalogRepository,
+  runNextTaxonomyProposal,
+} from "@alterock/domain";
+import {
+  handleApplyTaxonomyProposal,
+  handleClassifyUnlabeled,
+  handleGetTaxonomyProposal,
+  handleImportInquiries,
+  handleRequestTaxonomyProposal,
+} from "./taxonomy-proposal-handler.js";
+
+const home = { tenantId: "debug", homeId: "sikuttar" };
+const items = ["a", "b"].map((id) => ({ externalId: id, title: `title ${id}`, body: "" }));
+
+async function makeDeps() {
+  const catalog = new InMemoryTenantProductCatalogRepository();
+  await ensureTenantProductCatalog({ repository: catalog });
+  return {
+    taxonomy: new InMemoryTaxonomyRepository(),
+    proposals: new InMemoryTaxonomyProposalRepository(),
+    inquiries: new InMemoryIntakeRepository(),
+    catalog,
+    defaultTenantId: "debug",
+    companyGithubRepository: "o/r",
+  };
+}
+
+test("import, propose, apply and label", async () => {
+  const deps = await makeDeps();
+  const early = await handleRequestTaxonomyProposal(home, "user:a", deps);
+  assert.equal(early.status, 400);
+
+  const imported = await handleImportInquiries({ ...home, items }, "user:a", deps);
+  assert.deepEqual(imported.body, { created: 2, skipped: 0 });
+
+  const queued = await handleRequestTaxonomyProposal(home, "user:a", deps);
+  assert.equal(queued.status, 202);
+  await runNextTaxonomyProposal({
+    ...deps,
+    documents: new InMemoryKnowledgeDocumentRepository(),
+    generations: new InMemoryKnowledgeGenerationRepository(),
+    proposer: {
+      model: "m",
+      propose: async () => [
+        { kind: "add", key: "area.search", displayName: "検索", examples: ["Q1"], reason: "r" },
+      ],
+    },
+  });
+  const shown = await handleGetTaxonomyProposal(home, deps);
+  assert.ok(shown.status === 200 && shown.body.proposal);
+  assert.equal(shown.body.unlabeledCount, 2);
+  assert.equal(shown.body.proposal.changes[0]?.examples.length, 1);
+
+  const { proposalId } = shown.body.proposal;
+  const apply = () =>
+    handleApplyTaxonomyProposal(proposalId, { changes: [{ changeId: "c1" }] }, "user:b", deps);
+  assert.equal((await handleApplyTaxonomyProposal(proposalId, { changes: [] }, "u", deps)).status, 400);
+  assert.equal((await apply()).status, 200);
+  assert.equal((await apply()).status, 409);
+  assert.equal((await handleApplyTaxonomyProposal("none", { changes: [{ changeId: "c1" }] }, "u", deps)).status, 404);
+
+  const labels = await handleClassifyUnlabeled(home, deps);
+  assert.deepEqual(labels.body, { queued: 2 });
+});
+
+test("import refuses unknown products and broken files", async () => {
+  const deps = await makeDeps();
+  for (const body of [
+    { ...home, homeId: "unknown", items },
+    { ...home, items: [] },
+    { ...home, items: [{ title: "no id" }] },
+    null,
+  ]) {
+    assert.equal((await handleImportInquiries(body, "user:a", deps)).status, 400);
+  }
+  assert.equal(deps.inquiries.inquiries.size, 0);
+});

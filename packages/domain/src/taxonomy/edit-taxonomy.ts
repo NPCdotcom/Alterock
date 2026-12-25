@@ -1,9 +1,8 @@
 import { ensureTaxonomyCatalog } from "./ensure-taxonomy-catalog.js";
+import { mergeLabelDrafts, toLabelDraft } from "./review-taxonomy-changes.js";
 import type {
   TaxonomyCatalogSnapshot,
   TaxonomyHomeKey,
-  TaxonomyLabelDraft,
-  TaxonomyLabelRecord,
   TaxonomyRepository,
 } from "./types.js";
 
@@ -11,21 +10,6 @@ export type EditTaxonomyResult =
   | { kind: "applied"; catalog: TaxonomyCatalogSnapshot }
   | { kind: "already_applied"; catalog: TaxonomyCatalogSnapshot }
   | { kind: "rejected"; reason: string };
-
-function toDraft(label: TaxonomyLabelRecord): TaxonomyLabelDraft {
-  return {
-    key: label.key,
-    displayName: label.displayName,
-    aliases: [...label.aliases],
-    matchHints: [...label.matchHints],
-    status: label.status,
-    mergedIntoKey: label.mergedIntoKey,
-  };
-}
-
-function uniqueStrings(values: string[]): string[] {
-  return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
-}
 
 export async function deprecateTaxonomyLabel(input: {
   home: TaxonomyHomeKey;
@@ -60,7 +44,7 @@ export async function deprecateTaxonomyLabel(input: {
   }
 
   const nextLabels = catalog.labels.map((label) => {
-    const draft = toDraft(label);
+    const draft = toLabelDraft(label);
     if (label.key === labelKey) {
       draft.status = "deprecated";
       draft.mergedIntoKey = undefined;
@@ -135,28 +119,11 @@ export async function mergeTaxonomyLabels(input: {
     };
   }
 
-  const nextLabels = catalog.labels.map((label) => {
-    const draft = toDraft(label);
-    if (label.key === fromKey) {
-      draft.status = "merged";
-      draft.mergedIntoKey = intoKey;
-      return draft;
-    }
-    if (label.key === intoKey) {
-      draft.aliases = uniqueStrings([
-        ...draft.aliases,
-        from.key,
-        ...from.aliases,
-      ]);
-      draft.matchHints = uniqueStrings([
-        ...draft.matchHints,
-        ...from.matchHints,
-        from.key,
-      ]);
-      return draft;
-    }
-    return draft;
-  });
+  const nextLabels = mergeLabelDrafts(
+    catalog.labels.map(toLabelDraft),
+    fromKey,
+    intoKey,
+  );
 
   const published = await input.repository.publishSuccessorCatalog({
     home: input.home,

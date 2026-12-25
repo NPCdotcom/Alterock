@@ -1,0 +1,509 @@
+{
+  "product": "sikuttar",
+  "basedOnCommit": "aff76b82545b0754c4f68189ada746c0e32895e9",
+  "questions": [
+    {
+      "id": "SKQ-001",
+      "title": "投稿した失敗談をあとから直せますか？",
+      "body": "誤字に気づいたので、投稿済みの失敗談の本文だけ直したいです。編集する画面が見つかりません。",
+      "answer": "投稿を編集する機能はありません。GitHub でログインし、プロフィールの「自分の投稿」から削除して、正しい内容で投稿し直してください。削除すると、その投稿に付いたリアクションとほかの人のブックマークも消えます。",
+      "sources": [
+        "src/index.ts",
+        "src/factors/deleteOwnStory.ts",
+        "apps/web/src/views/ProfileView.tsx"
+      ]
+    },
+    {
+      "id": "SKQ-002",
+      "title": "ハッシュタグは何個まで付けられますか？",
+      "body": "チームで使うタグの付け方を決めたいです。タグの個数や長さに制限があれば教えてください。",
+      "answer": "1つの投稿に付けられるタグは10個まで、1つのタグは30文字までです。先頭の「#」は自動で外され、同じタグは1つにまとめられます。上限を超えると投稿そのものがエラーになります。",
+      "sources": [
+        "src/factors/normalizeTags.ts"
+      ]
+    },
+    {
+      "id": "SKQ-003",
+      "title": "「わかる」を押し間違えたとき、取り消せますか？",
+      "body": "違う投稿の「わかる」を押してしまいました。もう一度押しても数が減りません。",
+      "answer": "リアクションを取り消す機能はありません。同じ投稿に同じ種類のリアクションを付けられるのは1回だけで、もう一度押しても件数は変わりません。",
+      "sources": [
+        "src/factors/persistReaction.ts",
+        "apps/web/src/api.ts"
+      ]
+    },
+    {
+      "id": "SKQ-004",
+      "title": "投稿者の名前や職業は、ほかの人に見えますか？",
+      "body": "社内のメンバーに使ってもらう予定ですが、失敗談を書いた人が特定されないか心配されています。",
+      "answer": "公開される一覧や詳細に、投稿者の名前、GitHub アカウント、職業は出ません。職業は内部の属性として保存され、質問機能の回答で「この職業の人に多い」という傾向を示すためにだけ使われます。ただし本文は書いたまま公開されるので、社名や個人名は書かないように案内してください。",
+      "sources": [
+        "src/factors/anonymizeForDisplay.ts",
+        "src/factors/aggregateOccupationHint.ts",
+        "docs/design/product/charter.md"
+      ]
+    },
+    {
+      "id": "SKQ-005",
+      "title": "ログインしなくても投稿できますか？",
+      "body": "まず試しに使ってもらいたいので、ログインなしでどこまでできるか知りたいです。",
+      "answer": "投稿、閲覧、検索、質問、リアクションはログインなしで使えます。ブックマーク、プロフィール、職業の設定には GitHub ログインが必要です。ログイン前に同じブラウザから投稿した内容は、ログインするとそのアカウントに引き継がれます。",
+      "sources": [
+        "src/index.ts",
+        "src/factors/requireLinkedAuthorKey.ts",
+        "src/factors/migrateAuthorKey.ts"
+      ]
+    },
+    {
+      "id": "SKQ-006",
+      "title": "GitHub ログインで、どの情報を取得していますか？",
+      "body": "情報システム部門から、連携時に渡る権限と保存される情報を確認するよう言われています。",
+      "answer": "GitHub には `read:user` の権限だけを求めます。利用者の識別に使うのは GitHub の数値のユーザー ID で、リポジトリへのアクセス権は求めません。アカウント表に保存する識別子は `github:<ID>` の形で、公開される応答には含まれません。",
+      "sources": [
+        "src/factors/exchangeGitHubOAuth.ts",
+        "src/factors/linkAuthSubject.ts",
+        "docs/operations/wave2/oauth-github-setup.md"
+      ]
+    },
+    {
+      "id": "SKQ-007",
+      "title": "ローカルでログインしても、画面に戻ると未ログインになります",
+      "body": "開発環境で GitHub の認可は成功しますが、戻ってきた画面ではログインしていない状態です。ブラウザでは localhost:5173 を開いています。",
+      "answer": "`localhost` ではなく `http://127.0.0.1:5173` を開いてください。`localhost` と `127.0.0.1` では Cookie が別々に扱われるため、混ぜるとログイン状態が引き継がれません。OAuth App のコールバック URL と `GITHUB_OAUTH_REDIRECT_URI` も `127.0.0.1` にそろえます。",
+      "sources": [
+        "docs/operations/wave2/oauth-github-setup.md",
+        "apps/web/vite.config.ts"
+      ]
+    },
+    {
+      "id": "SKQ-008",
+      "title": "ログインを始めると「GitHub OAuth is not configured」と出ます",
+      "body": "リポジトリを取得してローカルで起動しました。ログインボタンを押すと 503 になり、このメッセージが返ります。",
+      "answer": "`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`GITHUB_OAUTH_REDIRECT_URI` のどれかが設定されていません。`.dev.vars.example` を `.dev.vars` にコピーして3つの値を入れ、API を起動し直してください。`.dev.vars` は Git の対象外なので、そのままコミットされることはありません。",
+      "sources": [
+        "src/factors/readGitHubOAuthConfig.ts",
+        ".dev.vars.example",
+        "docs/operations/wave2/oauth-github-setup.md"
+      ]
+    },
+    {
+      "id": "SKQ-009",
+      "title": "OAuth の Client Secret はどこに保存すればよいですか？",
+      "body": "ローカルと本番の両方で GitHub ログインを使います。設定ファイルに書いてよいのか迷っています。",
+      "answer": "ローカルでは Git の対象外になっている `.dev.vars` に書き、本番では `npx wrangler secret put` で Worker の secret に登録します。`wrangler.toml` の `[vars]`、Issue、チャットには書かないでください。",
+      "sources": [
+        "docs/operations/wave2/oauth-github-setup.md"
+      ]
+    },
+    {
+      "id": "SKQ-010",
+      "title": "質問機能の回答は生成 AI が書いていますか？",
+      "body": "回答の文章がいつも似た形なので、どのように作られているのか知りたいです。社外に説明する予定があります。",
+      "answer": "生成 AI は使っていません。似た失敗談を検索し、その原因や本文を決まった文型に当てはめて回答を作ります。根拠になる投稿が見つからないときは、助言を出さずに「根拠が見つかりませんでした」と返します。",
+      "sources": [
+        "src/factors/assembleSecretaryTemplate.ts",
+        "docs/adr/0002-secretary-qa-template-response.md"
+      ]
+    },
+    {
+      "id": "SKQ-011",
+      "title": "質問しても「根拠が見つかりませんでした」と返ってきます",
+      "body": "質問機能を試していますが、長い文章で相談すると根拠なしになることが多いです。聞き方にコツはありますか？",
+      "answer": "「デプロイ」「OAuth」「テスト」のように、失敗談に出てきそうな語を入れて短めに聞いてください。回答は蓄積された投稿だけを根拠にするので、近い投稿がない話題には答えられません。その場合は、関連する失敗談を先に投稿しておくと見つかるようになります。",
+      "sources": [
+        "apps/web/src/views/AssistantView.tsx",
+        "src/factors/askSecretary.ts"
+      ]
+    },
+    {
+      "id": "SKQ-012",
+      "title": "検索は言葉が一致しないと見つかりませんか？",
+      "body": "「本番に出したら壊れた」と検索したとき、「デプロイ」と書かれた投稿も見つけたいです。",
+      "answer": "`SEMANTIC_SEARCH=vectorize` の環境では、文章の意味の近さで探すため、言葉が違っても見つかることがあります。意味検索で近い投稿がないときや障害が起きたときは、新しい投稿200件を対象にした文字の一致による検索に切り替わります。`fallback` の環境では、最初から文字の一致だけで探します。",
+      "sources": [
+        "src/factors/searchStories.ts",
+        "src/factors/fallbackTokenSearch.ts",
+        "src/factors/queryVectorIndex.ts"
+      ]
+    },
+    {
+      "id": "SKQ-013",
+      "title": "ブックマークしたことは投稿者に伝わりますか？",
+      "body": "参考になる投稿を保存したいのですが、相手に通知されるなら控えたいです。",
+      "answer": "伝わりません。ブックマークは本人だけが見られるもので、件数も公開されず、通知の機能もありません。保存した投稿はプロフィールの「ブックマーク」で確認できます。",
+      "sources": [
+        "src/factors/listBookmarks.ts",
+        "src/index.ts",
+        "apps/web/src/views/ProfileView.tsx"
+      ]
+    },
+    {
+      "id": "SKQ-014",
+      "title": "古い投稿がフィードに出てきません",
+      "body": "以前投稿した失敗談を探していますが、フィードを一番下まで見ても見つかりません。削除された可能性はありますか？",
+      "answer": "フィードには新しい順に100件までしか表示されず、続きを読み込む機能もありません。古い投稿は消えたのではなく、表示の範囲から外れている可能性があります。検索するかタグから探してください。自分の投稿なら、ログイン後にプロフィールでも確認できます（新しい順に50件まで）。",
+      "sources": [
+        "src/index.ts",
+        "src/factors/listByCreatedAtDesc.ts",
+        "src/factors/listMyStories.ts"
+      ]
+    },
+    {
+      "id": "SKQ-015",
+      "title": "低評価（BAD）の件数は見られますか？",
+      "body": "API の説明に `bad` というリアクションがありました。投稿者に件数が見えるのか確認したいです。",
+      "answer": "見られません。`bad` は内部用の記録で、公開される件数は「わかる」と「参考になる」だけです。画面にも `bad` のボタンはありません。投稿者を責める場にしないための方針です。",
+      "sources": [
+        "src/factors/countPublicReactions.ts",
+        "docs/design/elements/bad-signal.md"
+      ]
+    },
+    {
+      "id": "SKQ-016",
+      "title": "本番へデプロイする手順を教えてください",
+      "body": "修正をマージしたあと、公開中のサイトへ反映する担当になりました。必要なコマンドと順番を確認したいです。",
+      "answer": "画面をビルドし、DB の変更があれば本番の D1 に適用してから、`npm run deploy` を実行します。DB への適用は `npx wrangler d1 migrations apply sikuttar --remote` です。画面と API は同じ Worker で配信されるので、別々にデプロイする必要はありません。反映後はスモーク手順の項目を確認してください。",
+      "sources": [
+        "docs/operations/wave2/deploy-boundary.md",
+        "docs/operations/wave2/prod-smoke.md",
+        "package.json"
+      ]
+    },
+    {
+      "id": "SKQ-017",
+      "title": "main にマージすると自動で本番に反映されますか？",
+      "body": "GitHub Actions が動いているのは見えましたが、マージ後もサイトが変わりません。",
+      "answer": "自動では反映されません。GitHub Actions が行うのはテストと画面のビルドだけで、デプロイの処理は入っていません。担当者が手元から `npm run deploy` を実行する必要があります。",
+      "sources": [
+        ".github/workflows/ci.yml",
+        "docs/operations/wave2/deploy-boundary.md"
+      ]
+    },
+    {
+      "id": "SKQ-018",
+      "title": "Pull Request を出すと、何が確認されますか？",
+      "body": "初めて修正を送ります。事前に手元で同じ確認をしておきたいです。",
+      "answer": "`main` への Pull Request では、Node.js 22 で `npm ci`、`npm test`、画面のビルド（`npm run build -w apps/web`）が実行されます。API 側の型検査は CI に含まれないので、`npm run typecheck` も手元で実行しておくと安心です。",
+      "sources": [
+        ".github/workflows/ci.yml",
+        "package.json"
+      ]
+    },
+    {
+      "id": "SKQ-019",
+      "title": "テーブルを追加したいとき、どこに書けばよいですか？",
+      "body": "失敗談に関連する新しいテーブルを追加する予定です。既存の DB を手で変更してもよいのでしょうか？",
+      "answer": "手で変更せず、`migrations/` に次の番号の SQL ファイルを追加してください。ローカルでは `npx wrangler d1 migrations apply sikuttar --local` で適用して確認し、本番へは `--remote` を付けて適用します。適用済みのファイルは書き換えず、変更は新しいファイルに分けます。",
+      "sources": [
+        "migrations/0001_stories.sql",
+        "README.md",
+        "docs/operations/wave2/deploy-boundary.md"
+      ]
+    },
+    {
+      "id": "SKQ-020",
+      "title": "見本の失敗談をまとめて登録する方法はありますか？",
+      "body": "デモの前に、ある程度投稿がある状態にしておきたいです。本番に大量に送ってしまわないかも心配です。",
+      "answer": "`scripts/seed-stories/post.mjs` を使います。何も指定しなければ内容を確認するだけで、投稿は送りません。ローカルへは `--target local`、本番へは `--target prod --i-understand-prod` を明示し、`--limit` で少しずつ登録してください。登録する人の `SIKUTTAR_AUTHOR_KEY` も必要です。",
+      "sources": [
+        "scripts/seed-stories/README.md"
+      ]
+    },
+    {
+      "id": "SKQ-021",
+      "title": "意味検索を有効にする前の投稿が、検索に出てきません",
+      "body": "検索方式を `vectorize` に切り替えました。切り替え後の投稿は見つかりますが、それより前の投稿が出にくいです。",
+      "answer": "検索用の情報は投稿したときに作られるため、切り替え前の投稿には入っていません。`npm run backfill:embeddings` で既存の投稿の分をまとめて作成してください。先に `--dry-run` で対象を確認できます。",
+      "sources": [
+        "src/factors/upsertStoryEmbedding.ts",
+        "scripts/backfill-embeddings.mjs",
+        "docs/operations/wave2/vectorize-paid-gate.md"
+      ]
+    },
+    {
+      "id": "SKQ-022",
+      "title": "Sikuttar の運用で料金がかかるのはどの部分ですか？",
+      "body": "小さく始めたいので、課金の対象になりうる機能を把握しておきたいです。",
+      "answer": "注意が必要なのは、意味検索で使う Workers AI の埋め込みと Vectorize です。`SEMANTIC_SEARCH=vectorize` の間は、投稿と検索のたびに使われます。`fallback` にすると、どちらも使わずに文字の一致で検索します。料金と無料枠は変わるので、Cloudflare の最新の料金表で確認してください。",
+      "sources": [
+        "docs/adr/0001-cloudflare-semantic-search-cost.md",
+        "docs/operations/wave2/vectorize-paid-gate.md",
+        "src/factors/semanticSearchMode.ts"
+      ]
+    },
+    {
+      "id": "SKQ-023",
+      "title": "保存した職業が、開き直すと「未設定」に戻っています",
+      "body": "プロフィールで職業を保存し、「保存しました」と表示されました。ページを開き直すと未設定に見えます。保存に失敗しているのでしょうか？",
+      "answer": "保存はされています。今の画面には保存済みの職業を読み出す処理がないため、開き直すと常に「未設定」と表示されます。そのまま「保存する」を押すと職業が消えてしまうので、変更しないときは押さないでください。",
+      "sources": [
+        "apps/web/src/views/ProfileView.tsx",
+        "src/index.ts",
+        "src/factors/updateAccountAttributes.ts"
+      ]
+    },
+    {
+      "id": "SKQ-024",
+      "title": "ローカルではダッシュボードだけ読み込みに失敗します",
+      "body": "API と Web を起動しました。フィードや投稿は使えますが、最初に開くダッシュボードだけエラーになります。",
+      "answer": "Vite の中継設定に `/dashboard` が入っていないためです。`apps/web/vite.config.ts` の `proxy` に `\"/dashboard\": \"http://127.0.0.1:8787\"` を追加し、Web を起動し直してください。本番では画面と API が同じ Worker で動くので、この問題は起きません。",
+      "sources": [
+        "apps/web/vite.config.ts",
+        "apps/web/src/api.ts",
+        "src/index.ts"
+      ]
+    },
+    {
+      "id": "SKQ-025",
+      "title": "書き間違えた投稿を修正したいです",
+      "body": "昨日の投稿に間違いがありました。本文を書き換える方法を教えてください。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-026",
+      "title": "自分の投稿を消したいのですが、削除ボタンがありません",
+      "body": "フィードで自分の投稿を見ていますが、削除する場所がわかりません。ログインはしていません。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-027",
+      "title": "Cookie を消したら自分の投稿を削除できなくなりました",
+      "body": "ログインせずに投稿したあと、ブラウザの Cookie を消しました。その投稿を消すことはできますか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-028",
+      "title": "状況と原因は必ず書かないといけませんか？",
+      "body": "本文だけで気軽に投稿したいです。空欄のままだと検索に出にくくなりますか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-029",
+      "title": "よく使うタグの表記がばらばらです",
+      "body": "「テスト」「test」「単体テスト」のようにタグが分かれています。後からまとめることはできますか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-030",
+      "title": "タグを押しても、似たタグの投稿は出ませんか？",
+      "body": "#デプロイ を押すと、#リリース の投稿は表示されません。関連するタグも一緒に見たいです。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-031",
+      "title": "「わかる」と「参考になる」はどう使い分けますか？",
+      "body": "チームに説明したいので、2つの違いを教えてください。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-032",
+      "title": "リアクションの数が多い投稿は、上に表示されますか？",
+      "body": "良い投稿が埋もれないようにしたいです。並び順の決まりを教えてください。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-033",
+      "title": "コメント機能を追加する予定はありますか？",
+      "body": "投稿に補足や質問を書き込みたいです。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-034",
+      "title": "検索が急に見つかりにくくなりました",
+      "body": "先週まで見つかっていた投稿が、今日は同じ言葉で検索しても出てきません。設定は変えていません。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-035",
+      "title": "関連する失敗談が3件しか出ません",
+      "body": "詳細画面で、もっと多くの関連投稿を見たいです。件数は変えられますか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-036",
+      "title": "質問したら、自分がブックマークした投稿が優先されました",
+      "body": "ほかの人が同じ質問をしたときも、同じ答えになりますか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-037",
+      "title": "動きません",
+      "body": "昨日から使えません。至急お願いします。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-038",
+      "title": "ログインできません",
+      "body": "GitHub の画面までは進みますが、戻ってくるとエラーになります。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-039",
+      "title": "「invalid OAuth state」と表示されます",
+      "body": "GitHub の認可画面を開いたまま席を外し、戻ってから承認したらこのエラーになりました。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-040",
+      "title": "別の GitHub アカウントに切り替えたいです",
+      "body": "個人用のアカウントでログインしてしまいました。会社用に変えたいのですが、投稿はどうなりますか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-041",
+      "title": "ログアウトすると投稿は消えますか？",
+      "body": "共用のパソコンなのでログアウトしたいですが、投稿やブックマークが残るか心配です。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-042",
+      "title": "無料で使い続けられますか？",
+      "body": "利用者が増えたときに、どこから費用が発生するのか教えてください。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-043",
+      "title": "検索方式は `fallback` と `vectorize` のどちらが正しいのですか？",
+      "body": "README には `SEMANTIC_SEARCH=fallback` と書かれていますが、`wrangler.toml` では `vectorize` になっています。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-044",
+      "title": "Slack に新着の失敗談を通知できますか？",
+      "body": "チームの Slack に自動で流して、読む習慣を付けたいです。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-045",
+      "title": "スマートフォンのアプリはありますか？",
+      "body": "外出先からも投稿したいです。アプリストアで探しましたが見つかりませんでした。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-046",
+      "title": "投稿データを CSV で出力したいです",
+      "body": "四半期の振り返りで、失敗談を表計算ソフトにまとめたいです。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-047",
+      "title": "社内だけで使えるようにしたい",
+      "body": "現在、10人の開発チームで Sikuttar を試しています。失敗談には社内の事情も含まれるため、社外の人には見せたくありません。閲覧を社内のメンバーに限定することはできるのでしょうか？ また、公開したまま使う場合には、どのような点に気を付けるべきでしょうか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-048",
+      "title": "投稿ルールの作り方について",
+      "body": "チームで失敗談の共有を始めましたが、個人を責めるように読める投稿が一部にあります。投稿しづらい雰囲気にならないようにしたいです。Sikuttar の考え方に沿って、投稿するときのルールや声かけをどのように決めればよいでしょうか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-049",
+      "title": "タグの運用ルールについて",
+      "body": "投稿が50件を超え、タグの種類も増えてきました。人によって付け方が違うため、後から探しにくくなっています。タグの種類を絞るべきでしょうか？ それとも自由に付けてもらい、後から整理するほうがよいのでしょうか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-050",
+      "title": "新しく参加した開発者の環境構築について",
+      "body": "来月から2人の開発者が参加します。これまでは口頭で手順を伝えていましたが、人によって起動できないことがありました。リポジトリの取得から画面の表示、GitHub ログインの確認まで、どのような順番で準備してもらうのがよいでしょうか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-051",
+      "title": "デプロイ作業の分担と確認について",
+      "body": "現在は1人の担当者が自分のパソコンから本番へ反映しています。担当者が不在だと修正を公開できず、確認漏れも心配です。複数人で安全にデプロイするには、権限や確認の手順をどのように整えればよいでしょうか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-052",
+      "title": "GitHub Actions からの自動デプロイについて",
+      "body": "テストは GitHub Actions で実行していますが、本番への反映は手作業です。main へのマージ後に自動で反映するようにしたいです。Cloudflare の認証情報の置き場所と、DB の変更を適用するタイミングはどのように考えればよいでしょうか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-053",
+      "title": "レビューなしのマージを防ぎたい",
+      "body": "CODEOWNERS は置いていますが、レビューの承認前にマージされてしまったことがあります。README にはレビューが前提と書かれています。承認を必須にするには、CODEOWNERS のほかに何を設定すればよいのでしょうか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-054",
+      "title": "Client Secret を誤って公開してしまった場合の対応",
+      "body": "開発メンバーが、OAuth の Client Secret を含むファイルを公開リポジトリにプッシュしてしまいました。すぐにファイルは削除しました。これで問題ないのでしょうか？ ほかに必要な対応があれば、順番も含めて教えてください。",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-055",
+      "title": "本番の DB に変更を適用したらエラーになりました",
+      "body": "新しいマイグレーションを本番に適用したところ、途中でエラーになりました。現在、投稿の一覧は表示されていますが、投稿するとエラーになります。どの状態まで適用されたかを確認し、安全に戻すにはどうすればよいでしょうか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-056",
+      "title": "失敗談のバックアップについて",
+      "body": "投稿が増え、失うと困る情報になってきました。誤って削除した場合や、DB に問題が起きた場合に備えたいです。どの範囲を、どのくらいの頻度で保存しておくのがよいでしょうか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-057",
+      "title": "質問機能に生成 AI を使いたい",
+      "body": "今の回答は決まった文型なので、もう少し自然な文章にしたいという要望があります。生成 AI を使う場合、費用と誤った回答の両方が心配です。導入の前に、何を決めておく必要がありますか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-058",
+      "title": "不適切な投稿への対応について",
+      "body": "利用者が増え、特定の人を攻撃するような投稿が見つかりました。投稿者以外が削除する方法はあるのでしょうか？ また、今後のために、見つけてから対応するまでの流れをどのように決めておくべきでしょうか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-059",
+      "title": "職業を登録してもらう目的の説明",
+      "body": "メンバーに職業の登録をお願いしたところ、何に使われるのかと質問されました。公開されないことは伝えましたが、質問機能の回答に「エンジニアの人によく見られる」と表示されることがあります。この表示から個人が特定されることはないのでしょうか？",
+      "answer": null,
+      "sources": []
+    },
+    {
+      "id": "SKQ-060",
+      "title": "検索結果の質を確かめる方法について",
+      "body": "検索方式を変えたあと、以前より見つけやすくなったのかを判断できずにいます。感覚ではなく、同じ条件で比べたいです。どのような質問を用意し、何を記録して比較すればよいでしょうか？",
+      "answer": null,
+      "sources": []
+    }
+  ]
+}

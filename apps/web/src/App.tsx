@@ -7,6 +7,7 @@ import { AuthProvider } from './AuthContext.tsx'
 import { DebugModeProvider } from './DebugModeContext.tsx'
 import { t } from './i18n.ts'
 import { LabelConfirmPanel } from './LabelConfirmPanel.tsx'
+import { LabelMaintenancePanel } from './LabelMaintenancePanel.tsx'
 import { LocaleProvider } from './LocaleContext.tsx'
 import { OperationsDashboardPanel } from './OperationsDashboardPanel.tsx'
 import { ReviewWorkspace } from './ReviewWorkspace.tsx'
@@ -71,6 +72,7 @@ function App() {
                     <li>{t(locale, 'mode')}</li>
                   </ul>
                 </aside>
+                <LabelMaintenancePanel />
                 <SyncMetricsPanel locale={locale} />
                 <OperationsDashboardPanel />
                 <LabelConfirmPanel />

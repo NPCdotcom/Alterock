@@ -15,6 +15,7 @@ Alterock を **見える・動く・デバッグ運用できる** 状態へ運�
 | [phase0-roadmap.md](phase0-roadmap.md) | Phase 0 合意ロードマップ | 0a–0e 概ね観測済み |
 | [azure-dev-personal.md](azure-dev-personal.md) | 当面サブ `alterock-dev-personal` の識別子 · SWA 招待ロック | agreed · AlterBooth 移設可 |
 | [account-boundaries.md](account-boundaries.md) | アカウント · 秘密 · 代理人の限界 | エージェントはライブセッション非保持 |
+| [sikuttar-qa/](sikuttar-qa/README.md) | Sikuttar の問い合わせ例60件（架空） | ラベルと文書の検証用 |
 
 関連:
 

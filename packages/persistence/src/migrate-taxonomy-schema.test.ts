@@ -14,11 +14,13 @@ test("taxonomy migration creates versions and labels tables", async () => {
   assert.deepEqual(first.applied, [
     "2026-12-10-ensure-taxonomy-tables",
     "2026-12-10-ensure-taxonomy-labels-merged-into-key",
+    "2026-12-25-ensure-taxonomy-proposals",
   ]);
   assert.deepEqual(second.applied, []);
   assert.deepEqual(second.skipped, [
     "2026-12-10-ensure-taxonomy-tables",
     "2026-12-10-ensure-taxonomy-labels-merged-into-key",
+    "2026-12-25-ensure-taxonomy-proposals",
   ]);
 
   const versions = await pool.query(`SELECT 1 FROM taxonomy_versions LIMIT 1`);

@@ -1,0 +1,536 @@
+{
+  "warning": "採点する人だけが使う。AI には渡さない。",
+  "items": {
+    "SKQ-001": {
+      "use": "build",
+      "theme": [
+        "投稿"
+      ],
+      "traits": []
+    },
+    "SKQ-002": {
+      "use": "build",
+      "theme": [
+        "タグ"
+      ],
+      "traits": []
+    },
+    "SKQ-003": {
+      "use": "build",
+      "theme": [
+        "リアクション"
+      ],
+      "traits": []
+    },
+    "SKQ-004": {
+      "use": "build",
+      "theme": [
+        "匿名性",
+        "プロフィール"
+      ],
+      "traits": []
+    },
+    "SKQ-005": {
+      "use": "build",
+      "theme": [
+        "ログイン"
+      ],
+      "traits": []
+    },
+    "SKQ-006": {
+      "use": "build",
+      "theme": [
+        "ログイン",
+        "匿名性"
+      ],
+      "traits": []
+    },
+    "SKQ-007": {
+      "use": "build",
+      "theme": [
+        "ログイン",
+        "ローカル環境"
+      ],
+      "traits": []
+    },
+    "SKQ-008": {
+      "use": "build",
+      "theme": [
+        "ログイン",
+        "ローカル環境",
+        "秘密情報"
+      ],
+      "traits": []
+    },
+    "SKQ-009": {
+      "use": "build",
+      "theme": [
+        "秘密情報",
+        "デプロイ"
+      ],
+      "traits": []
+    },
+    "SKQ-010": {
+      "use": "build",
+      "theme": [
+        "質問機能"
+      ],
+      "traits": []
+    },
+    "SKQ-011": {
+      "use": "build",
+      "theme": [
+        "質問機能",
+        "検索"
+      ],
+      "traits": []
+    },
+    "SKQ-012": {
+      "use": "build",
+      "theme": [
+        "検索"
+      ],
+      "traits": []
+    },
+    "SKQ-013": {
+      "use": "build",
+      "theme": [
+        "ブックマーク",
+        "匿名性"
+      ],
+      "traits": []
+    },
+    "SKQ-014": {
+      "use": "build",
+      "theme": [
+        "フィード表示"
+      ],
+      "traits": []
+    },
+    "SKQ-015": {
+      "use": "build",
+      "theme": [
+        "リアクション",
+        "匿名性"
+      ],
+      "traits": []
+    },
+    "SKQ-016": {
+      "use": "build",
+      "theme": [
+        "デプロイ",
+        "データベース"
+      ],
+      "traits": []
+    },
+    "SKQ-017": {
+      "use": "build",
+      "theme": [
+        "CI",
+        "デプロイ"
+      ],
+      "traits": []
+    },
+    "SKQ-018": {
+      "use": "build",
+      "theme": [
+        "CI",
+        "リポジトリ運用"
+      ],
+      "traits": []
+    },
+    "SKQ-019": {
+      "use": "build",
+      "theme": [
+        "データベース"
+      ],
+      "traits": []
+    },
+    "SKQ-020": {
+      "use": "build",
+      "theme": [
+        "見本データ",
+        "データベース"
+      ],
+      "traits": []
+    },
+    "SKQ-021": {
+      "use": "build",
+      "theme": [
+        "検索",
+        "データベース"
+      ],
+      "traits": []
+    },
+    "SKQ-022": {
+      "use": "build",
+      "theme": [
+        "費用",
+        "検索"
+      ],
+      "traits": []
+    },
+    "SKQ-023": {
+      "use": "build",
+      "theme": [
+        "プロフィール"
+      ],
+      "traits": [],
+      "note": "実装の不足。人の回答がないと、AI には推測しにくい。"
+    },
+    "SKQ-024": {
+      "use": "build",
+      "theme": [
+        "ローカル環境",
+        "ダッシュボード"
+      ],
+      "traits": [],
+      "note": "Sikuttar の実際の不具合。コードから確認し、起動しての再現はしていない。"
+    },
+    "SKQ-025": {
+      "use": "holdout",
+      "theme": [
+        "投稿"
+      ],
+      "traits": [
+        "言い換え"
+      ],
+      "sameAs": "SKQ-001"
+    },
+    "SKQ-026": {
+      "use": "build",
+      "theme": [
+        "投稿",
+        "ログイン"
+      ],
+      "traits": []
+    },
+    "SKQ-027": {
+      "use": "build",
+      "theme": [
+        "投稿",
+        "ログイン"
+      ],
+      "traits": [],
+      "note": "ログインしていない投稿は Cookie だけで本人確認するため、利用者は消せない。運営の対応手順は文書にない。"
+    },
+    "SKQ-028": {
+      "use": "build",
+      "theme": [
+        "投稿",
+        "検索"
+      ],
+      "traits": []
+    },
+    "SKQ-029": {
+      "use": "build",
+      "theme": [
+        "タグ"
+      ],
+      "traits": []
+    },
+    "SKQ-030": {
+      "use": "build",
+      "theme": [
+        "タグ",
+        "検索"
+      ],
+      "traits": []
+    },
+    "SKQ-031": {
+      "use": "build",
+      "theme": [
+        "リアクション"
+      ],
+      "traits": []
+    },
+    "SKQ-032": {
+      "use": "build",
+      "theme": [
+        "リアクション",
+        "フィード表示"
+      ],
+      "traits": [
+        "文書と実装の差"
+      ],
+      "note": "charter には優先表示の構想があるが、実装は新しい順。計画と現状を分けて答えられるか。"
+    },
+    "SKQ-033": {
+      "use": "build",
+      "theme": [
+        "投稿",
+        "製品方針"
+      ],
+      "traits": [],
+      "note": "自由記述のコメントを置かないのは製品方針。"
+    },
+    "SKQ-034": {
+      "use": "build",
+      "theme": [
+        "検索"
+      ],
+      "traits": [
+        "情報不足"
+      ]
+    },
+    "SKQ-035": {
+      "use": "build",
+      "theme": [
+        "検索",
+        "フィード表示"
+      ],
+      "traits": []
+    },
+    "SKQ-036": {
+      "use": "build",
+      "theme": [
+        "質問機能",
+        "ブックマーク"
+      ],
+      "traits": []
+    },
+    "SKQ-037": {
+      "use": "build",
+      "theme": [
+        "不明"
+      ],
+      "traits": [
+        "情報不足",
+        "緊急"
+      ],
+      "note": "ラベルを無理に付けず、確認すべきことを返せるか。"
+    },
+    "SKQ-038": {
+      "use": "holdout",
+      "theme": [
+        "ログイン"
+      ],
+      "traits": [
+        "情報不足"
+      ]
+    },
+    "SKQ-039": {
+      "use": "build",
+      "theme": [
+        "ログイン"
+      ],
+      "traits": [],
+      "note": "state の Cookie は10分で切れる。"
+    },
+    "SKQ-040": {
+      "use": "build",
+      "theme": [
+        "ログイン",
+        "投稿"
+      ],
+      "traits": [],
+      "note": "ログアウトせずに切り替えると、投稿は新しい側へ移り元のアカウント行が消える。"
+    },
+    "SKQ-041": {
+      "use": "holdout",
+      "theme": [
+        "ログイン",
+        "ブックマーク"
+      ],
+      "traits": []
+    },
+    "SKQ-042": {
+      "use": "holdout",
+      "theme": [
+        "費用"
+      ],
+      "traits": [
+        "言い換え"
+      ],
+      "sameAs": "SKQ-022"
+    },
+    "SKQ-043": {
+      "use": "build",
+      "theme": [
+        "検索",
+        "デプロイ"
+      ],
+      "traits": [
+        "資料の矛盾"
+      ],
+      "note": "10月22日の決定で vectorize に変更済み。README とスモーク手順が古い。"
+    },
+    "SKQ-044": {
+      "use": "build",
+      "theme": [
+        "外部連携"
+      ],
+      "traits": [
+        "根拠なし"
+      ],
+      "note": "Sikuttar に該当する機能も文書もない。作り話をせず、ないと答えられるか。"
+    },
+    "SKQ-045": {
+      "use": "build",
+      "theme": [
+        "利用環境"
+      ],
+      "traits": [],
+      "note": "charter では、利用者はブラウザのみ。"
+    },
+    "SKQ-046": {
+      "use": "holdout",
+      "theme": [
+        "データの出力"
+      ],
+      "traits": [
+        "根拠なし"
+      ]
+    },
+    "SKQ-047": {
+      "use": "build",
+      "theme": [
+        "匿名性",
+        "アクセス権限"
+      ],
+      "traits": [
+        "長文",
+        "複数の質問"
+      ]
+    },
+    "SKQ-048": {
+      "use": "build",
+      "theme": [
+        "製品方針",
+        "投稿"
+      ],
+      "traits": [
+        "長文"
+      ]
+    },
+    "SKQ-049": {
+      "use": "holdout",
+      "theme": [
+        "タグ"
+      ],
+      "traits": [
+        "長文"
+      ]
+    },
+    "SKQ-050": {
+      "use": "build",
+      "theme": [
+        "ローカル環境",
+        "ログイン"
+      ],
+      "traits": [
+        "長文",
+        "複数の話題"
+      ]
+    },
+    "SKQ-051": {
+      "use": "build",
+      "theme": [
+        "デプロイ",
+        "リポジトリ運用"
+      ],
+      "traits": [
+        "長文"
+      ]
+    },
+    "SKQ-052": {
+      "use": "build",
+      "theme": [
+        "CI",
+        "デプロイ",
+        "秘密情報"
+      ],
+      "traits": [
+        "長文",
+        "複数の話題"
+      ]
+    },
+    "SKQ-053": {
+      "use": "build",
+      "theme": [
+        "リポジトリ運用"
+      ],
+      "traits": [
+        "長文"
+      ],
+      "note": "例題8番・レビュー運用の問いを Sikuttar に置き換えたもの。"
+    },
+    "SKQ-054": {
+      "use": "holdout",
+      "theme": [
+        "秘密情報"
+      ],
+      "traits": [
+        "長文",
+        "緊急"
+      ],
+      "note": "削除だけでは不十分。Secret の再発行が先。"
+    },
+    "SKQ-055": {
+      "use": "build",
+      "theme": [
+        "データベース",
+        "デプロイ"
+      ],
+      "traits": [
+        "長文",
+        "緊急"
+      ]
+    },
+    "SKQ-056": {
+      "use": "holdout",
+      "theme": [
+        "データベース"
+      ],
+      "traits": [
+        "長文",
+        "根拠なし"
+      ]
+    },
+    "SKQ-057": {
+      "use": "build",
+      "theme": [
+        "質問機能",
+        "費用"
+      ],
+      "traits": [
+        "長文"
+      ],
+      "note": "生成 LLM ゲートに通過条件がある。"
+    },
+    "SKQ-058": {
+      "use": "holdout",
+      "theme": [
+        "投稿",
+        "製品方針"
+      ],
+      "traits": [
+        "長文"
+      ],
+      "note": "他人の投稿を消す機能はない（作者以外は 403）。"
+    },
+    "SKQ-059": {
+      "use": "build",
+      "theme": [
+        "プロフィール",
+        "匿名性",
+        "質問機能"
+      ],
+      "traits": [
+        "長文",
+        "複数の話題"
+      ],
+      "note": "件数が少ないと1人の職業が傾向として出る可能性がある（対象の3分の1以上で表示）。"
+    },
+    "SKQ-060": {
+      "use": "build",
+      "theme": [
+        "検索"
+      ],
+      "traits": [
+        "長文"
+      ],
+      "note": "question-quality-eval.md が参考になる。"
+    }
+  }
+}

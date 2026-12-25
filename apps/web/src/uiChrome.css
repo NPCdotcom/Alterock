@@ -130,3 +130,59 @@
   font-size: 0.9rem;
   opacity: 0.75;
 }
+
+.label-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.label-chips li {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.label-change {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem;
+}
+
+.label-change > input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0.25rem 0 0;
+}
+
+.label-change p {
+  margin: 0.25rem 0 0;
+}
+
+.label-change .field {
+  max-width: 20rem;
+  margin-top: 0.4rem;
+}
+
+.label-change details {
+  margin-top: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.panel__file {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.panel h3 {
+  margin: 1.5rem 0 0.6rem;
+  font-size: 1.05rem;
+}
+
+.label-change summary {
+  cursor: pointer;
+}

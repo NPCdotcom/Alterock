@@ -180,6 +180,28 @@ export {
   mergeTaxonomyLabels,
 } from "./taxonomy/edit-taxonomy.js";
 export type { EditTaxonomyResult } from "./taxonomy/edit-taxonomy.js";
+export {
+  applyTaxonomyProposal,
+  dismissTaxonomyProposal,
+  listHomeInquiries,
+  runNextTaxonomyProposal,
+} from "./taxonomy/taxonomy-proposals.js";
+export type {
+  DecideTaxonomyProposalResult,
+  RunTaxonomyProposalResult,
+} from "./taxonomy/taxonomy-proposals.js";
+export {
+  AzureOpenAITaxonomyProposer,
+  buildProposerPrompt,
+  createTaxonomyProposerFromEnv,
+} from "./taxonomy/taxonomy-proposer.js";
+export type {
+  TaxonomyProposer,
+  TaxonomyProposerInput,
+} from "./taxonomy/taxonomy-proposer.js";
+export { InMemoryTaxonomyProposalRepository } from "./taxonomy/in-memory-proposal-repository.js";
+export { isOpenProposal } from "./taxonomy/proposal-types.js";
+export type * from "./taxonomy/proposal-types.js";
 export { InMemoryTaxonomyRepository } from "./taxonomy/in-memory-taxonomy-repository.js";
 export { DEFAULT_TAXONOMY_SEED } from "./taxonomy/seed-default-catalog.js";
 export {
@@ -377,6 +399,8 @@ export type {
   PublishPendingIntakeJobsResult,
 } from "./intake/job-queue-publisher.js";
 export { InMemoryIntakeRepository } from "./intake/in-memory-repository.js";
+export { IMPORT_SPACE_KEY, importInquiries } from "./intake/import-inquiries.js";
+export type { ImportInquiryItem } from "./intake/import-inquiries.js";
 export { resolveSourceRouting } from "./intake/resolve-source-routing.js";
 export { validateSourceEvent } from "./intake/validate-source-event.js";
 export { normalizeBacklogWebhook } from "./intake/normalize-backlog-webhook.js";

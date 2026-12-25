@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { emitAudit } from "../audit/emit-audit.js";
 import type { AuditRepository } from "../audit/types.js";
 import type { AnswerDraftRepository } from "../draft/types.js";
+import { IMPORT_SPACE_KEY } from "../intake/import-inquiries.js";
 import type { IntakeWorkerRepository } from "../intake/types.js";
 import { composeReflectionBody } from "./compose-reflection-body.js";
 import type {
@@ -66,6 +67,10 @@ export async function reflectApprovedAnswer(input: {
   const inquiry = await input.inquiryRepository.getInquiry(draft.inquiryId);
   if (!inquiry) {
     return { kind: "inquiry_not_found", inquiryId: draft.inquiryId };
+  }
+
+  if (inquiry.spaceKey === IMPORT_SPACE_KEY) {
+    return { kind: "rejected", reason: "imported inquiry has no Backlog issue" };
   }
 
   const naturalKey = reflectionNaturalKey({
