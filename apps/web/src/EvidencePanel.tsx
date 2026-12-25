@@ -3,6 +3,7 @@ import { Icon } from './Icon.tsx'
 import { t } from './i18n.ts'
 import type { KnowledgeSearchHit } from './knowledgeSearchClient.ts'
 import { safeHttpUrl, splitEvidence } from './reviewWorkspaceModel.ts'
+import { sourceTypeName } from './sourceName.ts'
 import type { Locale } from './uiPreferences.ts'
 
 function EvidenceCard({
@@ -21,11 +22,9 @@ function EvidenceCard({
   const { source, title, excerpt } = hit.citation
   const url = safeHttpUrl(source.url)
   const sourceName =
-    source.type === 'generated'
-      ? t(locale, 'evidenceGenerated')
-      : source.title && source.title !== title
-        ? source.title
-        : source.type
+    source.type !== 'generated' && source.title && source.title !== title
+      ? source.title
+      : sourceTypeName(locale, source.type)
   return (
     <details
       className={`evidence${past ? ' evidence--past' : ''}${

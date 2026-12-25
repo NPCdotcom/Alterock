@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { t, type MessageKey } from './i18n.ts'
+import { t } from './i18n.ts'
 import type { LabelHome } from './labelMaintenanceClient.ts'
 import { useLocale } from './LocaleContext.tsx'
 import {
@@ -7,13 +7,7 @@ import {
   fetchRegisteredDocuments,
   type RegisteredDocument,
 } from './registeredDocumentClient.ts'
-
-const SOURCE: Record<RegisteredDocument['sourceType'], MessageKey> = {
-  manual: 'regSourceManual',
-  backlog: 'regSourceAnswer',
-  github: 'regSourceGithub',
-  wiki: 'regSourceWiki',
-}
+import { sourceTypeName } from './sourceName.ts'
 
 /** Documents that are evidence for answers but were not drafted per label. */
 export function RegisteredDocuments({
@@ -83,7 +77,7 @@ export function RegisteredDocuments({
             </details>
             <p className="list-row__meta">
               {t(locale, 'regMeta', {
-                source: t(locale, SOURCE[document.sourceType]),
+                source: sourceTypeName(locale, document.sourceType),
                 labels: document.labels.join(', '),
                 at: new Date(document.updatedAt).toLocaleString(locale),
               })}
