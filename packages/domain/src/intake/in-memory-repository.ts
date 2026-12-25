@@ -380,32 +380,34 @@ export class InMemoryIntakeRepository implements IntakeRepository, IntakeWorkerR
     return { outcome: "created", inquiry, outbox };
   }
 
-  async importInquiry(
-    input: Parameters<IntakeWorkerRepository["importInquiry"]>[0],
-  ): Promise<"created" | "existing"> {
-    const { tenantId, spaceKey, projectKey, issueKey } = input.inquiry;
-    const naturalKey = [tenantId, spaceKey, projectKey, issueKey].join(":");
-    if (this.inquiryByNaturalKey.has(naturalKey)) {
-      return "existing";
+  async importInquiries(
+    input: Parameters<IntakeWorkerRepository["importInquiries"]>[0],
+  ): Promise<number> {
+    let created = 0;
+    for (const item of input.inquiries) {
+      const { tenantId, spaceKey, projectKey, issueKey } = item;
+      const naturalKey = [tenantId, spaceKey, projectKey, issueKey].join(":");
+      if (this.inquiryByNaturalKey.has(naturalKey)) continue;
+      const inquiry: InquiryRecord = {
+        ...structuredClone(item),
+        inquiryId: randomUUID(),
+        naturalKey,
+        shareScope: "company",
+        sourceUrl: "",
+        createdBy: input.actor,
+        sourceCreatedAt: null,
+        classificationStatus: "pending",
+        labelConfirmationStatus: "none",
+        state: "classification_pending",
+        labels: [],
+        schemaVersion: "InquiryAccepted.v1",
+        createdAt: input.now,
+      };
+      this.inquiries.set(inquiry.inquiryId, inquiry);
+      this.inquiryByNaturalKey.set(naturalKey, inquiry.inquiryId);
+      created += 1;
     }
-    const inquiry: InquiryRecord = {
-      ...structuredClone(input.inquiry),
-      inquiryId: randomUUID(),
-      naturalKey,
-      shareScope: "company",
-      sourceUrl: "",
-      createdBy: input.actor,
-      sourceCreatedAt: null,
-      classificationStatus: "pending",
-      labelConfirmationStatus: "none",
-      state: "classification_pending",
-      labels: [],
-      schemaVersion: "InquiryAccepted.v1",
-      createdAt: input.now,
-    };
-    this.inquiries.set(inquiry.inquiryId, inquiry);
-    this.inquiryByNaturalKey.set(naturalKey, inquiry.inquiryId);
-    return "created";
+    return created;
   }
 
   async queueClassification(

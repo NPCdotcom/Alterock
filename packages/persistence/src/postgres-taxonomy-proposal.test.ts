@@ -46,23 +46,31 @@ test("imported inquiries are stored once, without jobs, and queued for labels on
   const { db, pool } = makePool();
   db.public.none(INTAKE_SCHEMA_SQL);
   const repository = new PostgresIntakeRepository(pool);
-  const item = {
-    inquiry: {
-      tenantId: "debug",
-      spaceKey: "import",
-      projectKey: "sikuttar",
-      issueKey: "SKQ-001",
-      productIds: ["sikuttar"],
-      githubTarget: { provider: "github" as const, repository: "o/r" },
-      title: "t",
-      body: "b",
-    },
-    actor: "user:a",
-    now: T,
-  };
-  assert.equal(await repository.importInquiry(item), "created");
-  assert.equal(await repository.importInquiry(item), "existing");
-  const [inquiry] = await repository.listInquiries({ tenantId: "debug" });
+  const item = (issueKey: string, title: string) => ({
+    tenantId: "debug",
+    spaceKey: "import",
+    projectKey: "sikuttar",
+    issueKey,
+    productIds: ["sikuttar"],
+    githubTarget: { provider: "github" as const, repository: "o/r" },
+    title,
+    body: "b",
+  });
+  const load = (inquiries: Array<ReturnType<typeof item>>) =>
+    repository.importInquiries({ inquiries, actor: "user:a", now: T });
+  assert.equal(await load([]), 0);
+  assert.equal(await load([item("SKQ-001", "t")]), 1);
+  // Known ids and repeats inside one file are skipped; the new one is still stored.
+  assert.equal(
+    await load([item("SKQ-001", "x"), item("SKQ-002", "u"), item("SKQ-002", "y")]),
+    1,
+  );
+  const stored = await repository.listInquiries({ tenantId: "debug" });
+  assert.deepEqual(stored.map((row) => [row.issueKey, row.title, row.createdBy]).sort(), [
+    ["SKQ-001", "t", "user:a"],
+    ["SKQ-002", "u", "user:a"],
+  ]);
+  const inquiry = stored.find((row) => row.issueKey === "SKQ-001");
   assert.ok(inquiry);
   assert.deepEqual(inquiry.productIds, ["sikuttar"]);
   assert.equal(inquiry.classificationStatus, "pending");

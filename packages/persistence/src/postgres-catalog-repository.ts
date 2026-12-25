@@ -59,7 +59,7 @@ export class PostgresTenantProductCatalogRepository
   constructor(private readonly pool: Pool) {}
 
   async getCatalog(): Promise<TenantProductCatalogSnapshot | null> {
-    return this.#loadSnapshot(this.pool);
+    return this.#loadSnapshot();
   }
 
   async createCatalog(input: {
@@ -72,10 +72,14 @@ export class PostgresTenantProductCatalogRepository
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
-      const existing = await this.#loadSnapshot(client);
-      if (existing) {
+      const existing = await client.query(
+        `SELECT catalog_id FROM catalog_meta LIMIT 1`,
+      );
+      if (existing.rows.length > 0) {
         await client.query("ROLLBACK");
-        return existing;
+        const snapshot = await this.#loadSnapshot();
+        if (snapshot) return snapshot;
+        throw new Error("catalog disappeared while it was being read");
       }
 
       const catalogId = `catalog-${input.now}`;
@@ -120,7 +124,7 @@ export class PostgresTenantProductCatalogRepository
       client.release();
     }
 
-    const snapshot = await this.#loadSnapshot(this.pool);
+    const snapshot = await this.#loadSnapshot();
     if (!snapshot) {
       throw new Error("catalog create failed to persist");
     }
@@ -148,7 +152,7 @@ export class PostgresTenantProductCatalogRepository
     await this.pool.query(`UPDATE catalog_meta SET catalog_id = $1`, [
       `catalog-${input.now}`,
     ]);
-    const snapshot = await this.#loadSnapshot(this.pool);
+    const snapshot = await this.#loadSnapshot();
     if (!snapshot) {
       throw new Error("catalog does not exist");
     }
@@ -180,7 +184,7 @@ export class PostgresTenantProductCatalogRepository
       `UPDATE catalog_meta SET catalog_id = $1`,
       [`catalog-${input.now}`],
     );
-    const snapshot = await this.#loadSnapshot(this.pool);
+    const snapshot = await this.#loadSnapshot();
     if (!snapshot) {
       throw new Error("catalog does not exist");
     }
@@ -216,7 +220,7 @@ export class PostgresTenantProductCatalogRepository
     await this.pool.query(`UPDATE catalog_meta SET catalog_id = $1`, [
       `catalog-${input.now}`,
     ]);
-    const snapshot = await this.#loadSnapshot(this.pool);
+    const snapshot = await this.#loadSnapshot();
     if (!snapshot) {
       throw new Error("catalog does not exist");
     }
@@ -247,7 +251,7 @@ export class PostgresTenantProductCatalogRepository
     await this.pool.query(`UPDATE catalog_meta SET catalog_id = $1`, [
       `catalog-${input.now}`,
     ]);
-    const snapshot = await this.#loadSnapshot(this.pool);
+    const snapshot = await this.#loadSnapshot();
     if (!snapshot) {
       throw new Error("catalog does not exist");
     }
@@ -293,32 +297,33 @@ export class PostgresTenantProductCatalogRepository
     );
   }
 
-  async #loadSnapshot(
-    client: Queryable,
-  ): Promise<TenantProductCatalogSnapshot | null> {
-    const meta = await client.query<MetaRow>(
-      `SELECT catalog_id, created_at FROM catalog_meta LIMIT 1`,
-    );
-    if ((meta.rowCount ?? 0) === 0) {
+  async #loadSnapshot(): Promise<TenantProductCatalogSnapshot | null> {
+    // Sent together: the database can be far away, so waiting for each in turn is slow.
+    const [meta, tenants, products, allows, credentials] = await Promise.all([
+      this.pool.query<MetaRow>(
+        `SELECT catalog_id, created_at FROM catalog_meta LIMIT 1`,
+      ),
+      this.pool.query<TenantRow>(
+        `SELECT tenant_id, display_name, kind, status FROM catalog_tenants ORDER BY tenant_id`,
+      ),
+      this.pool.query<ProductRow>(
+        `SELECT product_id, tenant_id, display_name, status, github_repository
+         FROM catalog_products ORDER BY product_id`,
+      ),
+      this.pool.query<AllowRow>(
+        `SELECT allow_id, tenant_id, space_key, project_key, product_ids,
+                github_repository, status
+         FROM catalog_backlog_project_allows ORDER BY allow_id`,
+      ),
+      this.pool.query<CredentialRow>(
+        `SELECT credential_ref_id, tenant_id, kind, kv_secret_name, status
+         FROM catalog_connector_credential_refs ORDER BY credential_ref_id`,
+      ),
+    ]);
+    const metaRow = meta.rows[0];
+    if (!metaRow) {
       return null;
     }
-    const metaRow = meta.rows[0]!;
-    const tenants = await client.query<TenantRow>(
-      `SELECT tenant_id, display_name, kind, status FROM catalog_tenants ORDER BY tenant_id`,
-    );
-    const products = await client.query<ProductRow>(
-      `SELECT product_id, tenant_id, display_name, status, github_repository
-       FROM catalog_products ORDER BY product_id`,
-    );
-    const allows = await client.query<AllowRow>(
-      `SELECT allow_id, tenant_id, space_key, project_key, product_ids,
-              github_repository, status
-       FROM catalog_backlog_project_allows ORDER BY allow_id`,
-    );
-    const credentials = await client.query<CredentialRow>(
-      `SELECT credential_ref_id, tenant_id, kind, kv_secret_name, status
-       FROM catalog_connector_credential_refs ORDER BY credential_ref_id`,
-    );
 
     return {
       catalogId: metaRow.catalog_id,

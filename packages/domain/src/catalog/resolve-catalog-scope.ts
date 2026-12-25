@@ -8,7 +8,7 @@ export type ResolveCatalogScopeResult =
   | { kind: "rejected"; reason: string };
 
 export async function resolveCatalogScope(input: {
-  repository: TenantProductCatalogRepository;
+  repository: Pick<TenantProductCatalogRepository, "getCatalog">;
   tenantId: string;
   productId?: string;
 }): Promise<ResolveCatalogScopeResult> {

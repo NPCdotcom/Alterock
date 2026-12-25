@@ -22,24 +22,20 @@ export async function importInquiries(input: {
   now?: string;
 }): Promise<{ created: number; skipped: number; answers: number }> {
   const now = input.now ?? new Date().toISOString();
-  let created = 0;
-  for (const item of input.items) {
-    const outcome = await input.repository.importInquiry({
-      inquiry: {
-        tenantId: input.tenantId,
-        spaceKey: IMPORT_SPACE_KEY,
-        projectKey: input.homeId,
-        issueKey: item.externalId,
-        productIds: input.homeId === "_company" ? [] : [input.homeId],
-        githubTarget: input.githubTarget,
-        title: item.title,
-        body: item.body,
-      },
-      actor: input.actor,
-      now,
-    });
-    if (outcome === "created") created += 1;
-  }
+  const created = await input.repository.importInquiries({
+    inquiries: input.items.map((item) => ({
+      tenantId: input.tenantId,
+      spaceKey: IMPORT_SPACE_KEY,
+      projectKey: input.homeId,
+      issueKey: item.externalId,
+      productIds: input.homeId === "_company" ? [] : [input.homeId],
+      githubTarget: input.githubTarget,
+      title: item.title,
+      body: item.body,
+    })),
+    actor: input.actor,
+    now,
+  });
   const home = { tenantId: input.tenantId, homeId: input.homeId };
   const answerById = new Map(
     input.items.flatMap((item) => (item.answer ? [[item.externalId, item.answer]] : [])),

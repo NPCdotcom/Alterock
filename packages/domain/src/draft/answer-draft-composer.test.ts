@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { InquiryRecord } from "../intake/types.js";
 import type { LabelSearchHit } from "../retrieval/types.js";
+import { draftHit } from "./draft-hit.fixture.js";
 import {
   AzureOpenAIDraftComposer,
   createAnswerDraftComposerFromEnv,
@@ -76,7 +77,7 @@ test("AzureOpenAIDraftComposer parses successful JSON segments", async () => {
                 {
                   kind: "inference",
                   text: "推定: ログイン障害の可能性",
-                  citationDocumentIds: [],
+                  citations: ["E1"],
                 },
               ]),
             },
@@ -84,8 +85,9 @@ test("AzureOpenAIDraftComposer parses successful JSON segments", async () => {
         ],
       }),
   });
-  const result = await composer.compose({ inquiry, hits });
+  const result = await composer.compose({ inquiry, hits: [draftHit("doc-a", 1)] });
   assert.equal(result.composerMode, "azure_openai");
+  assert.deepEqual(result.segments[0]?.citationDocumentIds, ["doc-a"]);
   assert.equal(result.segments[0]?.kind, "inference");
   assert.equal(result.modelDeployment, "gpt-mini");
 });

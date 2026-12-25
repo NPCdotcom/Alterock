@@ -51,7 +51,7 @@ export function createPipelineAwareDraftComposerFromEnv(
     deployment,
     apiVersion: env.AZURE_OPENAI_API_VERSION,
     promptVersion:
-      env.AZURE_OPENAI_PROMPT_VERSION ?? "azure-openai-unified-inquiry@1",
+      env.AZURE_OPENAI_PROMPT_VERSION ?? "azure-openai-unified-inquiry@2",
     assigner,
     composer: base,
   });

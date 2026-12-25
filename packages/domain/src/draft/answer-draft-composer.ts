@@ -1,6 +1,11 @@
 import type { InquiryRecord } from "../intake/types.js";
-import { evidenceTextForHit } from "../retrieval/search-documents-by-labels.js";
 import type { LabelSearchHit } from "../retrieval/types.js";
+import {
+  ANSWER_DRAFT_RULES,
+  buildDraftEvidence,
+  checkedSegmentKind,
+  type DraftEvidence,
+} from "./answer-draft-prompt.js";
 import { composeDraftSegments } from "./compose-draft-segments.js";
 import type { AnswerDraftSegment } from "./types.js";
 
@@ -64,7 +69,7 @@ export class AzureOpenAIDraftComposer implements AnswerDraftComposer {
   constructor(private readonly config: AzureOpenAIDraftComposerConfig) {
     this.fallback = config.fallback ?? new MockAnswerDraftComposer();
     this.promptVersion =
-      config.promptVersion ?? "azure-openai-answer-draft@1";
+      config.promptVersion ?? "azure-openai-answer-draft@2";
     this.apiVersion = config.apiVersion ?? "2024-10-21";
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
@@ -97,27 +102,21 @@ export class AzureOpenAIDraftComposer implements AnswerDraftComposer {
     const endpoint = this.config.endpoint.replace(/\/$/, "");
     const url = `${endpoint}/openai/deployments/${encodeURIComponent(this.config.deployment)}/chat/completions?api-version=${encodeURIComponent(this.apiVersion)}`;
 
-    const citations = input.hits
-      .filter((hit) => hit.score >= 0.5)
-      .map(
-        (hit, index) =>
-          `[${index + 1}] ${hit.citation.title}: ${evidenceTextForHit(hit)}`,
-      )
-      .join("\n");
+    const evidence = buildDraftEvidence(input.hits);
 
     const system = [
       "You are Alterock answer-draft composer for internal engineers.",
-      "Return ONLY a JSON array of segments: {kind,text,citationDocumentIds}.",
-      "kind must be fact|inference|missing. Cite document ids from the evidence list when possible.",
-      "Do not invent facts without citations. Japanese is preferred for text.",
-    ].join(" ");
+      "Return ONLY a JSON array of segments: {kind,text,citations}.",
+      "kind must be fact|inference|missing. citations is an array of evidence refs.",
+      ANSWER_DRAFT_RULES,
+    ].join("\n");
 
     const user = [
+      `Product: ${input.inquiry.productIds.join(", ") || "(unknown)"}`,
       `Inquiry title: ${input.inquiry.title}`,
       `Inquiry body: ${input.inquiry.body}`,
       `Labels: ${input.inquiry.labels.map((l) => l.labelKey).join(", ") || "(none)"}`,
-      `Evidence:\n${citations || "(none)"}`,
-      `Known document ids: ${input.hits.map((h) => h.document.documentId).join(", ") || "(none)"}`,
+      `Evidence:\n${evidence.text}`,
     ].join("\n\n");
 
     const response = await this.fetchImpl(url, {
@@ -146,22 +145,19 @@ export class AzureOpenAIDraftComposer implements AnswerDraftComposer {
     if (!content) {
       throw new Error("azure openai empty content");
     }
-    return parseComposerSegments(content, input);
+    return parseComposerSegments(content, evidence);
   }
 }
 
 function parseComposerSegments(
   content: string,
-  input: ComposeAnswerDraftInput,
+  evidence: DraftEvidence,
 ): AnswerDraftSegment[] {
   const jsonText = extractJsonArray(content);
   const parsed = JSON.parse(jsonText) as unknown;
   if (!Array.isArray(parsed) || parsed.length === 0) {
     throw new Error("azure openai segments not an array");
   }
-  const knownIds = new Set(
-    input.hits.map((hit) => hit.document.documentId),
-  );
   const segments: AnswerDraftSegment[] = [];
   for (const row of parsed) {
     if (!row || typeof row !== "object") continue;
@@ -175,14 +171,10 @@ function parseComposerSegments(
     ) {
       continue;
     }
-    const citationDocumentIds = Array.isArray(record.citationDocumentIds)
-      ? record.citationDocumentIds
-          .map(String)
-          .filter((id) => knownIds.has(id))
-      : [];
+    const citationDocumentIds = evidence.resolve(record.citations);
     segments.push({
       segmentId: cryptoRandomId(),
-      kind,
+      kind: checkedSegmentKind(kind, citationDocumentIds),
       text: text.trim(),
       citationDocumentIds,
     });

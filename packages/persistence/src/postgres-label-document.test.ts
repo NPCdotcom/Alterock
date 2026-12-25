@@ -264,3 +264,26 @@ for (const [name, stores] of [
     assert.equal(await outdated(), true);
   });
 }
+
+test("reference answers are saved together, and a later save replaces them", async () => {
+  const { labelDocuments } = await postgresStores();
+  const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const save = (answers: Array<{ inquiryId: string; answer: string }>) =>
+    labelDocuments.saveReferenceAnswers({ home, answers, actor: "user:a", now: tick() });
+  await save([]);
+  await save([
+    { inquiryId: id(1), answer: "a" },
+    { inquiryId: id(2), answer: "b" },
+  ]);
+  await save([
+    { inquiryId: id(2), answer: "c" },
+    { inquiryId: id(3), answer: "d" },
+    { inquiryId: id(3), answer: "e" },
+  ]);
+  const saved = await labelDocuments.listReferenceAnswers(home);
+  assert.deepEqual(saved.map((row) => [row.inquiryId, row.answer]).sort(), [
+    [id(1), "a"],
+    [id(2), "c"],
+    [id(3), "e"],
+  ]);
+});

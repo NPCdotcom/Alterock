@@ -42,7 +42,7 @@ export async function ensureTenantProductCatalog(input: {
 }
 
 export async function listCatalogTenants(input: {
-  repository: TenantProductCatalogRepository;
+  repository: Pick<TenantProductCatalogRepository, "getCatalog">;
   includeDisabled?: boolean;
 }): Promise<TenantRecord[]> {
   const catalog = await input.repository.getCatalog();
@@ -55,7 +55,7 @@ export async function listCatalogTenants(input: {
 }
 
 export async function listCatalogProducts(input: {
-  repository: TenantProductCatalogRepository;
+  repository: Pick<TenantProductCatalogRepository, "getCatalog">;
   tenantId?: string;
   includeDisabled?: boolean;
 }): Promise<ProductRecord[]> {

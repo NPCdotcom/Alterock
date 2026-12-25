@@ -1061,47 +1061,38 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
     }
   }
 
-  async importInquiry(
-    input: Parameters<IntakeWorkerRepository["importInquiry"]>[0],
-  ): Promise<"created" | "existing"> {
-    const { inquiry } = input;
-    const { tenantId, spaceKey, projectKey, issueKey } = inquiry;
-    try {
-      await this.pool.query(
-        `INSERT INTO inquiries (
-           inquiry_id, tenant_id, space_key, project_key, issue_key, natural_key,
-           product_ids, share_scope, github_provider, github_repository,
-           title, body, source_url, created_by,
-           classification_status, label_confirmation_status, state, labels,
-           schema_version, created_at
-         ) VALUES (
-           $1,$2,$3,$4,$5,$6,$7::jsonb,'company',$8,$9,$10,$11,'',$12,
-           'pending','none','classification_pending','[]'::jsonb,
-           'InquiryAccepted.v1',$13::timestamptz
-         )`,
-        [
-          randomUUID(),
-          tenantId,
-          spaceKey,
-          projectKey,
-          issueKey,
-          [tenantId, spaceKey, projectKey, issueKey].join(":"),
-          JSON.stringify(inquiry.productIds),
-          inquiry.githubTarget.provider,
-          inquiry.githubTarget.repository,
-          inquiry.title,
-          inquiry.body,
-          input.actor,
-          input.now,
-        ],
-      );
-      return "created";
-    } catch (error) {
-      if ((error as { code?: string }).code === "23505") {
-        return "existing";
-      }
-      throw error;
-    }
+  async importInquiries(
+    input: Parameters<IntakeWorkerRepository["importInquiries"]>[0],
+  ): Promise<number> {
+    if (input.inquiries.length === 0) return 0;
+    // One statement for all rows: a round trip per row makes large files time out.
+    const params: unknown[] = [input.actor, input.now];
+    const p = (value: unknown) => `$${params.push(value)}`;
+    const rows = input.inquiries.map((inquiry) => {
+      const { tenantId, spaceKey, projectKey, issueKey } = inquiry;
+      return `(
+        ${p(randomUUID())}, ${p(tenantId)}, ${p(spaceKey)}, ${p(projectKey)},
+        ${p(issueKey)}, ${p([tenantId, spaceKey, projectKey, issueKey].join(":"))},
+        ${p(JSON.stringify(inquiry.productIds))}::jsonb, 'company',
+        ${p(inquiry.githubTarget.provider)}, ${p(inquiry.githubTarget.repository)},
+        ${p(inquiry.title)}, ${p(inquiry.body)}, '', $1,
+        'pending', 'none', 'classification_pending', '[]'::jsonb,
+        'InquiryAccepted.v1', $2::timestamptz
+      )`;
+    });
+    const result = await this.pool.query(
+      `INSERT INTO inquiries (
+         inquiry_id, tenant_id, space_key, project_key, issue_key, natural_key,
+         product_ids, share_scope, github_provider, github_repository,
+         title, body, source_url, created_by,
+         classification_status, label_confirmation_status, state, labels,
+         schema_version, created_at
+       ) VALUES ${rows.join(",")}
+       ON CONFLICT DO NOTHING
+       RETURNING inquiry_id`,
+      params,
+    );
+    return result.rows.length;
   }
 
   async queueClassification(
