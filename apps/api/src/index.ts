@@ -64,6 +64,15 @@ import {
   handleRollbackKnowledgeGeneration,
 } from "./knowledge-maintenance-handler.js";
 import {
+  handleApplyTaxonomyProposal,
+  handleClassifyUnlabeled,
+  handleDismissTaxonomyProposal,
+  handleGetTaxonomyProposal,
+  handleImportInquiries,
+  handleRequestTaxonomyProposal,
+  type TaxonomyProposalDeps,
+} from "./taxonomy-proposal-handler.js";
+import {
   handleGetCatalog,
   handleRegisterBacklogAllow,
   handleRegisterCredentialRef,
@@ -1123,6 +1132,101 @@ app.http("mergeTaxonomyLabels", {
     return { status: result.status, jsonBody: result.body };
   },
 });
+
+async function taxonomyProposalDeps(): Promise<TaxonomyProposalDeps> {
+  const [taxonomy, inquiries, catalog, defaultTenantId] = await Promise.all([
+    getTaxonomyReady(),
+    getIntakeRepository(),
+    resolveCatalogRepo(),
+    getDefaultTenantId(),
+  ]);
+  return {
+    taxonomy: taxonomy.repository,
+    proposals: taxonomy.proposals,
+    inquiries,
+    catalog,
+    defaultTenantId,
+    companyGithubRepository:
+      process.env.GITHUB_DEFAULT_REPOSITORY ?? "NPCdotcom/Alterock",
+  };
+}
+
+app.http("getTaxonomyProposal", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "taxonomy/proposals/latest",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "authenticated");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleGetTaxonomyProposal(
+      {
+        tenantId: request.query.get("tenantId") ?? undefined,
+        homeId: request.query.get("homeId") ?? undefined,
+      },
+      await taxonomyProposalDeps(),
+    );
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+function labelWorkRoute(
+  name: string,
+  route: string,
+  role: "agent" | "approver",
+  run: (
+    input: { body: unknown; actor: string; proposalId: string },
+    deps: TaxonomyProposalDeps,
+  ) => Promise<{ status: number; body: unknown }>,
+) {
+  app.http(name, {
+    methods: ["POST"],
+    authLevel: "anonymous",
+    route,
+    handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+      const authz = requireAuthz(request, role);
+      if (authz.denied) {
+        return authz.denied;
+      }
+      // A missing or broken body fails the schema check of each handler.
+      const body: unknown = await request.json().catch(() => null);
+      const result = await run(
+        {
+          body,
+          actor: authz.decision.actorHint ?? defaultServiceActor,
+          proposalId: request.params.proposalId ?? "",
+        },
+        await taxonomyProposalDeps(),
+      );
+      context.log(name, { status: result.status });
+      return { status: result.status, jsonBody: result.body };
+    },
+  });
+}
+
+labelWorkRoute("requestTaxonomyProposal", "taxonomy/proposals", "agent", (input, deps) =>
+  handleRequestTaxonomyProposal(input.body, input.actor, deps),
+);
+labelWorkRoute(
+  "applyTaxonomyProposal",
+  "taxonomy/proposals/{proposalId}/apply",
+  "approver",
+  (input, deps) =>
+    handleApplyTaxonomyProposal(input.proposalId, input.body, input.actor, deps),
+);
+labelWorkRoute(
+  "dismissTaxonomyProposal",
+  "taxonomy/proposals/{proposalId}/dismiss",
+  "approver",
+  (input, deps) => handleDismissTaxonomyProposal(input.proposalId, input.actor, deps),
+);
+labelWorkRoute("importInquiries", "inquiry-imports", "agent", (input, deps) =>
+  handleImportInquiries(input.body, input.actor, deps),
+);
+labelWorkRoute("classifyUnlabeled", "inquiry-imports/classify", "agent", (input, deps) =>
+  handleClassifyUnlabeled(input.body, deps),
+);
 
 app.http("listKnowledgeGenerations", {
   methods: ["GET"],

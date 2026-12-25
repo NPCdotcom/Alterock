@@ -1061,6 +1061,101 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
     }
   }
 
+  async importInquiry(
+    input: Parameters<IntakeWorkerRepository["importInquiry"]>[0],
+  ): Promise<"created" | "existing"> {
+    const { inquiry } = input;
+    const { tenantId, spaceKey, projectKey, issueKey } = inquiry;
+    try {
+      await this.pool.query(
+        `INSERT INTO inquiries (
+           inquiry_id, tenant_id, space_key, project_key, issue_key, natural_key,
+           product_ids, share_scope, github_provider, github_repository,
+           title, body, source_url, created_by,
+           classification_status, label_confirmation_status, state, labels,
+           schema_version, created_at
+         ) VALUES (
+           $1,$2,$3,$4,$5,$6,$7::jsonb,'company',$8,$9,$10,$11,'',$12,
+           'pending','none','classification_pending','[]'::jsonb,
+           'InquiryAccepted.v1',$13::timestamptz
+         )`,
+        [
+          randomUUID(),
+          tenantId,
+          spaceKey,
+          projectKey,
+          issueKey,
+          [tenantId, spaceKey, projectKey, issueKey].join(":"),
+          JSON.stringify(inquiry.productIds),
+          inquiry.githubTarget.provider,
+          inquiry.githubTarget.repository,
+          inquiry.title,
+          inquiry.body,
+          input.actor,
+          input.now,
+        ],
+      );
+      return "created";
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") {
+        return "existing";
+      }
+      throw error;
+    }
+  }
+
+  async queueClassification(
+    input: Parameters<IntakeWorkerRepository["queueClassification"]>[0],
+  ): Promise<number> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      let queued = 0;
+      for (const inquiryId of input.inquiryIds) {
+        // The row lock makes a second click wait, then find the event below.
+        const locked = await client.query(
+          `SELECT inquiry_id FROM inquiries
+           WHERE inquiry_id = $1 AND classification_status = 'pending'
+           FOR UPDATE`,
+          [inquiryId],
+        );
+        if (
+          locked.rows.length === 0 ||
+          (await getOutboxForInquiry(client, inquiryId))
+        ) {
+          continue;
+        }
+        const inquiry = await getInquiryById(client, inquiryId);
+        if (!inquiry) continue;
+        await client.query(
+          `INSERT INTO outbox_events (
+             outbox_id, event_type, aggregate_id, payload, state, version, created_at
+           ) VALUES ($1,'InquiryAccepted.v1',$2,$3::jsonb,'pending',1,$4::timestamptz)`,
+          [
+            randomUUID(),
+            inquiryId,
+            JSON.stringify(
+              buildInquiryAcceptedPayload({
+                inquiry,
+                correlationId: input.correlationId,
+                now: input.now,
+              }),
+            ),
+            input.now,
+          ],
+        );
+        queued += 1;
+      }
+      await client.query("COMMIT");
+      return queued;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async prepareExternalLinkCreating(input: {
     inquiry: InquiryRecord;
     marker: string;

@@ -380,6 +380,52 @@ export class InMemoryIntakeRepository implements IntakeRepository, IntakeWorkerR
     return { outcome: "created", inquiry, outbox };
   }
 
+  async importInquiry(
+    input: Parameters<IntakeWorkerRepository["importInquiry"]>[0],
+  ): Promise<"created" | "existing"> {
+    const { tenantId, spaceKey, projectKey, issueKey } = input.inquiry;
+    const naturalKey = [tenantId, spaceKey, projectKey, issueKey].join(":");
+    if (this.inquiryByNaturalKey.has(naturalKey)) {
+      return "existing";
+    }
+    const inquiry: InquiryRecord = {
+      ...structuredClone(input.inquiry),
+      inquiryId: randomUUID(),
+      naturalKey,
+      shareScope: "company",
+      sourceUrl: "",
+      createdBy: input.actor,
+      sourceCreatedAt: null,
+      classificationStatus: "pending",
+      labelConfirmationStatus: "none",
+      state: "classification_pending",
+      labels: [],
+      schemaVersion: "InquiryAccepted.v1",
+      createdAt: input.now,
+    };
+    this.inquiries.set(inquiry.inquiryId, inquiry);
+    this.inquiryByNaturalKey.set(naturalKey, inquiry.inquiryId);
+    return "created";
+  }
+
+  async queueClassification(
+    input: Parameters<IntakeWorkerRepository["queueClassification"]>[0],
+  ): Promise<number> {
+    let queued = 0;
+    for (const inquiryId of input.inquiryIds) {
+      const inquiry = this.inquiries.get(inquiryId);
+      if (
+        inquiry?.classificationStatus !== "pending" ||
+        this.outbox.some((item) => item.aggregateId === inquiryId)
+      ) {
+        continue;
+      }
+      this.outbox.push(this.#createOutbox(inquiry, input.correlationId, input.now));
+      queued += 1;
+    }
+    return queued;
+  }
+
   async prepareExternalLinkCreating(input: {
     inquiry: InquiryRecord;
     marker: string;

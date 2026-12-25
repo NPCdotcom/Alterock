@@ -1,9 +1,10 @@
 import type { Pool, PoolClient } from "pg";
-import { TAXONOMY_SCHEMA_SQL } from "./taxonomy-schema.js";
+import { TAXONOMY_PROPOSAL_SCHEMA_SQL, TAXONOMY_SCHEMA_SQL } from "./taxonomy-schema.js";
 
 export type TaxonomyMigrationId =
   | "2026-12-10-ensure-taxonomy-tables"
-  | "2026-12-10-ensure-taxonomy-labels-merged-into-key";
+  | "2026-12-10-ensure-taxonomy-labels-merged-into-key"
+  | "2026-12-25-ensure-taxonomy-proposals";
 
 export type TaxonomyMigration = {
   id: TaxonomyMigrationId;
@@ -97,6 +98,12 @@ export const TAXONOMY_MIGRATIONS: TaxonomyMigration[] = [
   {
     id: "2026-12-10-ensure-taxonomy-labels-merged-into-key",
     up: ensureTaxonomyLabelsMergedIntoKey,
+  },
+  {
+    id: "2026-12-25-ensure-taxonomy-proposals",
+    up: async (client) => {
+      await client.query(TAXONOMY_PROPOSAL_SCHEMA_SQL);
+    },
   },
 ];
 

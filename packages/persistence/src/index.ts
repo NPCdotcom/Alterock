@@ -57,6 +57,7 @@ export type {
   KnowledgeDocumentMigrationId,
 } from "./migrate-knowledge-document-schema.js";
 export { PostgresIntakeRepository } from "./postgres-intake-repository.js";
+export { PostgresTaxonomyProposalRepository } from "./postgres-taxonomy-proposal-repository.js";
 export { PostgresTaxonomyRepository } from "./postgres-taxonomy-repository.js";
 export { PostgresKnowledgeDocumentRepository } from "./postgres-knowledge-document-repository.js";
 export {

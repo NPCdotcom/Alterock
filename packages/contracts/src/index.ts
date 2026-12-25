@@ -661,6 +661,99 @@ export const EditTaxonomyResponseSchema = z.object({
 
 export type EditTaxonomyResponse = z.infer<typeof EditTaxonomyResponseSchema>;
 
+const TaxonomyChangeBaseSchema = z.object({
+  changeId: z.string().min(1),
+  key: z.string().min(1),
+  reason: z.string(),
+  /** Titles of the inquiries behind the change. */
+  examples: z.array(z.string()),
+  /** Records that already use the label. */
+  impact: z.object({
+    inquiries: z.number().int().nonnegative(),
+    documents: z.number().int().nonnegative(),
+  }),
+});
+
+export const TaxonomyChangeViewSchema = z.discriminatedUnion("kind", [
+  TaxonomyChangeBaseSchema.extend({
+    kind: z.literal("add"),
+    displayName: z.string(),
+    aliases: z.array(z.string()),
+    matchHints: z.array(z.string()),
+  }),
+  TaxonomyChangeBaseSchema.extend({
+    kind: z.literal("alias"),
+    aliases: z.array(z.string()),
+  }),
+  TaxonomyChangeBaseSchema.extend({
+    kind: z.literal("merge"),
+    intoKey: z.string(),
+  }),
+  TaxonomyChangeBaseSchema.extend({ kind: z.literal("deprecate") }),
+]);
+
+export const TaxonomyProposalResponseSchema = z.object({
+  tenantId: z.string().min(1),
+  homeId: z.string().min(1),
+  inquiryCount: z.number().int().nonnegative(),
+  unlabeledCount: z.number().int().nonnegative(),
+  proposal: z
+    .object({
+      proposalId: z.string().min(1),
+      state: z.enum(["queued", "running", "ready", "failed", "applied", "dismissed"]),
+      /** Inquiries the AI read. */
+      inquiryCount: z.number().int().nonnegative(),
+      changes: z.array(TaxonomyChangeViewSchema),
+      appliedChangeIds: z.array(z.string()),
+      model: z.string().optional(),
+      error: z.string().optional(),
+      createdBy: z.string(),
+      createdAt: z.string(),
+      decidedBy: z.string().optional(),
+    })
+    .nullable(),
+});
+
+export type TaxonomyProposalResponse = z.infer<typeof TaxonomyProposalResponseSchema>;
+
+export const ApplyTaxonomyProposalRequestSchema = z.object({
+  changes: z
+    .array(
+      z.object({
+        changeId: z.string().min(1),
+        /** Replaces the suggested name of a new label. */
+        displayName: z.string().trim().min(1).max(40).optional(),
+      }),
+    )
+    .min(1),
+});
+
+export const ImportInquiriesRequestSchema = TaxonomyHomeQuerySchema.extend({
+  items: z
+    .array(
+      z.object({
+        externalId: z.string().trim().min(1).max(60),
+        title: z.string().trim().min(1).max(300),
+        body: z.string().max(10_000),
+      }),
+    )
+    .min(1)
+    .max(200),
+});
+
+export const ImportInquiriesResponseSchema = z.object({
+  created: z.number().int().nonnegative(),
+  skipped: z.number().int().nonnegative(),
+});
+
+export type ImportInquiriesResponse = z.infer<typeof ImportInquiriesResponseSchema>;
+
+export const ClassifyImportedResponseSchema = z.object({
+  queued: z.number().int().nonnegative(),
+});
+
+export type ClassifyImportedResponse = z.infer<typeof ClassifyImportedResponseSchema>;
+
 export const KnowledgeGenerationViewSchema = z.object({
   generationId: z.string().min(1),
   tenantId: z.string().min(1),

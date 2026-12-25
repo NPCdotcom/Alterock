@@ -11,6 +11,7 @@ import {
 import { handleClassifyQueueMessage } from "./classify-queue-handler.js";
 import { handleReclassifyQueueMessage } from "./reclassify-queue-handler.js";
 import { runOutboxRelay } from "./outbox-relay.js";
+import { runTaxonomyProposals } from "./taxonomy-proposal-handler.js";
 import { parseQueueMessage } from "./parse-queue-message.js";
 
 app.timer("driftScan", {
@@ -30,6 +31,19 @@ app.timer("outboxRelay", {
   handler: async (_timer: Timer, context: InvocationContext): Promise<void> => {
     const result = await runOutboxRelay();
     context.log("outbox relay", result);
+  },
+});
+
+app.timer("taxonomyProposals", {
+  schedule: "*/10 * * * * *",
+  handler: async (_timer: Timer, context: InvocationContext): Promise<void> => {
+    const result = await runTaxonomyProposals();
+    if (result.kind !== "idle") {
+      context.log("taxonomy proposal", {
+        kind: result.kind,
+        error: "proposal" in result ? result.proposal.error : undefined,
+      });
+    }
   },
 });
 

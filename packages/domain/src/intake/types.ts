@@ -341,6 +341,31 @@ export type IntakeWorkerRepository = {
     | { outcome: "created"; inquiry: InquiryRecord; outbox: OutboxEventRecord }
     | { outcome: "existing"; inquiry: InquiryRecord; outbox: OutboxEventRecord }
   >;
+  /** Stores an inquiry without a GitHub job and without asking for labels. */
+  importInquiry(input: {
+    inquiry: Pick<
+      InquiryRecord,
+      | "tenantId"
+      | "spaceKey"
+      | "projectKey"
+      | "issueKey"
+      | "productIds"
+      | "githubTarget"
+      | "title"
+      | "body"
+    >;
+    actor: string;
+    now: string;
+  }): Promise<"created" | "existing">;
+  /**
+   * Asks the worker to label inquiries that never were. An inquiry that was
+   * already queued once is skipped. Returns how many were queued.
+   */
+  queueClassification(input: {
+    inquiryIds: string[];
+    correlationId: string;
+    now: string;
+  }): Promise<number>;
   prepareExternalLinkCreating(input: {
     inquiry: InquiryRecord;
     marker: string;
