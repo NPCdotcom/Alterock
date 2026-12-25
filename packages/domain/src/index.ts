@@ -220,6 +220,11 @@ export {
   indexKnowledgeDocument,
   knowledgeDocumentNaturalKey,
 } from "./retrieval/index-knowledge-document.js";
+export {
+  deleteRegisteredDocument,
+  listRegisteredDocuments,
+} from "./retrieval/registered-documents.js";
+export type { DeleteRegisteredDocumentResult } from "./retrieval/registered-documents.js";
 export type { IndexKnowledgeDocumentResult } from "./retrieval/index-knowledge-document.js";
 export {
   resolveDocumentShareVisibility,

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   acceptSourceEvent,
   confirmInquiryLabels,
+  InMemoryAuditRepository,
   InMemoryIntakeRepository,
   InMemoryKnowledgeDocumentRepository,
   InMemoryKnowledgeGenerationRepository,
@@ -14,7 +15,9 @@ import {
   type IntakeRuntimeConfig,
 } from "@alterock/domain";
 import {
+  handleDeleteRegisteredDocument,
   handleIndexKnowledgeDocument,
+  handleListRegisteredDocuments,
   handleSearchByLabels,
   handleSearchForInquiry,
 } from "./retrieval-handler.js";
@@ -225,4 +228,36 @@ test("AC3 GET inquiry search status mapping", async () => {
     deps,
   );
   assert.equal(missing.status, 404);
+});
+
+test("registered documents are listed and deleted by id", async () => {
+  const deps = { ...makeDeps(), audits: new InMemoryAuditRepository() };
+  await handleIndexKnowledgeDocument(
+    {
+      title: "Old note",
+      body: "text",
+      labelKeys: ["topic.general"],
+      source: { type: "manual", externalId: "old" },
+    },
+    deps,
+  );
+  const listed = await handleListRegisteredDocuments({}, deps);
+  assert.ok(listed.status === 200);
+  const [note] = listed.body.documents;
+  assert.ok(note);
+  assert.equal(note.body, "text");
+  const remove = (id: string, body: unknown) =>
+    handleDeleteRegisteredDocument(id, body, "approver-1", deps);
+
+  assert.equal((await remove(note.documentId, null)).status, 400);
+  assert.equal((await remove("not-an-id", { expectedUpdatedAt: "x" })).status, 404);
+  assert.equal((await remove(note.documentId, { expectedUpdatedAt: "x" })).status, 409);
+
+  const deleted = await remove(note.documentId, { expectedUpdatedAt: note.updatedAt });
+  assert.ok(deleted.status === 200);
+  assert.deepEqual(deleted.body.documents, []);
+  assert.equal(
+    (await remove(note.documentId, { expectedUpdatedAt: note.updatedAt })).status,
+    404,
+  );
 });

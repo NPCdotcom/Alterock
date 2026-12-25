@@ -350,6 +350,29 @@ export const KnowledgeDocumentViewSchema = z.object({
 
 export type KnowledgeDocumentView = z.infer<typeof KnowledgeDocumentViewSchema>;
 
+/** Documents people or approved answers added, shown so they can be deleted. */
+export const RegisteredDocumentsResponseSchema = z.object({
+  documents: z.array(
+    z.object({
+      documentId: z.string().min(1),
+      title: z.string(),
+      body: z.string(),
+      labels: z.array(z.string()),
+      sourceType: z.enum(["manual", "backlog", "github", "wiki"]),
+      updatedAt: z.string(),
+    }),
+  ),
+});
+
+export type RegisteredDocumentsResponse = z.infer<
+  typeof RegisteredDocumentsResponseSchema
+>;
+
+export const DeleteRegisteredDocumentRequestSchema = z.object({
+  /** `updatedAt` as it was shown. */
+  expectedUpdatedAt: z.string().min(1),
+});
+
 export const IndexKnowledgeDocumentResponseSchema = z.object({
   status: z.enum(["created", "updated"]),
   document: KnowledgeDocumentViewSchema,

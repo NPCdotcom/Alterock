@@ -1,20 +1,27 @@
 import {
+  DeleteRegisteredDocumentRequestSchema,
   IndexKnowledgeDocumentRequestSchema,
   IndexKnowledgeDocumentResponseSchema,
   KnowledgeDocumentViewSchema,
+  RegisteredDocumentsResponseSchema,
   SearchByLabelsRequestSchema,
   SearchByLabelsResponseSchema,
   type IndexKnowledgeDocumentResponse,
+  type RegisteredDocumentsResponse,
   type SearchByLabelsResponse,
 } from "@alterock/contracts";
 import {
+  deleteRegisteredDocument,
   indexKnowledgeDocument,
+  listRegisteredDocuments,
   searchDocumentsByLabels,
   searchDocumentsForInquiry,
+  type AuditRepository,
   type IntakeWorkerRepository,
   type KnowledgeDocumentRecord,
   type KnowledgeDocumentRepository,
   type KnowledgeGenerationRepository,
+  type KnowledgeHomeKey,
   type LabelSearchResult,
   type TaxonomyRepository,
 } from "@alterock/domain";
@@ -109,6 +116,96 @@ export async function handleIndexKnowledgeDocument(
       document: toDocumentView(result.document),
     }),
   };
+}
+
+type RegisteredDocumentsResult =
+  | { status: 200; body: RegisteredDocumentsResponse }
+  | {
+      status: 400 | 404 | 409;
+      body: { error: string; category: string; message: string };
+    };
+
+const failure = (status: 400 | 404 | 409, error: string, message: string) => ({
+  status,
+  body: { error, category: error, message },
+});
+
+async function registeredDocuments(
+  home: KnowledgeHomeKey,
+  deps: RetrievalHandlerDeps,
+): Promise<RegisteredDocumentsResult> {
+  const [documents, catalog] = await Promise.all([
+    listRegisteredDocuments({
+      home,
+      documents: deps.documents,
+      generations: deps.generations,
+    }),
+    deps.taxonomy?.getActiveCatalog(home),
+  ]);
+  const names = new Map(
+    catalog?.labels.map((label) => [label.key, label.displayName]),
+  );
+  return {
+    status: 200,
+    body: RegisteredDocumentsResponseSchema.parse({
+      documents: documents.map((document) => ({
+        documentId: document.documentId,
+        title: document.title,
+        body: document.body,
+        labels: document.labelKeys.map((key) => names.get(key) ?? key),
+        sourceType: document.source.type,
+        updatedAt: document.updatedAt,
+      })),
+    }),
+  };
+}
+
+export async function handleListRegisteredDocuments(
+  query: { tenantId?: string; homeId?: string },
+  deps: RetrievalHandlerDeps,
+): Promise<RegisteredDocumentsResult> {
+  return registeredDocuments(
+    {
+      tenantId: query.tenantId?.trim() || deps.defaultTenantId,
+      homeId: query.homeId?.trim() || "_company",
+    },
+    deps,
+  );
+}
+
+export async function handleDeleteRegisteredDocument(
+  documentId: string,
+  rawBody: unknown,
+  actor: string,
+  deps: RetrievalHandlerDeps & { audits: AuditRepository },
+): Promise<RegisteredDocumentsResult> {
+  const parsed = DeleteRegisteredDocumentRequestSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return failure(400, "invalid_input", "expectedUpdatedAt is required");
+  }
+  // Ids are UUIDs in the database, which rejects any other text.
+  if (!/^[0-9a-f-]{36}$/i.test(documentId)) {
+    return failure(404, "not_found", "document not found");
+  }
+  const result = await deleteRegisteredDocument({
+    documentId,
+    expectedUpdatedAt: parsed.data.expectedUpdatedAt,
+    actor,
+    documents: deps.documents,
+    generations: deps.generations,
+    audits: deps.audits,
+    now: deps.now,
+  });
+  switch (result.kind) {
+    case "not_found":
+      return failure(404, "not_found", "document not found");
+    case "rejected":
+      return failure(400, "invalid_input", result.reason);
+    case "conflict":
+      return failure(409, "conflict", result.reason);
+    case "deleted":
+      return registeredDocuments(result.document, deps);
+  }
 }
 
 export async function handleSearchByLabels(
