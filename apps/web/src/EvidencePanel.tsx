@@ -64,17 +64,28 @@ export function EvidencePanel({
   hover,
   locale,
 }: {
-  hits: KnowledgeSearchHit[]
+  /** Undefined while the search is still running. */
+  hits: KnowledgeSearchHit[] | undefined
   numbers: Map<string, number>
   labelsConfirmed: boolean
   hover: EvidenceHover
   locale: Locale
 }) {
-  const { documents, past, missingNumbers } = splitEvidence(hits, numbers)
+  const { documents, past, missingNumbers } = splitEvidence(
+    hits ?? [],
+    numbers,
+  )
   const group = (items: KnowledgeSearchHit[], isPast: boolean) =>
     items.length === 0 ? (
       <p className="quiet">
-        {t(locale, labelsConfirmed ? 'evidenceNone' : 'evidenceNeedLabels')}
+        {t(
+          locale,
+          !labelsConfirmed
+            ? 'evidenceNeedLabels'
+            : hits
+              ? 'evidenceNone'
+              : 'evidenceLoading',
+        )}
       </p>
     ) : (
       items.map((hit) => (
@@ -100,7 +111,7 @@ export function EvidencePanel({
         {t(locale, 'pastTitle')}
       </h3>
       {group(past, true)}
-      {labelsConfirmed && missingNumbers.length > 0 ? (
+      {labelsConfirmed && hits && missingNumbers.length > 0 ? (
         <p className="quiet">
           {t(locale, 'evidenceGone', { numbers: missingNumbers.join(', ') })}
         </p>

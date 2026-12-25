@@ -44,6 +44,7 @@ export type ListOperationsInquiriesResponse = {
   rows: OperationsInquiryRow[];
   /** "mock": approved answers are not really posted to Backlog. */
   backlogReplyMode?: "mock" | "live";
+  serverTime?: string;
 };
 
 export type RetryPoisonJobResponse = {

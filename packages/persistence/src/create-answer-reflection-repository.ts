@@ -2,7 +2,8 @@ import {
   InMemoryAnswerReflectionRepository,
   type AnswerReflectionRepository,
 } from "@alterock/domain";
-import { Pool } from "pg";
+import type { Pool } from "pg";
+import { getSharedPool } from "./shared-pool.js";
 import { applyAnswerReflectionMigrations } from "./migrate-answer-reflection-schema.js";
 import { PostgresAnswerReflectionRepository } from "./postgres-answer-reflection-repository.js";
 
@@ -30,7 +31,7 @@ export async function createAnswerReflectionRepository(input?: {
       repository: new InMemoryAnswerReflectionRepository(),
     };
   }
-  const pool = new Pool({ connectionString: databaseUrl });
+  const pool = getSharedPool(databaseUrl);
   await applyAnswerReflectionMigrations(pool);
   return {
     mode: "postgres",

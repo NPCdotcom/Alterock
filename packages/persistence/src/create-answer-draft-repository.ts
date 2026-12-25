@@ -2,7 +2,8 @@ import {
   InMemoryAnswerDraftRepository,
   type AnswerDraftRepository,
 } from "@alterock/domain";
-import { Pool } from "pg";
+import type { Pool } from "pg";
+import { getSharedPool } from "./shared-pool.js";
 import { applyAnswerDraftMigrations } from "./migrate-answer-draft-schema.js";
 import { PostgresAnswerDraftRepository } from "./postgres-answer-draft-repository.js";
 
@@ -27,7 +28,7 @@ export async function createAnswerDraftRepository(input?: {
       repository: new InMemoryAnswerDraftRepository(),
     };
   }
-  const pool = new Pool({ connectionString: databaseUrl });
+  const pool = getSharedPool(databaseUrl);
   await applyAnswerDraftMigrations(pool);
   return {
     mode: "postgres",

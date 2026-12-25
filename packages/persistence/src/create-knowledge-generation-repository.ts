@@ -2,7 +2,8 @@ import {
   InMemoryKnowledgeGenerationRepository,
   type KnowledgeGenerationRepository,
 } from "@alterock/domain";
-import { Pool } from "pg";
+import type { Pool } from "pg";
+import { getSharedPool } from "./shared-pool.js";
 import { applyKnowledgeGenerationMigrations } from "./migrate-knowledge-generation-schema.js";
 import { PostgresKnowledgeGenerationRepository } from "./postgres-knowledge-generation-repository.js";
 
@@ -30,7 +31,7 @@ export async function createKnowledgeGenerationRepository(input?: {
       repository: new InMemoryKnowledgeGenerationRepository(),
     };
   }
-  const pool = new Pool({ connectionString: databaseUrl });
+  const pool = getSharedPool(databaseUrl);
   await applyKnowledgeGenerationMigrations(pool);
   return {
     mode: "postgres",

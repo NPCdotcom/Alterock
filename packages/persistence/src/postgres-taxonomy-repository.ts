@@ -179,7 +179,7 @@ export class PostgresTaxonomyRepository implements TaxonomyRepository {
       };
     } catch (error) {
       await client.query("ROLLBACK");
-      const raced = await this.getActiveCatalog(input.home);
+      const raced = await this.#getActiveCatalogTx(client, input.home);
       if (raced) {
         return raced;
       }

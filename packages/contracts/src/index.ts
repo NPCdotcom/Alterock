@@ -472,6 +472,8 @@ export const ListOperationsInquiriesResponseSchema = z.object({
   rows: z.array(OperationsInquiryRowSchema),
   /** "mock": approved answers are not really posted to Backlog. */
   backlogReplyMode: z.enum(["mock", "live"]).optional(),
+  /** Lets the screen measure update delay without trusting the PC clock. */
+  serverTime: z.string().optional(),
 });
 
 export const RetryPoisonJobRequestSchema = z.object({

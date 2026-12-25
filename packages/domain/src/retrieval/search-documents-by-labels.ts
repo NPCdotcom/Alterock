@@ -74,25 +74,27 @@ export async function searchDocumentsByLabels(input: {
     tenantId: input.tenantId.trim(),
     homeId: homeId ?? "_company",
   };
-  const canonicalKey = await loadTaxonomyKeyCanonicalizer({
-    home,
-    repository: input.taxonomyRepository,
-  });
-  const labelKeys = [...new Set(requestedKeys.map(canonicalKey))];
-
-  let generationId = input.generationId?.trim();
-  if (generationId) {
-    const generation = await input.generationRepository.getGeneration(generationId);
-    if (!generation) {
-      return { kind: "rejected", reason: `generation not found: ${generationId}` };
-    }
-  } else {
-    const ensured = await ensureKnowledgeGeneration({
+  const requestedGenerationId = input.generationId?.trim();
+  const [canonicalKey, generation] = await Promise.all([
+    loadTaxonomyKeyCanonicalizer({
       home,
-      repository: input.generationRepository,
-    });
-    generationId = ensured.generation.generationId;
+      repository: input.taxonomyRepository,
+    }),
+    requestedGenerationId
+      ? input.generationRepository.getGeneration(requestedGenerationId)
+      : ensureKnowledgeGeneration({
+          home,
+          repository: input.generationRepository,
+        }).then((ensured) => ensured.generation),
+  ]);
+  if (!generation) {
+    return {
+      kind: "rejected",
+      reason: `generation not found: ${requestedGenerationId}`,
+    };
   }
+  const { generationId } = generation;
+  const labelKeys = [...new Set(requestedKeys.map(canonicalKey))];
 
   const limit = Math.max(1, Math.min(input.limit ?? DEFAULT_LIMIT, 100));
   const criteria: LabelSearchCriteria = {

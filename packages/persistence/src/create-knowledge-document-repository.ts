@@ -2,7 +2,8 @@ import {
   InMemoryKnowledgeDocumentRepository,
   type KnowledgeDocumentRepository,
 } from "@alterock/domain";
-import { Pool } from "pg";
+import type { Pool } from "pg";
+import { getSharedPool } from "./shared-pool.js";
 import { applyKnowledgeDocumentMigrations } from "./migrate-knowledge-document-schema.js";
 import { PostgresKnowledgeDocumentRepository } from "./postgres-knowledge-document-repository.js";
 
@@ -32,7 +33,7 @@ export async function createKnowledgeDocumentRepository(input?: {
     };
   }
 
-  const pool = new Pool({ connectionString: databaseUrl });
+  const pool = getSharedPool(databaseUrl);
   await applyKnowledgeDocumentMigrations(pool);
   return {
     mode: "postgres",

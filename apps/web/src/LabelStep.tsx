@@ -7,12 +7,15 @@ import type { Locale } from './uiPreferences.ts'
 /** The person drops wrong labels, then confirms. Evidence search depends on it. */
 export function LabelStep({
   inquiry,
+  working,
   busy,
   locale,
   onConfirm,
   onReclassify,
 }: {
   inquiry: InquiryLabelsView
+  /** Labels are being chosen again right now. */
+  working: boolean
   busy: boolean
   locale: Locale
   onConfirm: (labels: InquiryLabelsView['labels']) => void
@@ -20,7 +23,7 @@ export function LabelStep({
 }) {
   const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set())
   const kept = inquiry.labels.filter((label) => !dropped.has(label.labelId))
-  const pending = inquiry.classificationStatus === 'pending'
+  const pending = working || inquiry.classificationStatus === 'pending'
 
   function toggle(labelId: string) {
     const next = new Set(dropped)

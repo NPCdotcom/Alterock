@@ -319,6 +319,10 @@ export type IntakeWorkerRepository = {
     | { outcome: "not_found" }
   >;
   getExternalLinkByInquiry(inquiryId: string): Promise<ExternalLinkRecord | null>;
+  /** Keyed by inquiryId; inquiries without a link are absent. */
+  listExternalLinksByInquiryIds(
+    inquiryIds: string[],
+  ): Promise<Map<string, ExternalLinkRecord>>;
   claimJob(input: {
     jobId: string;
     workerId: string;
