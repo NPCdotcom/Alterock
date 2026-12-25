@@ -9,9 +9,8 @@ export function composeDraftSegments(input: {
   hits: LabelSearchHit[];
 }): AnswerDraftSegment[] {
   const segments: AnswerDraftSegment[] = [];
-  const strongHits = input.hits.filter((hit) => hit.score >= 0.5);
 
-  for (const hit of strongHits) {
+  for (const hit of input.hits) {
     segments.push({
       segmentId: randomUUID(),
       kind: "fact",
@@ -26,10 +25,10 @@ export function composeDraftSegments(input: {
     text: `推定: 問い合わせ「${input.inquiry.title}」はラベル ${input.inquiry.labels
       .map((label) => label.labelKey)
       .join(", ")} に関連し、上記根拠の手順で対応できる可能性が高い。`,
-    citationDocumentIds: strongHits.map((hit) => hit.document.documentId),
+    citationDocumentIds: input.hits.map((hit) => hit.document.documentId),
   });
 
-  if (strongHits.length === 0) {
+  if (input.hits.length === 0) {
     segments.push({
       segmentId: randomUUID(),
       kind: "missing",
@@ -38,7 +37,7 @@ export function composeDraftSegments(input: {
     });
   } else if (
     !input.inquiry.labels.some((label) =>
-      strongHits.some((hit) => hit.matchedLabels.includes(label.labelKey)),
+      input.hits.some((hit) => hit.matchedLabels.includes(label.labelKey)),
     )
   ) {
     segments.push({
