@@ -311,7 +311,7 @@ export const KnowledgeDocumentSourceInputSchema = z.object({
 });
 
 export const KnowledgeDocumentSourceViewSchema = z.object({
-  type: z.enum(["manual", "backlog", "github", "wiki"]),
+  type: z.enum(["manual", "backlog", "github", "wiki", "generated"]),
   externalId: z.string().optional(),
   url: z.string().optional(),
   title: z.string().optional(),
@@ -735,6 +735,8 @@ export const ImportInquiriesRequestSchema = TaxonomyHomeQuerySchema.extend({
         externalId: z.string().trim().min(1).max(60),
         title: z.string().trim().min(1).max(300),
         body: z.string().max(10_000),
+        /** Confirmed by a person. Documents may state it as a fact. */
+        answer: z.string().trim().min(1).max(10_000).optional(),
       }),
     )
     .min(1)
@@ -744,9 +746,113 @@ export const ImportInquiriesRequestSchema = TaxonomyHomeQuerySchema.extend({
 export const ImportInquiriesResponseSchema = z.object({
   created: z.number().int().nonnegative(),
   skipped: z.number().int().nonnegative(),
+  /** Answers saved, also for inquiries that were already here. */
+  answers: z.number().int().nonnegative(),
 });
 
 export type ImportInquiriesResponse = z.infer<typeof ImportInquiriesResponseSchema>;
+
+export const RequestLabelDocumentRequestSchema = TaxonomyHomeQuerySchema.extend({
+  labelKey: z.string().min(1),
+  /** Folders end with "/". Nothing else in the repository is read. */
+  include: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .refine((path) => !path.startsWith("/") && !path.split("/").includes("..")),
+    )
+    .max(50),
+  excludedInquiryIds: z.array(z.string().min(1)).max(500).default([]),
+});
+
+export const PublishLabelDocumentRequestSchema = z.object({
+  sections: z
+    .array(
+      z.object({
+        sectionId: z.string().min(1),
+        heading: z.string().trim().min(1).max(100),
+        body: z.string().trim().min(1).max(1000),
+      }),
+    )
+    .min(1),
+  /** Required when a version is published now, so nobody replaces one unseen. */
+  replaces: z
+    .object({
+      documentId: z.string().min(1),
+      keepSectionIds: z.array(z.string().min(1)),
+    })
+    .optional(),
+});
+
+export const LabelDocumentsResponseSchema = z.object({
+  tenantId: z.string().min(1),
+  homeId: z.string().min(1),
+  /** Registered for the product. Absent when there is none to read. */
+  repository: z.string().optional(),
+  include: z.array(z.string()),
+  labels: z.array(
+    z.object({
+      labelKey: z.string().min(1),
+      displayName: z.string(),
+      questions: z.array(
+        z.object({ inquiryId: z.string(), title: z.string(), answered: z.boolean() }),
+      ),
+      excludedInquiryIds: z.array(z.string()),
+      draft: z
+        .object({
+          documentId: z.string().min(1),
+          state: z.enum(["queued", "running", "ready", "failed"]),
+          error: z.string().optional(),
+          commit: z.string().optional(),
+          createdAt: z.string(),
+          notes: z.array(z.string()),
+          sections: z.array(
+            z.object({
+              sectionId: z.string().min(1),
+              heading: z.string(),
+              body: z.string(),
+              conflicts: z.array(z.string()),
+              /** Failed checks; correct the text before publishing. */
+              problems: z.array(z.string()),
+              questions: z.array(z.string()),
+              citations: z.array(
+                z.object({
+                  title: z.string(),
+                  kind: z.enum(["answer", "file", "unknown"]),
+                  url: z.string().optional(),
+                  quote: z.string(),
+                }),
+              ),
+            }),
+          ),
+          unanswered: z.array(z.object({ title: z.string(), missing: z.string() })),
+        })
+        .nullable(),
+      published: z
+        .object({
+          documentId: z.string().min(1),
+          sections: z.array(
+            z.object({
+              sectionId: z.string(),
+              heading: z.string(),
+              body: z.string(),
+              edited: z.boolean(),
+            }),
+          ),
+          publishedAt: z.string().optional(),
+          publishedBy: z.string().optional(),
+          outdated: z.boolean(),
+          hasPrevious: z.boolean(),
+        })
+        .nullable(),
+    }),
+  ),
+});
+
+export type LabelDocumentsResponse = z.infer<typeof LabelDocumentsResponseSchema>;
 
 export const ClassifyImportedResponseSchema = z.object({
   queued: z.number().int().nonnegative(),

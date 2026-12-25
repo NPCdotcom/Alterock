@@ -13,6 +13,7 @@ H0–H5 design artifacts. See [PROJECT_LIFECYCLE.md](../PROJECT_LIFECYCLE.md).
 | H4 | inquiry-intake receipt | [`programs/inquiry-intake-receipt.md`](programs/inquiry-intake-receipt.md) | agreed |
 | H4 | linking roadmap | [`programs/linking-integration-roadmap.md`](programs/linking-integration-roadmap.md) | agreed · L0–L4/L6–L8 done · L5 保留 |
 | H3 | durable binding + AI adapters | [`programs/durable-binding-and-ai-adapters.md`](programs/durable-binding-and-ai-adapters.md) | agreed · Wave 1/2 **landed** |
+| H3 | ラベルを基にした文書の生成 | [`programs/label-documents.md`](programs/label-documents.md) | agreed · 段階1と2を実装中 |
 | — | 定例 2026-12-17 審議 | [`programs/standup-2026-12-17-deliberation.md`](programs/standup-2026-12-17-deliberation.md) | **draft**（実装照合 · 図草稿 · レビュー器 B 実装済） |
 
 ## Gaps（意図的 · 後回し）

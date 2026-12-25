@@ -35,13 +35,18 @@ export type LabelWork = {
   proposal: LabelProposal | null
 }
 
-export type ImportItem = { externalId: string; title: string; body: string }
+export type ImportItem = {
+  externalId: string
+  title: string
+  body: string
+  answer?: string
+}
 
 export type ClientResult<T> =
   | { ok: true; body: T }
   | { ok: false; status: number; message: string }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   init?: RequestInit,
   fetchImpl: typeof fetch = fetch,
@@ -67,7 +72,7 @@ async function request<T>(
   }
 }
 
-const post = <T>(path: string, body: unknown, fetchImpl?: typeof fetch) =>
+export const post = <T>(path: string, body: unknown, fetchImpl?: typeof fetch) =>
   request<T>(
     path,
     {
@@ -78,7 +83,7 @@ const post = <T>(path: string, body: unknown, fetchImpl?: typeof fetch) =>
     fetchImpl,
   )
 
-const homeQuery = ({ tenantId, homeId }: LabelHome) =>
+export const homeQuery = ({ tenantId, homeId }: LabelHome) =>
   new URLSearchParams({ tenantId, homeId }).toString()
 
 export const fetchLabels = (home: LabelHome, fetchImpl?: typeof fetch) =>
@@ -121,7 +126,7 @@ export const importItems = (
   items: ImportItem[],
   fetchImpl?: typeof fetch,
 ) =>
-  post<{ created: number; skipped: number }>(
+  post<{ created: number; skipped: number; answers: number }>(
     '/api/inquiry-imports',
     { ...home, items },
     fetchImpl,
@@ -135,10 +140,11 @@ export function parseImportFile(text: string): ImportItem[] | null {
   try {
     const { items } = JSON.parse(text) as { items?: unknown }
     if (!Array.isArray(items) || items.length === 0) return null
-    const picked = items.map(({ externalId, title, body }: ImportItem) => ({
+    const picked = items.map(({ externalId, title, body, answer }: ImportItem) => ({
       externalId,
       title,
       body,
+      ...(answer !== undefined && { answer }),
     }))
     return picked.every((item) =>
       Object.values(item).every((value) => typeof value === 'string'),

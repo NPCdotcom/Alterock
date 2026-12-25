@@ -5,6 +5,7 @@ import {
   InMemoryIntakeRepository,
   InMemoryKnowledgeDocumentRepository,
   InMemoryKnowledgeGenerationRepository,
+  InMemoryLabelDocumentRepository,
   InMemoryTaxonomyProposalRepository,
   InMemoryTaxonomyRepository,
   InMemoryTenantProductCatalogRepository,
@@ -29,6 +30,9 @@ async function makeDeps() {
     proposals: new InMemoryTaxonomyProposalRepository(),
     inquiries: new InMemoryIntakeRepository(),
     catalog,
+    labelDocuments: new InMemoryLabelDocumentRepository(
+      new InMemoryKnowledgeDocumentRepository(),
+    ),
     defaultTenantId: "debug",
     companyGithubRepository: "o/r",
   };
@@ -40,7 +44,7 @@ test("import, propose, apply and label", async () => {
   assert.equal(early.status, 400);
 
   const imported = await handleImportInquiries({ ...home, items }, "user:a", deps);
-  assert.deepEqual(imported.body, { created: 2, skipped: 0 });
+  assert.deepEqual(imported.body, { created: 2, skipped: 0, answers: 0 });
 
   const queued = await handleRequestTaxonomyProposal(home, "user:a", deps);
   assert.equal(queued.status, 202);
@@ -83,4 +87,15 @@ test("import refuses unknown products and broken files", async () => {
     assert.equal((await handleImportInquiries(body, "user:a", deps)).status, 400);
   }
   assert.equal(deps.inquiries.inquiries.size, 0);
+});
+
+test("answers are saved for new and known inquiries, and can be corrected", async () => {
+  const deps = await makeDeps();
+  await handleImportInquiries({ ...home, items }, "user:a", deps);
+  const add = (answer: string) =>
+    handleImportInquiries({ ...home, items: [{ ...items[0], answer }] }, "user:a", deps);
+  assert.deepEqual((await add("old")).body, { created: 0, skipped: 1, answers: 1 });
+  await add("new");
+  const saved = await deps.labelDocuments.listReferenceAnswers(home);
+  assert.deepEqual(saved.map((item) => item.answer), ["new"]);
 });

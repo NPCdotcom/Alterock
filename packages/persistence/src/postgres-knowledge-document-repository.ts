@@ -5,7 +5,7 @@ import type {
   KnowledgeDocumentSource,
   KnowledgeShareScope,
 } from "@alterock/domain";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 
 type DocumentRow = {
   document_id: string;
@@ -68,7 +68,8 @@ function mapDocument(row: DocumentRow): KnowledgeDocumentRecord {
 export class PostgresKnowledgeDocumentRepository
   implements KnowledgeDocumentRepository
 {
-  constructor(private readonly pool: Pool) {}
+  /** Pass a client to take part in its transaction. */
+  constructor(private readonly pool: Pick<Pool | PoolClient, "query">) {}
 
   async getByNaturalKey(
     naturalKey: string,

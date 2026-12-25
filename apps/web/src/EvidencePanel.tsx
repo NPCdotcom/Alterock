@@ -21,7 +21,11 @@ function EvidenceCard({
   const { source, title, excerpt } = hit.citation
   const url = safeHttpUrl(source.url)
   const sourceName =
-    source.title && source.title !== title ? source.title : source.type
+    source.type === 'generated'
+      ? t(locale, 'evidenceGenerated')
+      : source.title && source.title !== title
+        ? source.title
+        : source.type
   return (
     <details
       className={`evidence${past ? ' evidence--past' : ''}${

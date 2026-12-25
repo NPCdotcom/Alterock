@@ -1,3 +1,8 @@
+import {
+  askAzureOpenAIForJson,
+  azureOpenAIConfigFromEnv,
+  type AzureOpenAIConfig,
+} from "../ai/azure-openai-json.js";
 import type { TaxonomyLabelRecord } from "./types.js";
 
 export type ProposerInquiry = { ref: string; title: string; body: string };
@@ -52,54 +57,22 @@ const SYSTEM_PROMPT = [
 ].join("\n");
 
 export class AzureOpenAITaxonomyProposer implements TaxonomyProposer {
-  constructor(
-    private readonly config: {
-      endpoint: string;
-      apiKey: string;
-      deployment: string;
-      apiVersion?: string;
-      timeoutMs?: number;
-      fetchImpl?: typeof fetch;
-    },
-  ) {}
+  constructor(private readonly config: AzureOpenAIConfig) {}
 
   get model(): string {
     return this.config.deployment;
   }
 
   async propose(input: TaxonomyProposerInput): Promise<unknown[]> {
-    const endpoint = this.config.endpoint.replace(/\/$/, "");
-    const url = `${endpoint}/openai/deployments/${encodeURIComponent(this.config.deployment)}/chat/completions?api-version=${encodeURIComponent(this.config.apiVersion ?? "2024-10-21")}`;
-    const response = await (this.config.fetchImpl ?? fetch)(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "api-key": this.config.apiKey,
-      },
-      body: JSON.stringify({
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: buildProposerPrompt(input) },
-        ],
-        temperature: 0.1,
-        max_tokens: 6000,
-      }),
-      signal: AbortSignal.timeout(this.config.timeoutMs ?? 120_000),
+    const { changes } = await askAzureOpenAIForJson(this.config, {
+      system: SYSTEM_PROMPT,
+      user: buildProposerPrompt(input),
+      maxTokens: 6000,
     });
-    if (!response.ok) {
-      throw new Error(`azure openai http ${response.status}`);
+    if (!Array.isArray(changes)) {
+      throw new Error("azure openai response has no changes list");
     }
-    const payload = (await response.json()) as {
-      choices?: Array<{
-        finish_reason?: string;
-        message?: { content?: string };
-      }>;
-    };
-    const choice = payload.choices?.[0];
-    if (choice?.finish_reason === "length") {
-      throw new Error("azure openai answer was cut off");
-    }
-    return parseChanges(choice?.message?.content ?? "");
+    return changes;
   }
 }
 
@@ -116,36 +89,10 @@ export function buildProposerPrompt(input: TaxonomyProposerInput): string {
   ].join("\n\n");
 }
 
-function parseChanges(content: string): unknown[] {
-  const start = content.indexOf("{");
-  const end = content.lastIndexOf("}");
-  if (start < 0 || end < start) {
-    throw new Error("azure openai response missing JSON object");
-  }
-  const parsed = JSON.parse(content.slice(start, end + 1)) as { changes?: unknown };
-  if (!Array.isArray(parsed.changes)) {
-    throw new Error("azure openai response has no changes list");
-  }
-  return parsed.changes;
-}
-
 /** Null when the AI is not configured. There is no stand-in: a guess would mislead. */
-export function createTaxonomyProposerFromEnv(env: {
-  AZURE_OPENAI_ENDPOINT?: string;
-  AZURE_OPENAI_API_KEY?: string;
-  AZURE_OPENAI_DEPLOYMENT?: string;
-  AZURE_OPENAI_API_VERSION?: string;
-}): TaxonomyProposer | null {
-  const endpoint = env.AZURE_OPENAI_ENDPOINT?.trim();
-  const apiKey = env.AZURE_OPENAI_API_KEY?.trim();
-  const deployment = env.AZURE_OPENAI_DEPLOYMENT?.trim();
-  if (!endpoint || !apiKey || !deployment) {
-    return null;
-  }
-  return new AzureOpenAITaxonomyProposer({
-    endpoint,
-    apiKey,
-    deployment,
-    apiVersion: env.AZURE_OPENAI_API_VERSION?.trim() || undefined,
-  });
+export function createTaxonomyProposerFromEnv(
+  env: Parameters<typeof azureOpenAIConfigFromEnv>[0],
+): TaxonomyProposer | null {
+  const config = azureOpenAIConfigFromEnv(env);
+  return config && new AzureOpenAITaxonomyProposer(config);
 }

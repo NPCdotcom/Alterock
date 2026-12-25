@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { InMemoryLabelDocumentRepository } from "../documents/in-memory-label-document-repository.js";
 import { importInquiries } from "../intake/import-inquiries.js";
 import { InMemoryIntakeRepository } from "../intake/in-memory-repository.js";
 import { InMemoryKnowledgeGenerationRepository } from "../knowledge/in-memory-knowledge-generation-repository.js";
@@ -65,6 +66,7 @@ async function setup(raw: unknown[] | Error = [...GOOD, ...BAD]) {
       items: ids.map((externalId) => ({ externalId, title: externalId, body: "x".repeat(900) })),
       actor: "user:a",
       repository: deps.inquiries,
+      answers: new InMemoryLabelDocumentRepository(deps.documents),
       now: T,
     });
   await add(home, ["one", "two"]);
@@ -75,7 +77,7 @@ async function setup(raw: unknown[] | Error = [...GOOD, ...BAD]) {
 
 test("importing copies nothing to GitHub and asks for no labels", async () => {
   const { deps, add } = await setup();
-  assert.deepEqual(await add(home, ["one", "three"]), { created: 1, skipped: 1 });
+  assert.deepEqual(await add(home, ["one", "three"]), { created: 1, skipped: 1, answers: 0 });
   assert.equal(deps.inquiries.jobs.size, 0);
   assert.equal(deps.inquiries.outbox.length, 0);
   const inquiryIds = [...deps.inquiries.inquiries.keys()];

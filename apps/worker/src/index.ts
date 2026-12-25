@@ -11,6 +11,7 @@ import {
 import { handleClassifyQueueMessage } from "./classify-queue-handler.js";
 import { handleReclassifyQueueMessage } from "./reclassify-queue-handler.js";
 import { runOutboxRelay } from "./outbox-relay.js";
+import { runLabelDocuments } from "./label-document-handler.js";
 import { runTaxonomyProposals } from "./taxonomy-proposal-handler.js";
 import { parseQueueMessage } from "./parse-queue-message.js";
 
@@ -45,6 +46,23 @@ app.timer("taxonomyProposals", {
           error: result.proposal.error,
           changes: result.proposal.changes.length,
           dropped: JSON.stringify(result.dropped ?? []),
+        }),
+      });
+    }
+  },
+});
+
+app.timer("labelDocuments", {
+  schedule: "5/10 * * * * *",
+  handler: async (_timer: Timer, context: InvocationContext): Promise<void> => {
+    const result = await runLabelDocuments();
+    if (result.kind !== "idle") {
+      context.log("label document", {
+        kind: result.kind,
+        ...("document" in result && {
+          labelKey: result.document.labelKey,
+          error: result.document.error,
+          sections: result.document.draft?.sections.length,
         }),
       });
     }

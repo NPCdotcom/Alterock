@@ -11,8 +11,8 @@ import {
 test('parseImportFile keeps only what is sent', () => {
   const item = { externalId: 'a', title: 't', body: '' }
   assert.deepEqual(
-    parseImportFile(JSON.stringify({ items: [{ ...item, answer: 'secret' }] })),
-    [item],
+    parseImportFile(JSON.stringify({ items: [{ ...item, answer: 'a', note: 'secret' }, item] })),
+    [{ ...item, answer: 'a' }, item],
   )
   for (const text of ['', '[]', '{"items":[]}', '{"items":[null]}', '{"items":[{"title":"t"}]}']) {
     assert.equal(parseImportFile(text), null)
