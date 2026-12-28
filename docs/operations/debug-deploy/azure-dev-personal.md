@@ -84,6 +84,9 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
   - `az staticwebapp functions unlink` はこの接続に使えない（CLI 2.94.1 で IndexError）。ARM の `staticSites/linkedBackends` を DELETE → PUT する
   - つなぐと API の未ログイン時の動作が `RedirectToLoginPage` に変わり、`/api/*` が 500 になった。直後に `Return401` へ戻し、API を再起動する
   - 外せたことを確認してから次へ進む。だめなら同じ手順で旧 API に戻す
+- 反映は `pnpm package:functions` のあと `pnpm deploy:api`、終わってから `pnpm deploy:worker`。同時には動かさない（2026-12-28、入れ替えが2回重なって DB の接続が足りなくなり、約1分 500 が出た）
+  - アプリが使える接続は 35（`max_connections` 50 から予約 15 を引く）。普段の最大は API 3×4 台とワーカー 4×2 台で 20。入れ替え中は新旧の両方が接続を持つ
+  - スクリプトは接続に空きができるまで待ち、関数が登録されないときだけ、空きを確かめて1回同期する。`node scripts/deploy-function-app.mjs api --check` は読むだけ
 - Linux Y1 Dynamic は **plan あたり 1 Function App**。API と worker を同一 plan に載せると ServerFarm 解決が壊れる
 - SWA Free は BYO Functions link 不可 → **Standard** に上げて API を link
 - Functions パッケージは esbuild **CJS**（ESM だと indexing 0 件になりうる）· `WEBSITE_RUN_FROM_PACKAGE`

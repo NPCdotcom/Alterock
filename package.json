@@ -16,7 +16,9 @@
     "lint": "pnpm -r run lint",
     "package:api": "node scripts/package-function-app.mjs api",
     "package:worker": "node scripts/package-function-app.mjs worker",
-    "package:functions": "pnpm package:api && pnpm package:worker"
+    "package:functions": "pnpm package:api && pnpm package:worker",
+    "deploy:api": "node scripts/deploy-function-app.mjs api",
+    "deploy:worker": "node scripts/deploy-function-app.mjs worker"
   },
   "devDependencies": {
     "esbuild": "^0.25.12",
