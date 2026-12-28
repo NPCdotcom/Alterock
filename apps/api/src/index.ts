@@ -18,6 +18,7 @@ import {
   type TenantProductCatalogRepository,
 } from "@alterock/domain";
 import { resolveWebhookAuthorization } from "./backlog-webhook-auth.js";
+import { rememberSuccess } from "./remember-success.js";
 import { requireAuthz, withSignedInActor } from "./require-authz.js";
 import {
   isPlatformAuthEnforced,
@@ -130,19 +131,15 @@ import {
 
 type BacklogReplyConnector = BacklogAnswerReflector & { mode: "mock" | "live" };
 
-let catalogRepositoryPromise: Promise<CatalogStore> | undefined;
 
-async function getCatalogRepository(): Promise<CatalogStore> {
-  if (!catalogRepositoryPromise) {
-    catalogRepositoryPromise = createCatalogRepository().then((created) => {
-      console.log(`catalog repository mode=${created.mode}`);
-      return created.repository;
-    });
-  }
-  return catalogRepositoryPromise;
-}
+const getCatalogRepository = rememberSuccess<CatalogStore>(() =>
+  createCatalogRepository().then((created) => {
+    console.log(`catalog repository mode=${created.mode}`);
+    return created.repository;
+  }),
+);
 
-const catalogReady = (async () => {
+const getCatalogReady = rememberSuccess(async () => {
   const catalogRepository = await getCatalogRepository();
   const ensured = await ensureTenantProductCatalog({
     repository: catalogRepository,
@@ -161,7 +158,11 @@ const catalogReady = (async () => {
     repository: catalogRepository,
     tenantId: scope.scope.tenantId,
   };
-})();
+});
+// Started early so the first request waits less. Requests try again if it fails.
+getCatalogReady().catch((error: unknown) => {
+  console.error("catalog is not ready", error);
+});
 
 const vectorSearchEnabled = process.env.ENABLE_VECTOR_SEARCH === "true";
 const webhookSecret = process.env.BACKLOG_WEBHOOK_SECRET ?? "dev-secret";
@@ -169,48 +170,36 @@ const defaultServiceActor =
   process.env.ALTEROCK_OPERATOR_ACTOR?.trim() || "service:alterock-operator";
 const inquiryPipeline = resolveInquiryPipelineMode(process.env.INQUIRY_PIPELINE);
 
-let taxonomyReadyPromise:
-  | Promise<Awaited<ReturnType<typeof createTaxonomyRepository>>>
-  | undefined;
-async function getTaxonomyReady() {
-  if (!taxonomyReadyPromise) {
-    taxonomyReadyPromise = createTaxonomyRepository().then((created) => {
-      console.log(`taxonomy repository mode=${created.mode}`);
-      return created;
-    });
-  }
-  return taxonomyReadyPromise;
-}
+const getTaxonomyReady = rememberSuccess(() =>
+  createTaxonomyRepository().then((created) => {
+    console.log(`taxonomy repository mode=${created.mode}`);
+    return created;
+  }),
+);
 
-let answerDraftComposerPromise: Promise<AnswerDraftComposer> | undefined;
-async function getAnswerDraftComposer(): Promise<AnswerDraftComposer> {
-  if (!answerDraftComposerPromise) {
-    answerDraftComposerPromise = (async () => {
-      const [taxonomy, documents, generations] = await Promise.all([
-        getTaxonomyReady(),
-        getKnowledgeDocumentRepository(),
-        getKnowledgeGenerationRepository(),
-      ]);
-      const assigner = createLabelAssignerFromEnv(process.env, {
-        repository: taxonomy.repository,
-        documents,
-        generations,
-      });
-      const composer = createPipelineAwareDraftComposerFromEnv(process.env, {
-        taxonomy: taxonomy.repository,
-        assigner,
-      });
-      console.log(
-        `answer draft composer mode=${composer.mode} pipeline=${inquiryPipeline}`,
-      );
-      return composer;
-    })();
-  }
-  return answerDraftComposerPromise;
-}
+const getAnswerDraftComposer = rememberSuccess<AnswerDraftComposer>(async () => {
+    const [taxonomy, documents, generations] = await Promise.all([
+      getTaxonomyReady(),
+      getKnowledgeDocumentRepository(),
+      getKnowledgeGenerationRepository(),
+    ]);
+    const assigner = createLabelAssignerFromEnv(process.env, {
+      repository: taxonomy.repository,
+      documents,
+      generations,
+    });
+    const composer = createPipelineAwareDraftComposerFromEnv(process.env, {
+      taxonomy: taxonomy.repository,
+      assigner,
+    });
+    console.log(
+      `answer draft composer mode=${composer.mode} pipeline=${inquiryPipeline}`,
+    );
+    return composer;
+  });
 
 async function getIntakeConfig(): Promise<IntakeRuntimeConfig> {
-  const ready = await catalogReady;
+  const ready = await getCatalogReady();
   const built = await buildIntakeRuntimeConfigFromCatalog({
     repository: ready.repository,
     tenantId: ready.tenantId,
@@ -225,92 +214,68 @@ async function getIntakeConfig(): Promise<IntakeRuntimeConfig> {
 }
 
 async function getDefaultTenantId(): Promise<string> {
-  return (await catalogReady).tenantId;
+  return (await getCatalogReady()).tenantId;
 }
 
 async function resolveCatalogRepo(): Promise<TenantProductCatalogRepository> {
-  return (await catalogReady).repository;
+  return (await getCatalogReady()).repository;
 }
 
-let intakeRepositoryPromise: Promise<IntakeStore> | undefined;
-let knowledgeRepositoryPromise: Promise<KnowledgeDocumentStore> | undefined;
-let knowledgeGenerationRepositoryPromise: Promise<KnowledgeGenerationStore> | undefined;
-let auditRepositoryPromise: Promise<AuditStore> | undefined;
-let answerDraftRepositoryPromise: Promise<AnswerDraftStore> | undefined;
-let answerReflectionRepositoryPromise: Promise<AnswerReflectionStore> | undefined;
 let backlogAnswerReflector: BacklogReplyConnector | undefined;
 
-async function getIntakeRepository(): Promise<IntakeStore> {
-  if (!intakeRepositoryPromise) {
-    intakeRepositoryPromise = createIntakeRepository().then((created) => {
-      console.log(`intake repository mode=${created.mode}`);
+const getIntakeRepository = rememberSuccess<IntakeStore>(() =>
+  createIntakeRepository().then((created) => {
+    console.log(`intake repository mode=${created.mode}`);
+    return created.repository;
+  }),
+);
+
+const getKnowledgeDocumentRepository = rememberSuccess<KnowledgeDocumentStore>(() =>
+  createKnowledgeDocumentRepository().then(
+    (created) => {
+      console.log(`knowledge document repository mode=${created.mode}`);
       return created.repository;
-    });
-  }
-  return intakeRepositoryPromise;
-}
+    },
+  ),
+);
 
-async function getKnowledgeDocumentRepository(): Promise<KnowledgeDocumentStore> {
-  if (!knowledgeRepositoryPromise) {
-    knowledgeRepositoryPromise = createKnowledgeDocumentRepository().then(
-      (created) => {
-        console.log(`knowledge document repository mode=${created.mode}`);
-        return created.repository;
-      },
-    );
-  }
-  return knowledgeRepositoryPromise;
-}
-
-async function getKnowledgeGenerationRepository(): Promise<KnowledgeGenerationStore> {
-  if (!knowledgeGenerationRepositoryPromise) {
-    knowledgeGenerationRepositoryPromise = createKnowledgeGenerationRepository().then(
-      (created) => {
-        console.log(`knowledge generation repository mode=${created.mode}`);
-        return created.repository;
-      },
-    );
-  }
-  return knowledgeGenerationRepositoryPromise;
-}
+const getKnowledgeGenerationRepository = rememberSuccess<KnowledgeGenerationStore>(() =>
+  createKnowledgeGenerationRepository().then(
+    (created) => {
+      console.log(`knowledge generation repository mode=${created.mode}`);
+      return created.repository;
+    },
+  ),
+);
 
 async function getTaxonomyRepository() {
   return (await getTaxonomyReady()).repository;
 }
 
-async function getAuditRepository(): Promise<AuditStore> {
-  if (!auditRepositoryPromise) {
-    auditRepositoryPromise = createAuditRepository().then((created) => {
-      console.log(`audit repository mode=${created.mode}`);
+const getAuditRepository = rememberSuccess<AuditStore>(() =>
+  createAuditRepository().then((created) => {
+    console.log(`audit repository mode=${created.mode}`);
+    return created.repository;
+  }),
+);
+
+const getAnswerDraftRepository = rememberSuccess<AnswerDraftStore>(() =>
+  createAnswerDraftRepository().then(
+    (created) => {
+      console.log(`answer draft repository mode=${created.mode}`);
       return created.repository;
-    });
-  }
-  return auditRepositoryPromise;
-}
+    },
+  ),
+);
 
-async function getAnswerDraftRepository(): Promise<AnswerDraftStore> {
-  if (!answerDraftRepositoryPromise) {
-    answerDraftRepositoryPromise = createAnswerDraftRepository().then(
-      (created) => {
-        console.log(`answer draft repository mode=${created.mode}`);
-        return created.repository;
-      },
-    );
-  }
-  return answerDraftRepositoryPromise;
-}
-
-async function getAnswerReflectionRepository(): Promise<AnswerReflectionStore> {
-  if (!answerReflectionRepositoryPromise) {
-    answerReflectionRepositoryPromise = createAnswerReflectionRepository().then(
-      (created) => {
-        console.log(`answer reflection repository mode=${created.mode}`);
-        return created.repository;
-      },
-    );
-  }
-  return answerReflectionRepositoryPromise;
-}
+const getAnswerReflectionRepository = rememberSuccess<AnswerReflectionStore>(() =>
+  createAnswerReflectionRepository().then(
+    (created) => {
+      console.log(`answer reflection repository mode=${created.mode}`);
+      return created.repository;
+    },
+  ),
+);
 
 function getBacklogAnswerReflector(): BacklogReplyConnector {
   if (!backlogAnswerReflector) {
@@ -1318,18 +1283,9 @@ app.http("mergeTaxonomyLabels", {
   },
 });
 
-let labelDocumentRepositoryPromise: ReturnType<typeof createLabelDocumentRepository> | null =
-  null;
-
-async function getLabelDocumentRepository() {
-  labelDocumentRepositoryPromise ??= getKnowledgeDocumentRepository()
-    .then((documents) => createLabelDocumentRepository({ documents }))
-    .catch((error: unknown) => {
-      labelDocumentRepositoryPromise = null;
-      throw error;
-    });
-  return labelDocumentRepositoryPromise;
-}
+const getLabelDocumentRepository = rememberSuccess(async () =>
+  createLabelDocumentRepository({ documents: await getKnowledgeDocumentRepository() }),
+);
 
 async function taxonomyProposalDeps(): Promise<TaxonomyProposalDeps> {
   const [taxonomy, inquiries, catalog, labelDocuments, defaultTenantId] =
