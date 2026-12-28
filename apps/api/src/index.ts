@@ -26,6 +26,7 @@ import {
   resolveSwaPrincipalFromHeaders,
 } from "./swa-principal.js";
 import {
+  closeSharedPools,
   createAnswerDraftRepository,
   createAnswerReflectionRepository,
   createAuditRepository,
@@ -134,6 +135,8 @@ import {
   handleSearchByLabels,
   handleSearchForInquiry,
 } from "./retrieval-handler.js";
+
+app.hook.appTerminate(closeSharedPools);
 
 type BacklogReplyConnector = BacklogAnswerReflector & { mode: "mock" | "live" };
 

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
 import test from "node:test";
-import { getSharedPool } from "./shared-pool.js";
+import { closeSharedPools, getSharedPool } from "./shared-pool.js";
 
 test("the same database shares one pool that survives a lost idle connection", async () => {
   const pool = getSharedPool("postgres://localhost/a");
@@ -18,6 +19,36 @@ test("DATABASE_POOL_MAX limits the connections of one instance", () => {
   } finally {
     delete process.env.DATABASE_POOL_MAX;
   }
+});
+
+test("the database is told to drop connections a stopped instance left, later than the pool does", async () => {
+  let greeting = "";
+  const server = createServer((socket) => {
+    socket.on("error", () => {});
+    socket.once("data", (data) => {
+      greeting = data.toString("latin1");
+      socket.destroy();
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    const { port } = server.address() as AddressInfo;
+    const pool = getSharedPool(`postgres://u:p@127.0.0.1:${port}/x`);
+    await assert.rejects(pool.query("select 1"));
+    const sent = /options\0-c idle_session_timeout=(\d+)\0/.exec(greeting);
+    assert.ok(sent, "sent when the connection opens");
+    assert.ok(Number(sent[1]) > Number(pool.options.idleTimeoutMillis));
+  } finally {
+    server.close();
+  }
+});
+
+test("closing gives up every pool, and may be called twice", async () => {
+  const pool = getSharedPool("postgres://localhost/e");
+  await closeSharedPools();
+  await closeSharedPools();
+  assert.equal(pool.ended, true);
+  assert.notEqual(getSharedPool("postgres://localhost/e"), pool);
 });
 
 test("every repository factory uses the shared pool", () => {

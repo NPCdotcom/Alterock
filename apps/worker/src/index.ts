@@ -1,5 +1,6 @@
 import { app, InvocationContext, Timer } from "@azure/functions";
 import { createMaintenanceJob } from "@alterock/knowledge-maintenance";
+import { closeSharedPools } from "@alterock/persistence";
 import {
   handleFetchCanonicalIssueMessage,
   type FetchCanonicalIssueQueueMessage,
@@ -14,6 +15,8 @@ import { runOutboxRelay } from "./outbox-relay.js";
 import { runLabelDocuments, runSourceCheck } from "./label-document-handler.js";
 import { runTaxonomyProposals } from "./taxonomy-proposal-handler.js";
 import { parseQueueMessage } from "./parse-queue-message.js";
+
+app.hook.appTerminate(closeSharedPools);
 
 app.timer("driftScan", {
   schedule: "0 */30 * * * *",
