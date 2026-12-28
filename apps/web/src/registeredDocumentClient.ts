@@ -12,6 +12,8 @@ export type RegisteredDocument = {
   labels: string[]
   sourceType: 'manual' | 'backlog' | 'github' | 'wiki' | 'web'
   url?: string
+  /** False for a copy of a file that may no longer be read. */
+  usable: boolean
   updatedAt: string
 }
 

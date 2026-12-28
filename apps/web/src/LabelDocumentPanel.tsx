@@ -47,7 +47,9 @@ export function LabelDocumentPanel() {
             />
             <HomeDocuments key={accessChanges} home={home} {...roles} />
             <AnswerGaps home={home} />
-            <RegisteredDocuments home={home} canApprove={roles.canApprove} />
+            <RegisteredDocuments
+              key={`registered-${accessChanges}`}
+              home={home} canApprove={roles.canApprove} />
           </>
         )}
       </HomePicker>

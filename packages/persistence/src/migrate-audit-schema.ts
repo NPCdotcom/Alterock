@@ -1,7 +1,10 @@
+import { productCopyRecord } from "@alterock/domain";
 import type { Pool, PoolClient } from "pg";
 import { AUDIT_SCHEMA_SQL } from "./audit-schema.js";
 
-export type AuditMigrationId = "2026-12-10-ensure-audit-records-table";
+export type AuditMigrationId =
+  | "2026-12-10-ensure-audit-records-table"
+  | "2026-12-28-remove-product-text-from-deletions";
 
 export type AuditMigration = {
   id: AuditMigrationId;
@@ -61,10 +64,35 @@ async function ensureAuditRecordsTable(
   await client.query(AUDIT_SCHEMA_SQL);
 }
 
+/** Records of deleted copies of product files used to hold the whole text. */
+async function removeProductTextFromDeletions(
+  client: Pool | PoolClient,
+): Promise<void> {
+  const { rows } = await client.query<{
+    audit_id: string;
+    detail: { homeId?: string; body?: string; source?: { type: string; url?: string } };
+  }>(
+    `SELECT audit_id, detail FROM audit_records
+     WHERE action = 'knowledge_document.deleted'`,
+  );
+  for (const { audit_id: auditId, detail } of rows) {
+    const { homeId, body, source } = detail ?? {};
+    if (source?.type !== "github" || body === undefined) continue;
+    await client.query(
+      `UPDATE audit_records SET detail = $2::jsonb WHERE audit_id = $1`,
+      [auditId, JSON.stringify({ homeId, ...productCopyRecord({ source, body }) })],
+    );
+  }
+}
+
 export const AUDIT_MIGRATIONS: AuditMigration[] = [
   {
     id: "2026-12-10-ensure-audit-records-table",
     up: ensureAuditRecordsTable,
+  },
+  {
+    id: "2026-12-28-remove-product-text-from-deletions",
+    up: removeProductTextFromDeletions,
   },
 ];
 

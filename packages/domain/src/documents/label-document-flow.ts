@@ -152,6 +152,17 @@ export async function runNextLabelDocument(
     if (result.kind === "rejected") {
       throw new Error(result.reason);
     }
+    // And again: writing takes a while, and what it wrote quotes the files.
+    if (source) {
+      const now = await input.sourceOf(home);
+      const ended =
+        now?.repository === source.repository
+          ? readRefusal(claimed.include, now)
+          : "reading files of this product is no longer allowed";
+      if (ended) {
+        throw new Error(ended);
+      }
+    }
     const { questions, materials, notes } = result.materials;
     update = {
       state: "ready",
@@ -255,6 +266,15 @@ async function searchEntries(
   );
 }
 
+/** Everything search finds of this document, in every index. */
+export async function publishedNaturalKeys(
+  document: LabelDocumentRecord,
+  generations: KnowledgeGenerationRepository,
+): Promise<string[]> {
+  const entries = await searchEntries(document, document.published, generations);
+  return entries.map((entry) => entry.naturalKey);
+}
+
 const CONFLICT = {
   kind: "conflict" as const,
   reason: "the document changed after it was shown",
@@ -330,9 +350,7 @@ export async function publishLabelDocument(
       },
     },
     removeNaturalKeys: current
-      ? (await searchEntries(current, current.published, input.generations)).map(
-          (entry) => entry.naturalKey,
-        )
+      ? await publishedNaturalKeys(current, input.generations)
       : [],
     add: await searchEntries(document, published, input.generations),
     now,
@@ -378,9 +396,7 @@ export async function undoLabelDocument(
         events: [...previous.events, { action: "restored", actor: input.actor, at: now }],
       },
     },
-    removeNaturalKeys: (
-      await searchEntries(current, current.published, input.generations)
-    ).map((entry) => entry.naturalKey),
+    removeNaturalKeys: await publishedNaturalKeys(current, input.generations),
     add: previous
       ? await searchEntries(previous, previous.published, input.generations)
       : [],

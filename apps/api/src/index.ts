@@ -16,6 +16,7 @@ import {
   type BacklogAnswerReflector,
   type IntakeRuntimeConfig,
   type TenantProductCatalogRepository,
+  type SourceOf,
 } from "@alterock/domain";
 import { resolveWebhookAuthorization } from "./backlog-webhook-auth.js";
 import { rememberSuccess } from "./remember-success.js";
@@ -91,6 +92,7 @@ import {
   handleRegisterProduct,
 } from "./catalog-handler.js";
 import {
+  handleDeleteWithdrawnText,
   handleGetSourceAccess,
   handleSetSourceAccess,
 } from "./source-access-handler.js";
@@ -397,7 +399,7 @@ app.http("getSourceAccess", {
         tenantId: request.query.get("tenantId") ?? undefined,
         homeId: request.query.get("homeId") ?? undefined,
       },
-      { catalog, defaultTenantId },
+      { ...(await labelDocumentDeps()), catalog, defaultTenantId },
     );
     return { status: result.status, jsonBody: result.body };
   },
@@ -420,9 +422,30 @@ app.http("setSourceAccess", {
     const result = await handleSetSourceAccess(
       await request.json().catch(() => null),
       actor,
-      { catalog, defaultTenantId },
+      { ...(await labelDocumentDeps()), catalog, defaultTenantId },
     );
     context.log("set source access", { actor, status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("deleteWithdrawnText", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "catalog/source-access/delete-withdrawn",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const [deps, audits] = await Promise.all([labelDocumentDeps(), getAuditRepository()]);
+    const actor = authz.decision.actorHint ?? defaultServiceActor;
+    const result = await handleDeleteWithdrawnText(
+      await request.json().catch(() => null),
+      actor,
+      { ...deps, audits },
+    );
+    context.log("delete withdrawn text", { actor, status: result.status });
     return { status: result.status, jsonBody: result.body };
   },
 });
@@ -1015,6 +1038,10 @@ app.http("indexKnowledgeDocument", {
   },
 });
 
+/** Asks the catalog every time, so an ended permission counts at once. */
+const sourceOf: SourceOf = async (home) =>
+  productSourceOf(await getCatalogRepository(), home);
+
 async function registeredDocumentDeps() {
   const [documents, generations, taxonomy, audits, defaultTenantId] =
     await Promise.all([
@@ -1024,7 +1051,7 @@ async function registeredDocumentDeps() {
       getAuditRepository(),
       getDefaultTenantId(),
     ]);
-  return { documents, generations, taxonomy, audits, defaultTenantId };
+  return { documents, generations, taxonomy, audits, defaultTenantId, sourceOf };
 }
 
 app.http("listRegisteredDocuments", {
@@ -1061,11 +1088,9 @@ app.http("registerReference", {
     if (authz.denied) {
       return authz.denied;
     }
-    const catalog = await getCatalogRepository();
     const result = await handleRegisterReference(await request.json().catch(() => null), {
       ...(await registeredDocumentDeps()),
       readReference,
-      sourceOf: (home) => productSourceOf(catalog, home),
     });
     context.log("register reference", {
       actor: authz.decision.actorHint ?? defaultServiceActor,
@@ -1156,6 +1181,7 @@ app.http("searchKnowledgeByLabels", {
       generations,
       taxonomy,
       defaultTenantId,
+      sourceOf,
     });
     context.log("search knowledge by labels", { status: result.status });
     return { status: result.status, jsonBody: result.body };
@@ -1185,6 +1211,7 @@ app.http("searchKnowledgeForInquiry", {
       taxonomy,
       inquiries,
       defaultTenantId,
+      sourceOf,
     }, {
       homeId: request.query.get("homeId") ?? undefined,
       limit: request.query.get("limit") ?? undefined,
@@ -1698,6 +1725,7 @@ app.http("generateAnswerDraft", {
       documents,
       generations,
       taxonomy,
+      sourceOf,
       composer: await getAnswerDraftComposer(),
     });
     context.log("generate answer draft", { inquiryId, status: result.status });

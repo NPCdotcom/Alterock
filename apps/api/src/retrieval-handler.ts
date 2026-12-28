@@ -17,6 +17,7 @@ import {
   deleteRegisteredDocument,
   indexKnowledgeDocument,
   listRegisteredDocuments,
+  mayUseProductFile,
   registerReference,
   searchDocumentsByLabels,
   searchDocumentsForInquiry,
@@ -28,7 +29,7 @@ import {
   type KnowledgeGenerationRepository,
   type KnowledgeHomeKey,
   type LabelSearchResult,
-  type ProductSource,
+  type SourceOf,
   type ReadReference,
   type TaxonomyRepository,
 } from "@alterock/domain";
@@ -39,6 +40,8 @@ export type RetrievalHandlerDeps = {
   taxonomy?: TaxonomyRepository;
   inquiries?: IntakeWorkerRepository;
   defaultTenantId: string;
+  /** Without it, copies of product files count as not allowed. */
+  sourceOf?: SourceOf;
   now?: string;
 };
 
@@ -141,13 +144,14 @@ async function registeredDocuments(
   home: KnowledgeHomeKey,
   deps: RetrievalHandlerDeps,
 ): Promise<RegisteredDocumentsResult> {
-  const [documents, catalog] = await Promise.all([
+  const [documents, catalog, source] = await Promise.all([
     listRegisteredDocuments({
       home,
       documents: deps.documents,
       generations: deps.generations,
     }),
     deps.taxonomy?.getActiveCatalog(home),
+    deps.sourceOf?.(home) ?? null,
   ]);
   const names = new Map(
     catalog?.labels.map((label) => [label.key, label.displayName]),
@@ -162,6 +166,9 @@ async function registeredDocuments(
         labels: document.labelKeys.map((key) => names.get(key) ?? key),
         sourceType: document.source.type,
         url: document.source.url,
+        usable:
+          document.source.type !== "github" ||
+          mayUseProductFile(document.source.url, source),
         updatedAt: document.updatedAt,
       })),
     }),
@@ -216,7 +223,7 @@ export async function handleRegisterReference(
   rawBody: unknown,
   deps: RetrievalHandlerDeps & {
     readReference: ReadReference;
-    sourceOf: (home: KnowledgeHomeKey) => Promise<ProductSource | null>;
+    sourceOf: SourceOf;
   },
 ): Promise<RegisteredDocumentsResult> {
   const parsed = RegisterReferenceRequestSchema.safeParse(rawBody);
@@ -304,6 +311,7 @@ export async function handleSearchByLabels(
     repository: deps.documents,
     generationRepository: deps.generations,
     taxonomyRepository: deps.taxonomy,
+    sourceOf: deps.sourceOf,
   });
 
   if ("kind" in result) {
@@ -370,6 +378,7 @@ export async function handleSearchForInquiry(
     documentRepository: deps.documents,
     generationRepository: deps.generations,
     taxonomyRepository: deps.taxonomy,
+    sourceOf: deps.sourceOf,
     homeId: query?.homeId,
     limit,
   });

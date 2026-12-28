@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { appendAuditRecord } from "../audit/append-audit-record.js";
 import type { AuditRepository } from "../audit/types.js";
 import type {
@@ -31,6 +32,18 @@ export async function listRegisteredDocuments(input: {
   return documents.filter(({ source }) => source.type !== "generated");
 }
 
+/** Tells which file was deleted, and nothing of what it said. */
+export function productCopyRecord(copy: {
+  source: { type: string; url?: string; externalId?: string };
+  body: string;
+}) {
+  const { type, url, externalId } = copy.source;
+  return {
+    source: { type, url: url ?? externalId },
+    bodySha256: createHash("sha256").update(copy.body).digest("hex"),
+  };
+}
+
 export type DeleteRegisteredDocumentResult =
   | { kind: "deleted"; document: KnowledgeDocumentRecord }
   | { kind: "not_found" }
@@ -58,7 +71,8 @@ export async function deleteRegisteredDocument(input: {
 
   const { tenantId, homeId, source } = document;
   // Written first, so no document disappears without a record. The detail holds
-  // everything needed to register the document again.
+  // everything needed to register the document again, except for a copy of a
+  // product file: deleting that has to remove the text everywhere.
   const recorded = await appendAuditRecord({
     repository: input.audits,
     tenantId,
@@ -71,15 +85,18 @@ export async function deleteRegisteredDocument(input: {
     objectType: "KnowledgeDocument",
     objectId: document.documentId,
     productIds: homeId === "_company" ? [] : [homeId],
-    detail: {
-      homeId,
-      title: document.title,
-      body: document.body,
-      labelKeys: document.labelKeys,
-      shareScope: document.shareScope,
-      sensitivity: document.sensitivity,
-      source,
-    },
+    detail:
+      source.type === "github"
+        ? { homeId, ...productCopyRecord({ source, body: document.body }) }
+        : {
+            homeId,
+            title: document.title,
+            body: document.body,
+            labelKeys: document.labelKeys,
+            shareScope: document.shareScope,
+            sensitivity: document.sensitivity,
+            source,
+          },
     now: input.now,
   });
   if (recorded.kind === "rejected") return recorded;

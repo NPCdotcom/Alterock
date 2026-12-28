@@ -143,6 +143,9 @@ export function RegisteredDocuments({
                 </div>
               ) : null}
             </details>
+            {document.usable ? null : (
+              <p className="field__hint">{t(locale, 'regUnusable')}</p>
+            )}
             <p className="list-row__meta">
               {t(locale, 'regMeta', {
                 source: sourceTypeName(locale, document.sourceType),
