@@ -12,6 +12,7 @@ import {
 import { handleClassifyQueueMessage } from "./classify-queue-handler.js";
 import { runOutboxRelay } from "./outbox-relay.js";
 import { runLabelDocuments, runSourceCheck } from "./label-document-handler.js";
+import { runLabelSuggestions } from "./label-suggestion-handler.js";
 import { runTaxonomyProposals } from "./taxonomy-proposal-handler.js";
 import { parseQueueMessage } from "./parse-queue-message.js";
 
@@ -68,6 +69,16 @@ app.timer("labelDocuments", {
         }),
       });
     }
+  },
+});
+
+// Does nothing unless LABEL_SUGGESTIONS is "record".
+app.timer("labelSuggestions", {
+  schedule: "30 * * * * *",
+  handler: async (_timer: Timer, context: InvocationContext): Promise<void> => {
+    const result = await runLabelSuggestions();
+    if (result.kind === "failed") context.warn("label suggestions", result);
+    else if (result.kind !== "idle") context.log("label suggestions", result);
   },
 });
 

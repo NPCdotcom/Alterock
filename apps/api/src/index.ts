@@ -39,6 +39,7 @@ import {
   createKnowledgeDocumentRepository,
   createKnowledgeGenerationRepository,
   createLabelDocumentRepository,
+  createLabelSuggestionRepository,
   createTaxonomyRepository,
   type AnswerDraftStore,
   type AnswerReflectionStore,
@@ -143,6 +144,7 @@ import {
   handleGetInquiryLabels,
   handleReclassifyInquiry,
 } from "./confirm-labels-handler.js";
+import { handleLabelSuggestionSummary } from "./label-suggestion-handler.js";
 import {
   handleDeleteRegisteredDocument,
   handleIndexKnowledgeDocument,
@@ -1194,6 +1196,36 @@ app.http("getLessonOperation", {
       return authz.denied;
     }
     const result = await handleOperationSummary(await operationDeps());
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("getLabelSuggestionSummary", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "label-suggestion-summary",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const databaseUrl = process.env.DATABASE_URL;
+    if (!databaseUrl) {
+      return { status: 503, jsonBody: { error: "unavailable", message: "no database" } };
+    }
+    const [suggestions, audits, drafts, defaultTenantId] = await Promise.all([
+      createLabelSuggestionRepository({ databaseUrl }),
+      getAuditRepository(),
+      getAnswerDraftRepository(),
+      getDefaultTenantId(),
+    ]);
+    const result = await handleLabelSuggestionSummary(
+      {
+        tenantId: request.query.get("tenantId") ?? undefined,
+        homeId: request.query.get("homeId") ?? undefined,
+      },
+      { suggestions, audits, drafts, defaultTenantId },
+    );
     return { status: result.status, jsonBody: result.body };
   },
 });
