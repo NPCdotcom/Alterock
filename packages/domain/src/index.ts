@@ -109,6 +109,8 @@ export type { EnsureTenantProductCatalogResult } from "./catalog/ensure-tenant-p
 export { InMemoryTenantProductCatalogRepository } from "./catalog/in-memory-catalog-repository.js";
 export {
   isPathCovered,
+  mayUseProductFile,
+  productFileOf,
   productSourceOf,
   setProductSourceAccess,
 } from "./catalog/product-source-access.js";
@@ -231,6 +233,7 @@ export {
 export {
   deleteRegisteredDocument,
   listRegisteredDocuments,
+  productCopyRecord,
 } from "./retrieval/registered-documents.js";
 export type { DeleteRegisteredDocumentResult } from "./retrieval/registered-documents.js";
 export type { IndexKnowledgeDocumentResult } from "./retrieval/index-knowledge-document.js";
@@ -239,6 +242,7 @@ export {
   searchDocumentsByLabels,
   searchDocumentsForInquiry,
 } from "./retrieval/search-documents-by-labels.js";
+export type { SourceOf } from "./retrieval/search-documents-by-labels.js";
 export { reindexDocumentsIntoGeneration } from "./retrieval/reindex-documents-into-generation.js";
 export type { ReindexDocumentsIntoGenerationResult } from "./retrieval/reindex-documents-into-generation.js";
 export { alignGenerationDocumentLabels } from "./retrieval/align-generation-document-labels.js";
@@ -465,6 +469,11 @@ export type {
   LabelDocumentDeps,
   RunLabelDocumentResult,
 } from "./documents/label-document-flow.js";
+export {
+  deleteWithdrawnProductText,
+  listWithdrawnProductText,
+} from "./documents/withdrawn-product-text.js";
+export type { WithdrawnProductText } from "./documents/withdrawn-product-text.js";
 export { isOpenLabelDocument } from "./documents/store-types.js";
 export type * from "./documents/store-types.js";
 export type * from "./documents/types.js";

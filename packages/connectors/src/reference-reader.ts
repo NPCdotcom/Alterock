@@ -1,5 +1,6 @@
 import {
   filterSourcePaths,
+  productFileOf,
   type ProductSourceReader,
   type ReadReference,
 } from "@alterock/domain";
@@ -44,24 +45,20 @@ export function createReferenceReader(options: {
     url.hash = "";
 
     if (url.protocol === "https:" && url.hostname === "github.com") {
-      const file = url.pathname.match(/^\/([^/]+\/[^/]+)\/blob\/([^/]+)\/(.+)$/);
+      const file = productFileOf(url.href);
       if (!source) return { kind: "rejected", reason: "not_allowed" };
-      if (!file || file[1]!.toLowerCase() !== source.repository.toLowerCase()) {
+      if (!file || file.repository.toLowerCase() !== source.repository.toLowerCase()) {
         return { kind: "rejected", reason: "not_product_file" };
       }
       url.search = "";
       try {
-        const path = decodeURIComponent(file[3]!);
-        // Would leave the repository, and the request carries our token.
-        if (path.split("/").some((part) => part === "." || part === "..")) {
-          return { kind: "rejected", reason: "not_product_file" };
-        }
+        const { ref: commit, path } = file;
         if (filterSourcePaths([path], source.paths).length === 0) {
           return { kind: "rejected", reason: "not_allowed" };
         }
         const { text } = await options.files.readFile({
           repository: source.repository,
-          commit: decodeURIComponent(file[2]!),
+          commit,
           path,
         });
         return page("github", url.href, path, text);

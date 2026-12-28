@@ -1,5 +1,6 @@
+import { mayUseProductFile, type ProductSource } from "../catalog/product-source-access.js";
 import { ensureKnowledgeGeneration } from "../knowledge/ensure-knowledge-generation.js";
-import type { KnowledgeGenerationRepository } from "../knowledge/types.js";
+import type { KnowledgeGenerationRepository, KnowledgeHomeKey } from "../knowledge/types.js";
 import type { InquiryRecord, IntakeWorkerRepository } from "../intake/types.js";
 import { loadTaxonomyKeyCanonicalizer } from "../taxonomy/resolve-active-key.js";
 import type { TaxonomyRepository } from "../taxonomy/types.js";
@@ -11,6 +12,9 @@ import type {
   LabelSearchHit,
   LabelSearchResult,
 } from "./types.js";
+
+/** What may be read of a product now, or null. */
+export type SourceOf = (home: KnowledgeHomeKey) => Promise<ProductSource | null>;
 
 const DEFAULT_LIMIT = 20;
 const EVIDENCE_MAX_CHARS = 1200;
@@ -71,6 +75,8 @@ export async function searchDocumentsByLabels(input: {
   generationRepository: KnowledgeGenerationRepository;
   /** When set, merged label keys match their surviving key. */
   taxonomyRepository?: TaxonomyRepository;
+  /** Without it, no copy of a product file is found. */
+  sourceOf?: SourceOf;
 }): Promise<LabelSearchResult | { kind: "rejected"; reason: string }> {
   if (!input.tenantId?.trim()) {
     return { kind: "rejected", reason: "tenantId is required" };
@@ -125,12 +131,23 @@ export async function searchDocumentsByLabels(input: {
     generationId,
   });
 
+  // Asked on every search: a copy is no evidence once the permission ended.
+  const source = candidates.some((document) => document.source.type === "github")
+    ? ((await input.sourceOf?.(home)) ?? null)
+    : null;
+
   const hits: LabelSearchHit[] = [];
   const references: LabelSearchHit[] = [];
   for (const document of candidates) {
     if (
       input.excludeExternalId &&
       document.source.externalId === input.excludeExternalId
+    ) {
+      continue;
+    }
+    if (
+      document.source.type === "github" &&
+      !mayUseProductFile(document.source.url, source)
     ) {
       continue;
     }
@@ -181,6 +198,7 @@ export async function searchDocumentsForInquiry(input: {
   documentRepository: KnowledgeDocumentRepository;
   generationRepository: KnowledgeGenerationRepository;
   taxonomyRepository?: TaxonomyRepository;
+  sourceOf?: SourceOf;
   homeId?: string;
   generationId?: string;
   limit?: number;
@@ -212,5 +230,6 @@ export async function searchDocumentsForInquiry(input: {
     repository: input.documentRepository,
     generationRepository: input.generationRepository,
     taxonomyRepository: input.taxonomyRepository,
+    sourceOf: input.sourceOf,
   });
 }

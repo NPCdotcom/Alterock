@@ -11,7 +11,33 @@ export type SourceAccess = {
     setBy: string
     setAt: string
   } | null
+  /** Kept text of files that may not be read now. */
+  withdrawn: WithdrawnText[]
 }
+
+export type WithdrawnText = {
+  kind: 'copy' | 'label_document'
+  documentId: string
+  version: string
+  title: string
+  urls: string[]
+  state?: string
+}
+
+export const deleteWithdrawnText = (
+  { tenantId, homeId }: LabelHome,
+  items: WithdrawnText[],
+  fetchImpl?: typeof fetch,
+) =>
+  post<SourceAccess>(
+    '/api/catalog/source-access/delete-withdrawn',
+    {
+      tenantId,
+      homeId,
+      items: items.map(({ kind, documentId, version }) => ({ kind, documentId, version })),
+    },
+    fetchImpl,
+  )
 
 export const fetchSourceAccess = (home: LabelHome, fetchImpl?: typeof fetch) =>
   request<SourceAccess>(

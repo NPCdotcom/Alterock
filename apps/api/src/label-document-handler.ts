@@ -13,6 +13,7 @@ import {
   isPathCovered,
   listConfirmedAnswers,
   listHomeInquiries,
+  mayUseProductFile,
   productSourceOf,
   publishLabelDocument,
   questionsOfLabel,
@@ -196,6 +197,15 @@ export async function handlePublishLabelDocument(
 ): Result {
   const parsed = PublishLabelDocumentRequestSchema.safeParse(rawBody);
   if (!parsed.success) return fail(400, "select at least one heading");
+  // A draft may have been written before the permission ended.
+  const draft = await deps.labelDocuments.getDocument(documentId);
+  const files = draft?.materials.filter(({ kind }) => kind === "file") ?? [];
+  if (draft && files.length > 0) {
+    const source = await productSourceOf(deps.catalog, draft.home);
+    if (files.some(({ url }) => !mayUseProductFile(url, source))) {
+      return fail(400, "this draft uses files that may no longer be read");
+    }
+  }
   return changed(
     await publishLabelDocument({
       ...deps,

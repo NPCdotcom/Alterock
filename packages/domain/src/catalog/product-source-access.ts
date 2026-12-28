@@ -17,6 +17,39 @@ export function isPathCovered(path: string, paths: readonly string[]): boolean {
   );
 }
 
+/** Repository, version and path of a file address on GitHub, or null. */
+export function productFileOf(
+  address: string,
+): { repository: string; ref: string; path: string } | null {
+  if (!URL.canParse(address)) return null;
+  const url = new URL(address);
+  const file = url.pathname.match(/^\/([^/]+\/[^/]+)\/blob\/([^/]+)\/(.+)$/);
+  if (url.protocol !== "https:" || url.hostname !== "github.com" || !file) return null;
+  try {
+    const path = decodeURIComponent(file[3]!);
+    // Would leave the repository, and requests carry our token.
+    return path.split("/").some((part) => part === "." || part === "..")
+      ? null
+      : { repository: file[1]!, ref: decodeURIComponent(file[2]!), path };
+  } catch {
+    return null;
+  }
+}
+
+/** Whether text taken from this file may be used now. Unknown addresses may not. */
+export function mayUseProductFile(
+  address: string | undefined,
+  source: ProductSource | null,
+): boolean {
+  const file = address ? productFileOf(address) : null;
+  return (
+    file !== null &&
+    source !== null &&
+    file.repository.toLowerCase() === source.repository.toLowerCase() &&
+    isPathCovered(file.path, source.paths)
+  );
+}
+
 /**
  * The only way to learn what may be read. The repository issues are sent to is
  * never used: sending issues there is no permission to read it.

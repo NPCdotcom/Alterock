@@ -70,3 +70,41 @@ test("Postgres audit append and list by inquiry with product filter", async () =
   assert.equal(filtered.records.length, 1);
   assert.equal(filtered.records[0]?.action, "labels.confirmed");
 });
+
+test("old records of deleted product files lose the text, other records keep it", async () => {
+  const { Pool } = newDb({ autoCreateForeignKeyIndices: true }).adapters.createPg();
+  const pool = new Pool();
+  const repository = new PostgresAuditRepository(pool);
+  await applyAuditMigrations(pool);
+  // As if the new step had not run yet.
+  await pool.query(`DELETE FROM schema_migrations WHERE id LIKE '%remove-product-text%'`);
+  const add = async (inquiryId: string, type: string) => {
+    await appendAuditRecord({
+      tenantId: "t",
+      inquiryId,
+      correlationId: inquiryId,
+      category: "decision",
+      action: "knowledge_document.deleted",
+      actor: "user:a",
+      objectType: "KnowledgeDocument",
+      objectId: inquiryId,
+      detail: { homeId: "p", title: "README.md", body: "secret text", source: { type, url: "https://x.test/a" } },
+      repository,
+    });
+  };
+  const copy = "22222222-2222-4222-8222-222222222222";
+  const note = "33333333-3333-4333-8333-333333333333";
+  await add(copy, "github");
+  await add(note, "manual");
+  const run = await applyAuditMigrations(pool);
+  assert.equal(run.applied.length, 1);
+  assert.deepEqual((await applyAuditMigrations(pool)).applied, []);
+
+  const [cleaned] = await repository.listByInquiry({ inquiryId: copy });
+  assert.ok(!JSON.stringify(cleaned).includes("secret text"));
+  assert.deepEqual(cleaned?.detail?.source, { type: "github", url: "https://x.test/a" });
+  assert.match(String(cleaned?.detail?.bodySha256), /^[0-9a-f]{64}$/);
+  assert.equal(cleaned?.actor, "user:a");
+  const [kept] = await repository.listByInquiry({ inquiryId: note });
+  assert.equal(kept?.detail?.body, "secret text");
+});

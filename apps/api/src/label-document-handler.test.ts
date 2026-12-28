@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   ensureTenantProductCatalog,
   importInquiries,
+  InMemoryAuditRepository,
   InMemoryIntakeRepository,
   InMemoryKnowledgeDocumentRepository,
   InMemoryKnowledgeGenerationRepository,
@@ -19,7 +20,11 @@ import {
   handleRequestLabelDocument,
   handleUndoLabelDocument,
 } from "./label-document-handler.js";
-import { handleGetSourceAccess, handleSetSourceAccess } from "./source-access-handler.js";
+import {
+  handleDeleteWithdrawnText,
+  handleGetSourceAccess,
+  handleSetSourceAccess,
+} from "./source-access-handler.js";
 
 const home = { tenantId: "debug", homeId: "sikuttar" };
 
@@ -97,7 +102,7 @@ test("request, review, publish and undo through the API", async () => {
     reader: {
       latestCommit: async () => "abc",
       listFiles: async () => [{ path: "src/a.ts", size: 1 }],
-      readFile: async () => ({ text: "login with GitHub", url: "https://example.test/a" }),
+      readFile: async () => ({ text: "login with GitHub", url: "https://github.com/o/r/blob/abc/src/a.ts" }),
     },
     writer: {
       model: "m",
@@ -124,7 +129,7 @@ test("request, review, publish and undo through the API", async () => {
 
   const { draft } = await auth();
   assert.equal(draft?.commit, "abc");
-  assert.equal(draft?.sections[0]?.citations[0]?.url, "https://example.test/a");
+  assert.equal(draft?.sections[0]?.citations[0]?.url, "https://github.com/o/r/blob/abc/src/a.ts");
   const id = draft!.documentId;
   const sections = [{ sectionId: "s1", heading: "ログイン", body: "GitHub を使う" }];
   assert.equal((await handlePublishLabelDocument(id, { sections: [] }, "u", deps)).status, 400);
@@ -171,4 +176,92 @@ test("files are read only while the product allows it", async () => {
   assert.deepEqual([after.body.access.allowed, after.body.access.setBy], [false, "user:b"]);
   assert.equal((await handleGetSourceAccess({ ...home, homeId: "_company" }, deps)).status, 404);
   assert.equal((await handleSetSourceAccess({ ...home, allowed: true }, "u", deps)).status, 400);
+});
+
+test("after the permission ends, a draft is not published and its text can be deleted", async () => {
+  const deps = await makeDeps();
+  const audits = new InMemoryAuditRepository();
+  await allow(deps, ["src/"]);
+  const { document } = await deps.labelDocuments.createDocument({
+    home,
+    labelKey: "area.auth",
+    include: ["src/"],
+    excludedInquiryIds: [],
+    createdBy: "user:a",
+    now: "2026-12-28T00:00:00.000Z",
+  });
+  const reader = {
+    latestCommit: async () => "abc",
+    listFiles: async () => [{ path: "src/a.ts", size: 1 }],
+    readFile: async () => ({
+      text: "login with GitHub",
+      url: "https://github.com/o/r/blob/abc/src/a.ts",
+    }),
+  };
+  const writer = {
+    model: "m",
+    promptVersion: "p",
+    selectFiles: async () => ["src/a.ts"],
+    write: async () => ({
+      sections: [
+        {
+          heading: "h",
+          statements: [{ text: "x", citations: [{ ref: "F1", quote: "login with GitHub" }] }],
+          questionRefs: ["Q1"],
+        },
+      ],
+    }),
+  };
+  const sourceOf = (key: typeof home) => productSourceOf(deps.catalog, key);
+  assert.equal((await runNextLabelDocument({ ...deps, sourceOf, reader, writer })).kind, "ready");
+  const withdrawn = async () => {
+    const result = await handleGetSourceAccess(home, deps);
+    assert.ok(result.status === 200);
+    return result.body.withdrawn;
+  };
+  assert.deepEqual(await withdrawn(), []);
+
+  await allow(deps, []);
+  const [item] = await withdrawn();
+  assert.deepEqual([item?.title, item?.state], ["認証", "ready"]);
+  const sections = [{ sectionId: "s1", heading: "h", body: "x" }];
+  const refused = await handlePublishLabelDocument(document.documentId, { sections }, "u", deps);
+  assert.equal(refused.status, 400);
+
+  const remove = (items: unknown[]) =>
+    handleDeleteWithdrawnText({ ...home, items }, "user:b", { ...deps, audits });
+  assert.equal((await remove([])).status, 400);
+  assert.equal((await remove([{ ...item, version: "0" }])).status, 409);
+  assert.equal((await remove([item])).status, 200);
+  assert.deepEqual(await withdrawn(), []);
+  assert.equal((await audits.listByInquiry({ inquiryId: document.documentId })).length, 1);
+});
+
+test("a draft is dropped when the permission ends while it is written", async () => {
+  const deps = await makeDeps();
+  await allow(deps, ["src/"]);
+  await handleRequestLabelDocument(
+    { ...home, labelKey: "area.auth", include: ["src/"], excludedInquiryIds: [] },
+    "user:a",
+    deps,
+  );
+  const result = await runNextLabelDocument({
+    ...deps,
+    sourceOf: (key) => productSourceOf(deps.catalog, key),
+    reader: {
+      latestCommit: async () => "abc",
+      listFiles: async () => [{ path: "src/a.ts", size: 1 }],
+      readFile: async () => ({ text: "login with GitHub", url: "u" }),
+    },
+    writer: {
+      model: "m",
+      promptVersion: "p",
+      selectFiles: async () => ["src/a.ts"],
+      write: async () => {
+        await allow(deps, []);
+        return { sections: [] };
+      },
+    },
+  });
+  assert.ok(result.kind === "failed" && result.document.draft === undefined);
 });

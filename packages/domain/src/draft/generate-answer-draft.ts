@@ -3,6 +3,7 @@ import type { KnowledgeGenerationRepository } from "../knowledge/types.js";
 import type { IntakeWorkerRepository } from "../intake/types.js";
 import {
   searchDocumentsForInquiry,
+  type SourceOf,
 } from "../retrieval/search-documents-by-labels.js";
 import type { KnowledgeDocumentRepository } from "../retrieval/types.js";
 import type { TaxonomyRepository } from "../taxonomy/types.js";
@@ -26,6 +27,7 @@ export async function generateAnswerDraft(input: {
   generationRepository: KnowledgeGenerationRepository;
   draftRepository: AnswerDraftRepository;
   taxonomyRepository?: TaxonomyRepository;
+  sourceOf?: SourceOf;
   composer?: AnswerDraftComposer;
   homeId?: string;
   limit?: number;
@@ -44,6 +46,7 @@ export async function generateAnswerDraft(input: {
     documentRepository: input.documentRepository,
     generationRepository: input.generationRepository,
     taxonomyRepository: input.taxonomyRepository,
+    sourceOf: input.sourceOf,
     homeId: input.homeId,
     limit: input.limit,
   });

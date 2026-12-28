@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Field } from './Field.tsx'
-import { t } from './i18n.ts'
+import { t, type MessageKey } from './i18n.ts'
 import { parseInclude } from './labelDocumentClient.ts'
 import type { LabelHome } from './labelMaintenanceClient.ts'
 import { useLocale } from './LocaleContext.tsx'
 import {
+  deleteWithdrawnText,
   fetchSourceAccess,
   setSourceAccess,
   type SourceAccess,
+  type WithdrawnText,
 } from './sourceAccessClient.ts'
 
 /** Whether AI may read the product's files, and which ones. */
@@ -24,18 +26,16 @@ export function ProductSourceAccess({
   const [data, setData] = useState<SourceAccess | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
-  useEffect(() => {
-    let current = true
-    void fetchSourceAccess({ tenantId, homeId }).then((result) => {
-      if (!current) return
-      if (result.ok) setData(result.body)
-      // The company home is no product, so it has no files to allow.
-      else if (result.status !== 404) setMessage(result.message)
-    })
-    return () => {
-      current = false
-    }
+  const load = useCallback(async () => {
+    const result = await fetchSourceAccess({ tenantId, homeId })
+    if (result.ok) setData(result.body)
+    // The company home is no product, so it has no files to allow.
+    else if (result.status !== 404) setMessage(result.message)
   }, [tenantId, homeId])
+
+  useEffect(() => {
+    void load()
+  }, [load])
 
   if (!data) {
     return message ? <p className="panel__message">{message}</p> : null
@@ -86,7 +86,101 @@ export function ProductSourceAccess({
       ) : (
         <p>{t(locale, 'srcApproverOnly')}</p>
       )}
+      {data.withdrawn.length > 0 ? (
+        <WithdrawnList
+          key={data.withdrawn.map((item) => item.documentId + item.version).join()}
+          items={data.withdrawn}
+          canApprove={canApprove}
+          onDelete={async (items) => {
+            setMessage(null)
+            const result = await deleteWithdrawnText({ tenantId, homeId }, items)
+            if (result.ok) {
+              setData(result.body)
+              setMessage(t(locale, 'srcLeftDeleted', { count: items.length }))
+            } else {
+              await load()
+              setMessage(result.status === 409 ? t(locale, 'docsStale') : result.message)
+            }
+            onChanged()
+          }}
+        />
+      ) : null}
     </>
+  )
+}
+
+const STATES = new Map<string, MessageKey>([
+  ['published', 'srcLeftPublished'],
+  ['ready', 'srcLeftDraft'],
+])
+
+/** Text of files that may no longer be read. A person decides what to delete. */
+function WithdrawnList({
+  items,
+  canApprove,
+  onDelete,
+}: {
+  items: WithdrawnText[]
+  canApprove: boolean
+  onDelete: (items: WithdrawnText[]) => Promise<void>
+}) {
+  const locale = useLocale()
+  const [chosen, setChosen] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const picked = items.filter((item) => chosen.includes(item.documentId))
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!window.confirm(t(locale, 'srcLeftAsk', { count: picked.length }))) return
+        setBusy(true)
+        void onDelete(picked).finally(() => setBusy(false))
+      }}
+    >
+      <fieldset className="check-list" disabled={busy || !canApprove}>
+        <legend className="field__label">
+          {t(locale, 'srcLeftTitle', { count: items.length })}
+        </legend>
+        <p className="field__hint">{t(locale, 'srcLeftHint')}</p>
+        {items.map((item) => (
+          <label key={item.documentId}>
+            <input
+              type="checkbox"
+              checked={chosen.includes(item.documentId)}
+              onChange={(event) =>
+                setChosen(
+                  event.target.checked
+                    ? [...chosen, item.documentId]
+                    : chosen.filter((id) => id !== item.documentId),
+                )
+              }
+            />{' '}
+            {item.kind === 'copy'
+              ? t(locale, 'srcLeftCopy', { title: item.title })
+              : t(locale, 'srcLeftDocument', {
+                  title: item.title,
+                  state: t(locale, STATES.get(item.state ?? '') ?? 'srcLeftOld'),
+                  count: item.urls.length,
+                })}
+          </label>
+        ))}
+      </fieldset>
+      {canApprove ? (
+        <div className="panel__actions">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setChosen(items.map((item) => item.documentId))}
+          >
+            {t(locale, 'srcLeftAll')}
+          </button>
+          <button type="submit" disabled={busy || picked.length === 0}>
+            {t(locale, 'srcLeftDelete')}
+          </button>
+        </div>
+      ) : null}
+    </form>
   )
 }
 

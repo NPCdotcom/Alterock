@@ -41,6 +41,7 @@ import {
   type KnowledgeDocumentRecord,
   type KnowledgeDocumentRepository,
   type KnowledgeGenerationRepository,
+  type SourceOf,
   type TaxonomyRepository,
 } from "@alterock/domain";
 
@@ -50,6 +51,7 @@ export type AnswerDraftHandlerDeps = {
   documents: KnowledgeDocumentRepository;
   generations: KnowledgeGenerationRepository;
   taxonomy?: TaxonomyRepository;
+  sourceOf?: SourceOf;
   composer?: AnswerDraftComposer;
   audits?: AuditRepository;
   now?: string;
@@ -182,6 +184,7 @@ export async function handleGenerateAnswerDraft(
     limit: parsed.data.limit,
     generationRepository: deps.generations,
     taxonomyRepository: deps.taxonomy,
+    sourceOf: deps.sourceOf,
     inquiryRepository: deps.inquiries,
     documentRepository: deps.documents,
     draftRepository: deps.drafts,

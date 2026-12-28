@@ -24,7 +24,7 @@ export type PublishedSection = {
 };
 
 export type LabelDocumentEvent = {
-  action: "requested" | "published" | "superseded" | "withdrawn" | "restored" | "dismissed";
+  action: "requested" | "published" | "superseded" | "withdrawn" | "restored" | "dismissed" | "text_deleted";
   actor: string;
   at: string;
 };

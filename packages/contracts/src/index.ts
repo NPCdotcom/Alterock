@@ -361,6 +361,8 @@ export const RegisteredDocumentsResponseSchema = z.object({
       sourceType: z.enum(["manual", "backlog", "github", "wiki", "web"]),
       /** Where a registered page came from. */
       url: z.string().optional(),
+      /** False for a copy of a file that may no longer be read: no answer uses it. */
+      usable: z.boolean(),
       updatedAt: z.string(),
     }),
   ),
@@ -843,6 +845,30 @@ export const SourceAccessResponseSchema = z.object({
       setAt: z.string(),
     })
     .nullable(),
+  /** What is kept here with text of files that may not be read now. */
+  withdrawn: z.array(
+    z.object({
+      kind: z.enum(["copy", "label_document"]),
+      documentId: z.string().min(1),
+      version: z.string().min(1),
+      title: z.string(),
+      urls: z.array(z.string()),
+      state: z.string().optional(),
+    }),
+  ),
+});
+
+export const DeleteWithdrawnTextRequestSchema = TaxonomyHomeQuerySchema.extend({
+  items: z
+    .array(
+      z.object({
+        kind: z.enum(["copy", "label_document"]),
+        documentId: z.string().min(1),
+        version: z.string().min(1),
+      }),
+    )
+    .min(1)
+    .max(200),
 });
 
 export type SourceAccessResponse = z.infer<typeof SourceAccessResponseSchema>;
