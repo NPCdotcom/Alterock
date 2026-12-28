@@ -74,6 +74,11 @@ Issue の転記先とは別の項目として、製品に持たせる。
 
 「改変しない」を、機能がないことだけでなく、権限でも保証する。
 
+| 設定名 | 用途 | GitHub での権限（fine-grained token） |
+|---|---|---|
+| `GITHUB_READ_TOKEN` | 資料を読む。公開リポジトリなら、なくても読める（1時間の回数制限は厳しくなる） | 許可を得たリポジトリだけ。Contents: Read-only |
+| `GITHUB_TOKEN` | Issue を作る | 転記先のリポジトリだけ。Issues: Read and write。Contents は付けない |
+
 ### 4. Alterock 専用ドキュメント
 
 新しい入れ物は作らず、今の仕組みを使う。

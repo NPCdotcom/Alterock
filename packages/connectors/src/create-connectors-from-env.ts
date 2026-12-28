@@ -1,3 +1,4 @@
+import { GitHubSourceReader } from "./github-source-reader.js";
 import type { BacklogIssueReader, GitHubIssueWriter } from "@alterock/domain";
 import { MockBacklogIssueReader } from "./backlog-issue-reader.js";
 import { MockGitHubIssueWriter } from "./github-issue-writer.js";
@@ -74,6 +75,21 @@ export function resolveGitHubTokenFromEnv(
     env.GITHUB_PAT?.trim() ||
     ""
   );
+}
+
+/**
+ * Reads product files with a token of its own. The one that creates issues is
+ * never used instead, so reading cannot gain its rights. Public repositories
+ * need no token.
+ */
+export function createProductSourceReaderFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  fetchImpl?: typeof fetch,
+): GitHubSourceReader {
+  return new GitHubSourceReader({
+    token: env.GITHUB_READ_TOKEN?.trim() || undefined,
+    fetchImpl,
+  });
 }
 
 /** B-C: live org/user repo lister when a GitHub token is available. */

@@ -101,9 +101,8 @@ import {
 import {
   createGitHubOrgListerFromEnv,
   createReferenceReader,
-  GitHubSourceReader,
+  createProductSourceReaderFromEnv,
   referenceHostsFromEnv,
-  resolveGitHubTokenFromEnv,
 } from "@alterock/connectors";
 import {
   handleCancelPoisonJob,
@@ -1084,7 +1083,7 @@ app.http("listRegisteredDocuments", {
 
 const readReference = createReferenceReader({
   hosts: referenceHostsFromEnv(process.env),
-  files: new GitHubSourceReader({ token: resolveGitHubTokenFromEnv() || undefined }),
+  files: createProductSourceReaderFromEnv(),
 });
 
 app.http("registerReference", {
