@@ -501,6 +501,16 @@ export const InquiryLabelsViewSchema = z.object({
     /** The name people read; the key when the label no longer has one. */
     InquiryLabelAssignmentSchema.extend({ displayName: z.string().min(1) }),
   ),
+  /** Labels of the product that a person can add. Only before confirming. */
+  otherLabels: z
+    .array(
+      z.object({
+        labelId: z.string().min(1),
+        labelKey: z.string().min(1),
+        displayName: z.string().min(1),
+      }),
+    )
+    .optional(),
 });
 
 export type InquiryLabelsView = z.infer<typeof InquiryLabelsViewSchema>;

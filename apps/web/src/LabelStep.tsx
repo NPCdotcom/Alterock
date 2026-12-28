@@ -4,7 +4,7 @@ import { t } from './i18n.ts'
 import type { InquiryLabelsView } from './labelConfirmClient.ts'
 import type { Locale } from './uiPreferences.ts'
 
-/** The person drops wrong labels, then confirms. Evidence search depends on it. */
+/** The person drops wrong labels, adds missing ones, then confirms. Evidence search depends on it. */
 export function LabelStep({
   inquiry,
   working,
@@ -22,7 +22,12 @@ export function LabelStep({
   onReclassify: () => void
 }) {
   const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set())
-  const kept = inquiry.labels.filter((label) => !dropped.has(label.labelId))
+  const [added, setAdded] = useState<InquiryLabelsView['labels']>([])
+  const choices = [...inquiry.labels, ...added]
+  const kept = choices.filter((label) => !dropped.has(label.labelId))
+  const others = (inquiry.otherLabels ?? []).filter(
+    (label) => !added.some(({ labelId }) => labelId === label.labelId),
+  )
   const pending = working || inquiry.classificationStatus === 'pending'
 
   function toggle(labelId: string) {
@@ -31,6 +36,13 @@ export function LabelStep({
       next.add(labelId)
     }
     setDropped(next)
+  }
+
+  function add(labelId: string) {
+    const label = others.find((other) => other.labelId === labelId)
+    if (label) {
+      setAdded([...added, { ...label, confidence: 1 }])
+    }
   }
 
   return (
@@ -47,7 +59,7 @@ export function LabelStep({
             : t(locale, 'labelsHelp')}
       </p>
       <div className="label-step__choices">
-        {inquiry.labels.map((label) => (
+        {choices.map((label) => (
           <button
             key={label.labelId}
             type="button"
@@ -60,6 +72,22 @@ export function LabelStep({
             {label.displayName}
           </button>
         ))}
+        {!pending && others.length > 0 ? (
+          <select
+            className="label-add"
+            aria-label={t(locale, 'labelsAddOne')}
+            value=""
+            disabled={busy}
+            onChange={(event) => add(event.target.value)}
+          >
+            <option value="">{t(locale, 'labelsAddOne')}</option>
+            {others.map((label) => (
+              <option key={label.labelId} value={label.labelId}>
+                {label.displayName}
+              </option>
+            ))}
+          </select>
+        ) : null}
       </div>
       <div className="label-step__actions">
         <button

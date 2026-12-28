@@ -236,6 +236,10 @@ export {
   searchDocumentsForInquiry,
 } from "./retrieval/search-documents-by-labels.js";
 export type { SourceOf } from "./retrieval/search-documents-by-labels.js";
+export {
+  similarityScore,
+  tokenizeForSimilarity,
+} from "./retrieval/word-similarity.js";
 export { reindexDocumentsIntoGeneration } from "./retrieval/reindex-documents-into-generation.js";
 export type { ReindexDocumentsIntoGenerationResult } from "./retrieval/reindex-documents-into-generation.js";
 export { alignGenerationDocumentLabels } from "./retrieval/align-generation-document-labels.js";

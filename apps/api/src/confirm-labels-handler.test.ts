@@ -276,3 +276,62 @@ test("labels carry the name people read, or the key when there is none", async (
   const stored = await repository.getInquiry(inquiry.inquiryId);
   assert.ok(stored?.labels[0] && !("displayName" in stored.labels[0]));
 });
+
+test("a person can add a label the product uses, and no other", async () => {
+  const repository = new InMemoryIntakeRepository();
+  const inquiry = await seedProposed(repository);
+  const [label] = inquiry.labels;
+  assert.ok(label);
+  const catalog = new InMemoryTaxonomyRepository();
+  const { labels } = await catalog.createCatalog({
+    home: { tenantId: "alterbooth", homeId: "_company" },
+    labels: [
+      { key: label.labelKey, displayName: "認証", aliases: [], matchHints: [] },
+      { key: "area.billing", displayName: "請求", aliases: [], matchHints: [] },
+      {
+        key: "area.old",
+        displayName: "古い",
+        aliases: [],
+        matchHints: [],
+        status: "deprecated",
+      },
+    ],
+    now: "2026-12-10T00:00:00.000Z",
+  });
+  const billing = labels.find(({ key }) => key === "area.billing")!;
+  const deps = { repository, taxonomy: catalog };
+
+  const shown = await handleGetInquiryLabels(inquiry.inquiryId, deps);
+  assert.ok(shown.status === 200);
+  const others = (shown.body.otherLabels ?? []).map(({ labelKey }) => labelKey);
+  assert.ok(others.includes("area.billing"));
+  assert.ok(!others.includes(label.labelKey) && !others.includes("area.old"));
+
+  const confirm = (added: { labelId: string; labelKey: string }) =>
+    handleConfirmInquiryLabels(
+      inquiry.inquiryId,
+      { actor: "user:alice", labels: [label, { ...added, confidence: 0.2 }] },
+      deps,
+    );
+  for (const labelKey of ["area.old", "area.none"]) {
+    assert.equal((await confirm({ labelId: "x", labelKey })).status, 409);
+  }
+  assert.equal(
+    (await repository.getInquiry(inquiry.inquiryId))?.labelConfirmationStatus,
+    "proposed",
+  );
+
+  const confirmed = await confirm({ labelId: "made-up", labelKey: "area.billing" });
+  assert.ok(confirmed.status === 200);
+  assert.equal(confirmed.body.revised, true);
+  assert.equal(confirmed.body.inquiry.otherLabels, undefined);
+  const stored = (await repository.getInquiry(inquiry.inquiryId))!.labels;
+  assert.deepEqual(stored, [
+    label,
+    { labelId: billing.labelId, labelKey: "area.billing", confidence: 1 },
+  ]);
+  // A second click is answered as before.
+  const again = await confirm({ labelId: "x", labelKey: "area.none" });
+  assert.ok(again.status === 200);
+  assert.equal(again.body.status, "already_confirmed");
+});
