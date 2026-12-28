@@ -1,3 +1,4 @@
+import { isPathCovered, type ProductSource } from "../catalog/product-source-access.js";
 import type { IntakeWorkerRepository } from "../intake/types.js";
 import { ensureKnowledgeGeneration } from "../knowledge/ensure-knowledge-generation.js";
 import type { KnowledgeGenerationRepository } from "../knowledge/types.js";
@@ -61,6 +62,14 @@ export async function listConfirmedAnswers(
   return answers;
 }
 
+/** Why these files may not be read, or null when they may. */
+function readRefusal(include: string[], source: ProductSource | null): string | null {
+  if (include.length === 0) return null;
+  if (!source) return "reading files of this product is not allowed";
+  const outside = include.filter((path) => !isPathCovered(path, source.paths));
+  return outside.length > 0 ? `not allowed to read: ${outside.join(", ")}` : null;
+}
+
 export type RunLabelDocumentResult =
   | { kind: "idle" }
   | { kind: "lost"; documentId: string }
@@ -71,8 +80,8 @@ export async function runNextLabelDocument(
   input: LabelDocumentDeps & {
     writer: LabelDocumentWriter | null;
     reader: ProductSourceReader;
-    /** The repository registered for this product, or null. */
-    repositoryOf: (home: TaxonomyHomeKey) => Promise<string | null>;
+    /** What may be read of this product now, or null. */
+    sourceOf: (home: TaxonomyHomeKey) => Promise<ProductSource | null>;
     clock?: () => string;
   },
 ): Promise<RunLabelDocumentResult> {
@@ -108,29 +117,31 @@ export async function runNextLabelDocument(
     if (!input.writer) {
       throw new Error("azure openai is not configured");
     }
-    const [{ catalog }, inquiries, answers, repository] = await Promise.all([
+    const [{ catalog }, inquiries, answers, source] = await Promise.all([
       ensureTaxonomyCatalog({ home, repository: input.taxonomy }),
       listHomeInquiries(home, input.inquiries),
       listConfirmedAnswers(home, input),
-      claimed.include.length > 0 ? input.repositoryOf(home) : null,
+      claimed.include.length > 0 ? input.sourceOf(home) : null,
     ]);
     const label = catalog.labels.find((item) => item.key === labelKey);
     if (label?.status !== "active") {
       throw new Error("the label is no longer in use");
     }
-    if (claimed.include.length > 0 && !repository) {
-      throw new Error("no repository is registered for this product");
+    // Asked again here: the permission may have ended while the request waited.
+    const refusal = readRefusal(claimed.include, source);
+    if (refusal) {
+      throw new Error(refusal);
     }
     const result = await draftLabelDocument({
       label,
       inquiries,
       answers,
       excludedInquiryIds: claimed.excludedInquiryIds,
-      source: repository
+      source: source
         ? {
             config: {
-              repository,
-              commit: await input.reader.latestCommit(repository),
+              repository: source.repository,
+              commit: await input.reader.latestCommit(source.repository),
               include: claimed.include,
             },
             reader: input.reader,
@@ -184,6 +195,8 @@ export async function requestLabelDocument(
     home: TaxonomyHomeKey;
     labelKey: string;
     include: string[];
+    /** What may be read of this product now, or null. */
+    source: ProductSource | null;
     excludedInquiryIds: string[];
     actor: string;
     now?: string;
@@ -194,6 +207,10 @@ export async function requestLabelDocument(
   const label = catalog.labels.find((item) => item.key === labelKey);
   if (label?.status !== "active" || !canHaveLabelDocument(labelKey)) {
     return { kind: "rejected", reason: "this label cannot have a document" };
+  }
+  const refusal = readRefusal(input.include, input.source);
+  if (refusal) {
+    return { kind: "rejected", reason: refusal };
   }
   const { document } = await input.labelDocuments.createDocument({
     home,

@@ -1,4 +1,8 @@
-import type { ProductSourceReader, ReadReference } from "@alterock/domain";
+import {
+  filterSourcePaths,
+  type ProductSourceReader,
+  type ReadReference,
+} from "@alterock/domain";
 
 /** Official sites pages may be read from, unless REFERENCE_HOSTS says otherwise. */
 export const DEFAULT_REFERENCE_HOSTS = [
@@ -20,7 +24,7 @@ export function referenceHostsFromEnv(env: { REFERENCE_HOSTS?: string }): string
 
 /**
  * Reads one page a person registered: a page of a listed official site, or a
- * file of the product's own repository. Nothing else can be reached.
+ * file the product allows us to read. Nothing else can be reached.
  */
 export function createReferenceReader(options: {
   hosts: readonly string[];
@@ -34,18 +38,15 @@ export function createReferenceReader(options: {
     !url.password &&
     options.hosts.includes(url.hostname);
 
-  return async ({ url: address, repository }) => {
+  return async ({ url: address, source }) => {
     if (!URL.canParse(address)) return { kind: "rejected", reason: "invalid_url" };
     let url = new URL(address);
     url.hash = "";
 
     if (url.protocol === "https:" && url.hostname === "github.com") {
       const file = url.pathname.match(/^\/([^/]+\/[^/]+)\/blob\/([^/]+)\/(.+)$/);
-      if (
-        !file ||
-        !repository ||
-        file[1]!.toLowerCase() !== repository.toLowerCase()
-      ) {
+      if (!source) return { kind: "rejected", reason: "not_allowed" };
+      if (!file || file[1]!.toLowerCase() !== source.repository.toLowerCase()) {
         return { kind: "rejected", reason: "not_product_file" };
       }
       url.search = "";
@@ -55,8 +56,11 @@ export function createReferenceReader(options: {
         if (path.split("/").some((part) => part === "." || part === "..")) {
           return { kind: "rejected", reason: "not_product_file" };
         }
+        if (filterSourcePaths([path], source.paths).length === 0) {
+          return { kind: "rejected", reason: "not_allowed" };
+        }
         const { text } = await options.files.readFile({
-          repository,
+          repository: source.repository,
           commit: decodeURIComponent(file[2]!),
           path,
         });

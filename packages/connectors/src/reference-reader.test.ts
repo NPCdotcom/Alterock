@@ -28,7 +28,7 @@ test("a listed official page is read as text", async () => {
     html("<title>T | Docs</title><nav>menu</nav><main><h1>クローン &amp; 編集</h1><script>x()</script><p>手順<b>1</b></p></main>"),
   );
   assert.deepEqual(
-    await read({ url: "https://docs.github.com/ja/clone#top", repository: null }),
+    await read({ url: "https://docs.github.com/ja/clone#top", source: null }),
     {
       kind: "read",
       type: "web",
@@ -51,19 +51,19 @@ test("other hosts are never asked, not even through a redirect", async () => {
     "https://user@docs.github.com/",
     "https://localhost/",
   ]) {
-    assert.deepEqual(await read({ url, repository: null }), refused, url);
+    assert.deepEqual(await read({ url, source: null }), refused, url);
   }
   assert.deepEqual(asked, []);
-  assert.deepEqual(await read({ url: "https://docs.github.com/ja", repository: null }), refused);
+  assert.deepEqual(await read({ url: "https://docs.github.com/ja", source: null }), refused);
   assert.deepEqual(asked, ["https://docs.github.com/ja"]);
 });
 
-test("on GitHub only the product's own files are read", async () => {
+test("on GitHub only files the product allows are read", async () => {
   const { read, asked } = reader(() => html(""));
-  const repository = "NPCdotcom/Sikuttar";
+  const source = { repository: "NPCdotcom/Sikuttar", paths: ["docs/"] };
   const ok = await read({
     url: "https://github.com/npcdotcom/sikuttar/blob/main/docs/a%20b.md?plain=1",
-    repository,
+    source,
   });
   assert.ok(ok.kind === "read" && ok.type === "github" && ok.title === "docs/a b.md");
   assert.deepEqual(asked, ["NPCdotcom/Sikuttar@main:docs/a b.md"]);
@@ -72,17 +72,29 @@ test("on GitHub only the product's own files are read", async () => {
     "https://github.com/NPCdotcom/Sikuttar",
     "https://github.com/NPCdotcom/Sikuttar/blob/main/..%2F..%2F..%2Fother%2Frepo",
   ]) {
-    assert.deepEqual(await read({ url, repository }), {
+    assert.deepEqual(await read({ url, source }), {
       kind: "rejected",
       reason: "not_product_file",
     });
   }
+  const readme = "https://github.com/NPCdotcom/Sikuttar/blob/main/README.md";
+  for (const [url, allowed] of [
+    [readme, source],
+    [readme, null],
+    ["https://github.com/NPCdotcom/Sikuttar/blob/main/docs/.env", source],
+  ] as const) {
+    assert.deepEqual(await read({ url, source: allowed }), {
+      kind: "rejected",
+      reason: "not_allowed",
+    });
+  }
+  assert.equal(asked.length, 1);
 });
 
 test("bad addresses and unreadable pages are refused", async () => {
   const { read } = reader(() => new Response("{}", { headers: { "content-type": "application/json" } }));
-  assert.deepEqual(await read({ url: "nope", repository: null }), { kind: "rejected", reason: "invalid_url" });
-  assert.deepEqual(await read({ url: "https://docs.github.com/a", repository: null }), { kind: "rejected", reason: "unreadable" });
+  assert.deepEqual(await read({ url: "nope", source: null }), { kind: "rejected", reason: "invalid_url" });
+  assert.deepEqual(await read({ url: "https://docs.github.com/a", source: null }), { kind: "rejected", reason: "unreadable" });
 });
 
 test("hosts come from the setting, with a default", () => {

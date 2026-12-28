@@ -107,6 +107,12 @@ export {
 } from "./catalog/ensure-tenant-product-catalog.js";
 export type { EnsureTenantProductCatalogResult } from "./catalog/ensure-tenant-product-catalog.js";
 export { InMemoryTenantProductCatalogRepository } from "./catalog/in-memory-catalog-repository.js";
+export {
+  isPathCovered,
+  productSourceOf,
+  setProductSourceAccess,
+} from "./catalog/product-source-access.js";
+export type { ProductSource } from "./catalog/product-source-access.js";
 export { registerProduct } from "./catalog/register-product.js";
 export type {
   RegisterProductInput,
@@ -165,6 +171,7 @@ export type {
   ConnectorCredentialRefRecord,
   CredentialKind,
   ProductRecord,
+  ProductSourceAccess,
   TenantKind,
   TenantProductCatalogRepository,
   TenantProductCatalogSnapshot,

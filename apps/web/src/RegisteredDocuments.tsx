@@ -16,6 +16,7 @@ const REFUSALS = new Map<string, MessageKey>([
   ['invalid_url', 'regUrlInvalid'],
   ['host_not_listed', 'regUrlHost'],
   ['not_product_file', 'regUrlFile'],
+  ['not_allowed', 'regUrlNotAllowed'],
   ['unreadable', 'regUrlUnreadable'],
 ])
 

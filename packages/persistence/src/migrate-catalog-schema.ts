@@ -1,7 +1,9 @@
 import type { Pool, PoolClient } from "pg";
 import { CATALOG_SCHEMA_SQL } from "./catalog-schema.js";
 
-export type CatalogMigrationId = "2026-12-12-ensure-catalog-tables";
+export type CatalogMigrationId =
+  | "2026-12-12-ensure-catalog-tables"
+  | "2026-12-28-product-source-access";
 
 export type CatalogMigration = {
   id: CatalogMigrationId;
@@ -63,6 +65,14 @@ export const CATALOG_MIGRATIONS: CatalogMigration[] = [
   {
     id: "2026-12-12-ensure-catalog-tables",
     up: ensureCatalogTables,
+  },
+  {
+    id: "2026-12-28-product-source-access",
+    up: async (client) => {
+      await client.query(
+        `ALTER TABLE catalog_products ADD COLUMN IF NOT EXISTS source_access JSONB`,
+      );
+    },
   },
 ];
 

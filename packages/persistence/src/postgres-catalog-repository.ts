@@ -4,6 +4,7 @@ import type {
   ConnectorCredentialRefRecord,
   CredentialKind,
   ProductRecord,
+  ProductSourceAccess,
   TenantKind,
   TenantProductCatalogRepository,
   TenantProductCatalogSnapshot,
@@ -26,6 +27,7 @@ type ProductRow = {
   display_name: string;
   status: CatalogEntityStatus;
   github_repository: string | null;
+  source_access: ProductSourceAccess | string | null;
 };
 type AllowRow = {
   allow_id: string;
@@ -191,6 +193,19 @@ export class PostgresTenantProductCatalogRepository
     return snapshot;
   }
 
+  async setProductSourceAccess(input: {
+    tenantId: string;
+    productId: string;
+    access: ProductSourceAccess;
+  }): Promise<boolean> {
+    const result = await this.pool.query(
+      `UPDATE catalog_products SET source_access = $3::jsonb
+       WHERE product_id = $1 AND tenant_id = $2`,
+      [input.productId, input.tenantId, JSON.stringify(input.access)],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
   async upsertBacklogProjectAllow(input: {
     allow: BacklogProjectAllowRecord;
     now: string;
@@ -307,7 +322,7 @@ export class PostgresTenantProductCatalogRepository
         `SELECT tenant_id, display_name, kind, status FROM catalog_tenants ORDER BY tenant_id`,
       ),
       this.pool.query<ProductRow>(
-        `SELECT product_id, tenant_id, display_name, status, github_repository
+        `SELECT product_id, tenant_id, display_name, status, github_repository, source_access
          FROM catalog_products ORDER BY product_id`,
       ),
       this.pool.query<AllowRow>(
@@ -341,6 +356,13 @@ export class PostgresTenantProductCatalogRepository
         status: row.status,
         ...(row.github_repository
           ? { githubRepository: row.github_repository }
+          : {}),
+        ...(row.source_access
+          ? {
+              sourceAccess: (typeof row.source_access === "string"
+                ? JSON.parse(row.source_access)
+                : row.source_access) as ProductSourceAccess,
+            }
           : {}),
       })),
       backlogProjectAllows: allows.rows.map((row) => ({

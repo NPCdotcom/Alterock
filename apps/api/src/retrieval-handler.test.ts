@@ -274,9 +274,9 @@ test("a registered page is found for any label, and only when asked for", async 
       { homeId: "sikuttar", url },
       {
         ...deps,
-        repositoryOf: async () => "NPCdotcom/Sikuttar",
+        sourceOf: async () => ({ repository: "NPCdotcom/Sikuttar", paths: ["docs/"] }),
         readReference: async (input) =>
-          input.repository === "NPCdotcom/Sikuttar" && input.url !== "https://bad.example/"
+          input.source?.repository === "NPCdotcom/Sikuttar" && input.url !== "https://bad.example/"
             ? { kind: "read", type: "web", url: input.url, title: "クローン", text }
             : { kind: "rejected", reason: "host_not_listed" },
       },
