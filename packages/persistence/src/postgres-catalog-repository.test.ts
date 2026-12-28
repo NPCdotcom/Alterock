@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   ensureTenantProductCatalog,
+  productSourceOf,
   registerProduct,
   resolveIntakeRoutingFromCatalog,
+  setProductSourceAccess,
 } from "@alterock/domain";
 import { newDb } from "pg-mem";
 import { applyCatalogMigrations } from "./migrate-catalog-schema.js";
@@ -77,4 +79,37 @@ test("Postgres RegisterProduct and credential ref upsert persist", async () => {
       (ref) => ref.kvSecretName === "github-pat-debug",
     ),
   );
+});
+
+test("Postgres keeps what may be read when the product is registered again", async () => {
+  const repository = await createRepo();
+  await ensureTenantProductCatalog({ repository });
+  const home = { tenantId: "debug", homeId: "sikuttar" };
+  const set = (tenantId: string, allowed = true) =>
+    setProductSourceAccess({
+      catalog: repository,
+      home: { ...home, tenantId },
+      allowed,
+      repository: "o/docs",
+      paths: ["docs/"],
+      permission: "開発チーム",
+      actor: "user:a",
+    });
+  assert.equal(await productSourceOf(repository, home), null);
+  assert.equal((await set("alterbooth")).kind, "not_found");
+  assert.equal((await set("debug")).kind, "saved");
+  await registerProduct({
+    repository,
+    tenantId: "debug",
+    productId: "sikuttar",
+    displayName: "Sikuttar",
+    githubRepository: "o/issues",
+    actor: "user:b",
+  });
+  assert.deepEqual(await productSourceOf(repository, home), {
+    repository: "o/docs",
+    paths: ["docs/"],
+  });
+  assert.equal((await set("debug", false)).kind, "saved");
+  assert.equal(await productSourceOf(repository, home), null);
 });

@@ -8,12 +8,13 @@ test("catalog migration creates tenant/product/allow/credential tables", async (
   const { Pool } = db.adapters.createPg();
   const pool = new Pool();
 
+  const ids = ["2026-12-12-ensure-catalog-tables", "2026-12-28-product-source-access"];
   const first = await applyCatalogMigrations(pool, "2026-12-12T00:00:00.000Z");
   const second = await applyCatalogMigrations(pool, "2026-12-12T00:01:00.000Z");
 
-  assert.deepEqual(first.applied, ["2026-12-12-ensure-catalog-tables"]);
+  assert.deepEqual(first.applied, ids);
   assert.deepEqual(second.applied, []);
-  assert.deepEqual(second.skipped, ["2026-12-12-ensure-catalog-tables"]);
+  assert.deepEqual(second.skipped, ids);
 
   const tenants = await pool.query(`SELECT 1 FROM catalog_tenants LIMIT 1`);
   const allows = await pool.query(

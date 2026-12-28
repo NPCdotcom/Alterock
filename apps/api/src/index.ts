@@ -2,6 +2,7 @@ import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/fu
 import { MockBacklogAnswerReflector } from "@alterock/connectors";
 import { BacklogWebhookSchema, HealthResponseSchema } from "@alterock/contracts";
 import {
+  productSourceOf,
   acceptSourceEvent,
   backlogAllowSeedFromEnv,
   buildIntakeRuntimeConfigFromCatalog,
@@ -87,6 +88,10 @@ import {
   handleRegisterCredentialRef,
   handleRegisterProduct,
 } from "./catalog-handler.js";
+import {
+  handleGetSourceAccess,
+  handleSetSourceAccess,
+} from "./source-access-handler.js";
 import {
   handleBindProductGitHubRepository,
   handleDiscoverGitHubOrgRepos,
@@ -405,6 +410,54 @@ app.http("registerProduct", {
       json,
     );
     context.log("register product", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("getSourceAccess", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "catalog/source-access",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "authenticated");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const [catalog, defaultTenantId] = await Promise.all([
+      resolveCatalogRepo(),
+      getDefaultTenantId(),
+    ]);
+    const result = await handleGetSourceAccess(
+      {
+        tenantId: request.query.get("tenantId") ?? undefined,
+        homeId: request.query.get("homeId") ?? undefined,
+      },
+      { catalog, defaultTenantId },
+    );
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("setSourceAccess", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "catalog/source-access",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const [catalog, defaultTenantId] = await Promise.all([
+      resolveCatalogRepo(),
+      getDefaultTenantId(),
+    ]);
+    const actor = authz.decision.actorHint ?? defaultServiceActor;
+    const result = await handleSetSourceAccess(
+      await request.json().catch(() => null),
+      actor,
+      { catalog, defaultTenantId },
+    );
+    context.log("set source access", { actor, status: result.status });
     return { status: result.status, jsonBody: result.body };
   },
 });
@@ -1047,10 +1100,7 @@ app.http("registerReference", {
     const result = await handleRegisterReference(await request.json().catch(() => null), {
       ...(await registeredDocumentDeps()),
       readReference,
-      repositoryOf: async ({ tenantId, homeId }) =>
-        (await catalog.getCatalog())?.products.find(
-          (item) => item.tenantId === tenantId && item.productId === homeId,
-        )?.githubRepository ?? null,
+      sourceOf: (home) => productSourceOf(catalog, home),
     });
     context.log("register reference", {
       actor: authz.decision.actorHint ?? defaultServiceActor,

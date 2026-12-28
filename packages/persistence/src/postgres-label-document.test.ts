@@ -92,6 +92,7 @@ async function setUp(stores: Awaited<ReturnType<typeof memoryStores | typeof pos
       home,
       labelKey,
       include: [],
+      source: null,
       excludedInquiryIds: [],
       actor: "user:a",
       now: tick(),
@@ -105,7 +106,7 @@ async function setUp(stores: Awaited<ReturnType<typeof memoryStores | typeof pos
         listFiles: async () => [],
         readFile: async () => ({ text: "", url: "" }),
       },
-      repositoryOf: async () => null,
+      sourceOf: async () => null,
       clock: tick,
     });
     assert.ok(result.kind === "ready", JSON.stringify(result));
@@ -247,6 +248,7 @@ for (const [name, stores] of [
       home,
       labelKey,
       include: [],
+      source: null,
       excludedInquiryIds: [],
       actor: "user:a",
     });

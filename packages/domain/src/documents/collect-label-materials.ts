@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isPathCovered } from "../catalog/product-source-access.js";
 import type { InquiryRecord } from "../intake/types.js";
 import type {
   LabelDocumentMaterial,
@@ -37,13 +38,7 @@ function isReadable(path: string): boolean {
 }
 
 export function filterSourcePaths(paths: string[], include: string[]): string[] {
-  return paths.filter(
-    (path) =>
-      isReadable(path) &&
-      include.some((entry) =>
-        entry.endsWith("/") ? path.startsWith(entry) : path === entry,
-      ),
-  );
+  return paths.filter((path) => isReadable(path) && isPathCovered(path, include));
 }
 
 export type LabeledInquiry = Pick<

@@ -19,6 +19,7 @@ import {
 import type { ClientResult, LabelHome } from './labelMaintenanceClient.ts'
 import { useLocale } from './LocaleContext.tsx'
 import { AnswerGaps } from './AnswerGaps.tsx'
+import { ProductSourceAccess } from './ProductSourceAccess.tsx'
 import { RegisteredDocuments } from './RegisteredDocuments.tsx'
 
 const POLL_MS = 3000
@@ -30,6 +31,7 @@ type Run = (
 
 export function LabelDocumentPanel() {
   const locale = useLocale()
+  const [accessChanges, setAccessChanges] = useState(0)
   return (
     <section className="panel">
       <h2 className="panel__title">{t(locale, 'docsPanelTitle')}</h2>
@@ -37,7 +39,13 @@ export function LabelDocumentPanel() {
       <HomePicker>
         {(home, roles) => (
           <>
-            <HomeDocuments home={home} {...roles} />
+            <ProductSourceAccess
+              key={`${home.tenantId}/${home.homeId}`}
+              home={home}
+              canApprove={roles.canApprove}
+              onChanged={() => setAccessChanges((count) => count + 1)}
+            />
+            <HomeDocuments key={accessChanges} home={home} {...roles} />
             <AnswerGaps home={home} />
             <RegisteredDocuments home={home} canApprove={roles.canApprove} />
           </>

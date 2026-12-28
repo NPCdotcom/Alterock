@@ -9,6 +9,7 @@ import {
   InMemoryLabelDocumentRepository,
   InMemoryTaxonomyRepository,
   InMemoryTenantProductCatalogRepository,
+  productSourceOf,
   runNextLabelDocument,
 } from "@alterock/domain";
 import {
@@ -18,6 +19,7 @@ import {
   handleRequestLabelDocument,
   handleUndoLabelDocument,
 } from "./label-document-handler.js";
+import { handleGetSourceAccess, handleSetSourceAccess } from "./source-access-handler.js";
 
 const home = { tenantId: "debug", homeId: "sikuttar" };
 
@@ -48,8 +50,18 @@ async function makeDeps() {
   return deps;
 }
 
+const allow = async (deps: Awaited<ReturnType<typeof makeDeps>>, paths: string[]) => {
+  const result = await handleSetSourceAccess(
+    { ...home, allowed: paths.length > 0, repository: "o/r", paths, permission: "開発チーム" },
+    "user:b",
+    deps,
+  );
+  assert.equal(result.status, 200);
+};
+
 test("request, review, publish and undo through the API", async () => {
   const deps = await makeDeps();
+  await allow(deps, ["src/"]);
   const view = async () => {
     const result = await handleGetLabelDocuments(home, deps);
     assert.ok(result.status === 200);
@@ -68,6 +80,7 @@ test("request, review, publish and undo through the API", async () => {
   for (const bad of [
     { ...request, include: ["../secret"] },
     { ...request, include: ["/etc"] },
+    { ...request, include: ["src/", "docs/"] },
     { ...request, labelKey: "topic.general" },
     { ...request, labelKey: "none" },
     null,
@@ -80,7 +93,7 @@ test("request, review, publish and undo through the API", async () => {
   const seen: string[] = [];
   await runNextLabelDocument({
     ...deps,
-    repositoryOf: async () => "o/r",
+    sourceOf: (key) => productSourceOf(deps.catalog, key),
     reader: {
       latestCommit: async () => "abc",
       listFiles: async () => [{ path: "src/a.ts", size: 1 }],
@@ -126,4 +139,36 @@ test("request, review, publish and undo through the API", async () => {
   assert.equal(published?.outdated, false);
   assert.equal((await handleUndoLabelDocument(id, "user:b", deps)).status, 200);
   assert.equal((await auth()).published, null);
+});
+
+test("files are read only while the product allows it", async () => {
+  const deps = await makeDeps();
+  const request = { ...home, labelKey: "area.auth", include: ["src/"], excludedInquiryIds: [] };
+  const ask = () => handleRequestLabelDocument(request, "user:a", deps);
+
+  // The product has a repository for issues. That alone allows nothing.
+  const before = await handleGetSourceAccess(home, deps);
+  assert.ok(before.status === 200 && before.body.issueRepository && !before.body.access);
+  assert.equal((await ask()).status, 400);
+  const view = await handleGetLabelDocuments(home, deps);
+  assert.ok(view.status === 200);
+  assert.deepEqual([view.body.repository, view.body.include], [undefined, []]);
+
+  await allow(deps, ["src/"]);
+  assert.equal((await ask()).status, 202);
+  await allow(deps, []);
+  const never = () => assert.fail("a file was asked for");
+  const result = await runNextLabelDocument({
+    ...deps,
+    sourceOf: (key) => productSourceOf(deps.catalog, key),
+    reader: { latestCommit: never, listFiles: never, readFile: never },
+    writer: { model: "m", promptVersion: "p", selectFiles: never, write: never },
+  });
+  assert.ok(result.kind === "failed" && result.document.error?.includes("not allowed"));
+
+  const after = await handleGetSourceAccess(home, deps);
+  assert.ok(after.status === 200 && after.body.access);
+  assert.deepEqual([after.body.access.allowed, after.body.access.setBy], [false, "user:b"]);
+  assert.equal((await handleGetSourceAccess({ ...home, homeId: "_company" }, deps)).status, 404);
+  assert.equal((await handleSetSourceAccess({ ...home, allowed: true }, "u", deps)).status, 400);
 });

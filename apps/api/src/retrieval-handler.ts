@@ -28,6 +28,7 @@ import {
   type KnowledgeGenerationRepository,
   type KnowledgeHomeKey,
   type LabelSearchResult,
+  type ProductSource,
   type ReadReference,
   type TaxonomyRepository,
 } from "@alterock/domain";
@@ -215,7 +216,7 @@ export async function handleRegisterReference(
   rawBody: unknown,
   deps: RetrievalHandlerDeps & {
     readReference: ReadReference;
-    repositoryOf: (home: KnowledgeHomeKey) => Promise<string | null>;
+    sourceOf: (home: KnowledgeHomeKey) => Promise<ProductSource | null>;
   },
 ): Promise<RegisteredDocumentsResult> {
   const parsed = RegisterReferenceRequestSchema.safeParse(rawBody);
@@ -229,7 +230,7 @@ export async function handleRegisterReference(
   const result = await registerReference({
     home,
     url: parsed.data.url,
-    repository: await deps.repositoryOf(home),
+    source: await deps.sourceOf(home),
     read: deps.readReference,
     documents: deps.documents,
     generations: deps.generations,

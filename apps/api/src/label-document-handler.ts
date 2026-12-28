@@ -10,8 +10,10 @@ import {
   dismissLabelDocument,
   ensureTaxonomyCatalog,
   isLabelDocumentOutdated,
+  isPathCovered,
   listConfirmedAnswers,
   listHomeInquiries,
+  productSourceOf,
   publishLabelDocument,
   questionsOfLabel,
   requestLabelDocument,
@@ -82,20 +84,21 @@ async function toView(
   home: TaxonomyHomeKey,
   deps: LabelDocumentHandlerDeps,
 ): Promise<LabelDocumentsResponse> {
-  const [{ catalog }, inquiries, answers, documents, products] = await Promise.all([
+  const [{ catalog }, inquiries, answers, documents, source] = await Promise.all([
     ensureTaxonomyCatalog({ home, repository: deps.taxonomy }),
     listHomeInquiries(home, deps.inquiries),
     listConfirmedAnswers(home, deps),
     deps.labelDocuments.listDocuments(home),
-    deps.catalog.getCatalog(),
+    productSourceOf(deps.catalog, home),
   ]);
+  const last = (documents[0]?.include ?? []).filter((path) =>
+    isPathCovered(path, source?.paths ?? []),
+  );
   return LabelDocumentsResponseSchema.parse({
     ...home,
-    repository: products?.products.find(
-      (item) => item.tenantId === home.tenantId && item.productId === home.homeId,
-    )?.githubRepository,
+    repository: source?.repository,
     // People rarely change these, so the last choice is offered again.
-    include: documents[0]?.include ?? [],
+    include: last.length > 0 ? last : (source?.paths ?? []),
     labels: catalog.labels
       .filter((label) => label.status === "active" && canHaveLabelDocument(label.key))
       .map((label) => {
@@ -171,11 +174,13 @@ export async function handleRequestLabelDocument(
   const parsed = RequestLabelDocumentRequestSchema.safeParse(rawBody);
   if (!parsed.success) return fail(400, "labelKey, include or homeId is invalid");
   const { tenantId, homeId, ...request } = parsed.data;
+  const home = { tenantId: tenantId ?? deps.defaultTenantId, homeId };
   return changed(
     await requestLabelDocument({
       ...deps,
       ...request,
-      home: { tenantId: tenantId ?? deps.defaultTenantId, homeId },
+      home,
+      source: await productSourceOf(deps.catalog, home),
       actor,
     }),
     deps,

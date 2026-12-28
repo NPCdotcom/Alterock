@@ -2,6 +2,7 @@ import type {
   BacklogProjectAllowRecord,
   ConnectorCredentialRefRecord,
   ProductRecord,
+  ProductSourceAccess,
   TenantProductCatalogRepository,
   TenantProductCatalogSnapshot,
   TenantRecord,
@@ -85,13 +86,31 @@ export class InMemoryTenantProductCatalogRepository
     const products = this.catalog.products.filter(
       (product) => product.productId !== input.product.productId,
     );
-    products.push({ ...input.product });
+    const { sourceAccess } =
+      this.catalog.products.find(
+        (product) => product.productId === input.product.productId,
+      ) ?? {};
+    products.push({ ...input.product, sourceAccess });
     this.catalog = {
       ...this.catalog,
       catalogId: `catalog-${input.now}`,
       products,
     };
     return this.getCatalog() as Promise<TenantProductCatalogSnapshot>;
+  }
+
+  async setProductSourceAccess(input: {
+    tenantId: string;
+    productId: string;
+    access: ProductSourceAccess;
+  }): Promise<boolean> {
+    const product = this.catalog?.products.find(
+      (item) =>
+        item.productId === input.productId && item.tenantId === input.tenantId,
+    );
+    if (!product) return false;
+    product.sourceAccess = structuredClone(input.access);
+    return true;
   }
 
   async upsertBacklogProjectAllow(input: {

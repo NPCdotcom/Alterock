@@ -1,6 +1,7 @@
 import { GitHubSourceReader, resolveGitHubTokenFromEnv } from "@alterock/connectors";
 import {
   createLabelDocumentWriterFromEnv,
+  productSourceOf,
   runNextLabelDocument,
   type RunLabelDocumentResult,
 } from "@alterock/domain";
@@ -37,14 +38,7 @@ async function createDeps(): Promise<Deps> {
     generations: generations.repository,
     writer: createLabelDocumentWriterFromEnv(process.env),
     reader: new GitHubSourceReader({ token: resolveGitHubTokenFromEnv() || undefined }),
-    repositoryOf: async ({ tenantId, homeId }) => {
-      const snapshot = await catalog.repository.getCatalog();
-      return (
-        snapshot?.products.find(
-          (item) => item.tenantId === tenantId && item.productId === homeId,
-        )?.githubRepository ?? null
-      );
-    },
+    sourceOf: (home) => productSourceOf(catalog.repository, home),
   };
 }
 

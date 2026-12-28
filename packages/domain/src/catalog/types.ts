@@ -9,6 +9,19 @@ export type TenantRecord = {
   status: CatalogEntityStatus;
 };
 
+/** Whether files of the product may be read, passed to the AI and quoted. */
+export type ProductSourceAccess = {
+  allowed: boolean;
+  /** May differ from the repository issues are sent to. */
+  repository: string;
+  /** Folders end with "/". */
+  paths: string[];
+  /** Who gave the permission. */
+  permission: string;
+  setBy: string;
+  setAt: string;
+};
+
 export type ProductRecord = {
   productId: string;
   /** Owning tenant (home). Product ids are unique within a catalog snapshot. */
@@ -17,6 +30,8 @@ export type ProductRecord = {
   status: CatalogEntityStatus;
   /** Optional GitHub transfer target override for this product home. */
   githubRepository?: string;
+  /** Absent means no. Only `setProductSourceAccess` changes it. */
+  sourceAccess?: ProductSourceAccess;
 };
 
 /** Tenant-scoped Backlog project allow entry (intake routing). */
@@ -69,11 +84,17 @@ export type TenantProductCatalogRepository = {
     tenant: TenantRecord;
     now: string;
   }): Promise<TenantProductCatalogSnapshot>;
-  /** Insert or replace a product in the active catalog snapshot. */
+  /** Insert or replace a product. Its source access is left as it is. */
   upsertProduct(input: {
     product: ProductRecord;
     now: string;
   }): Promise<TenantProductCatalogSnapshot>;
+  /** False when the tenant has no such product. */
+  setProductSourceAccess(input: {
+    tenantId: string;
+    productId: string;
+    access: ProductSourceAccess;
+  }): Promise<boolean>;
   upsertBacklogProjectAllow(input: {
     allow: BacklogProjectAllowRecord;
     now: string;

@@ -1,3 +1,4 @@
+import type { ProductSource } from "../catalog/product-source-access.js";
 import type {
   KnowledgeGenerationRepository,
   KnowledgeHomeKey,
@@ -13,14 +14,16 @@ export type ReferenceRejection =
   | "invalid_url"
   /** Not one of the listed official sites. */
   | "host_not_listed"
-  /** A GitHub address that is not a file of this product's repository. */
+  /** A GitHub address that is not a file of a repository we may read. */
   | "not_product_file"
+  /** The product does not allow this file to be read. */
+  | "not_allowed"
   | "unreadable";
 
 export type ReadReference = (input: {
   url: string;
-  /** The product's own repository, when it has one. */
-  repository: string | null;
+  /** What may be read of the product, or null. */
+  source: ProductSource | null;
 }) => Promise<
   | { kind: "read"; type: "web" | "github"; url: string; title: string; text: string }
   | { kind: "rejected"; reason: ReferenceRejection }
@@ -34,7 +37,7 @@ export type ReadReference = (input: {
 export async function registerReference(input: {
   home: KnowledgeHomeKey;
   url: string;
-  repository: string | null;
+  source: ProductSource | null;
   read: ReadReference;
   documents: KnowledgeDocumentRepository;
   generations: KnowledgeGenerationRepository;
@@ -45,7 +48,7 @@ export async function registerReference(input: {
 > {
   const page = await input.read({
     url: input.url.trim(),
-    repository: input.repository,
+    source: input.source,
   });
   if (page.kind === "rejected") return page;
   return indexKnowledgeDocument({

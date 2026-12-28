@@ -800,19 +800,48 @@ export const ImportInquiriesResponseSchema = z.object({
 
 export type ImportInquiriesResponse = z.infer<typeof ImportInquiriesResponseSchema>;
 
+/** Folders end with "/". Nothing else in the repository is read. */
+const SourcePathsSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .refine((path) => !path.startsWith("/") && !path.split("/").includes("..")),
+  )
+  .max(50);
+
+export const SetSourceAccessRequestSchema = TaxonomyHomeQuerySchema.extend({
+  allowed: z.boolean(),
+  repository: z.string().trim().max(200).default(""),
+  paths: SourcePathsSchema.default([]),
+  permission: z.string().trim().max(200).default(""),
+});
+
+export const SourceAccessResponseSchema = z.object({
+  tenantId: z.string().min(1),
+  homeId: z.string().min(1),
+  /** Offered as a start. Being the place for issues allows no reading. */
+  issueRepository: z.string().optional(),
+  /** Null when nobody decided yet, which means no. */
+  access: z
+    .object({
+      allowed: z.boolean(),
+      repository: z.string(),
+      paths: z.array(z.string()),
+      permission: z.string(),
+      setBy: z.string(),
+      setAt: z.string(),
+    })
+    .nullable(),
+});
+
+export type SourceAccessResponse = z.infer<typeof SourceAccessResponseSchema>;
+
 export const RequestLabelDocumentRequestSchema = TaxonomyHomeQuerySchema.extend({
   labelKey: z.string().min(1),
-  /** Folders end with "/". Nothing else in the repository is read. */
-  include: z
-    .array(
-      z
-        .string()
-        .trim()
-        .min(1)
-        .max(200)
-        .refine((path) => !path.startsWith("/") && !path.split("/").includes("..")),
-    )
-    .max(50),
+  include: SourcePathsSchema,
   excludedInquiryIds: z.array(z.string().min(1)).max(500).default([]),
 });
 
@@ -838,7 +867,7 @@ export const PublishLabelDocumentRequestSchema = z.object({
 export const LabelDocumentsResponseSchema = z.object({
   tenantId: z.string().min(1),
   homeId: z.string().min(1),
-  /** Registered for the product. Absent when there is none to read. */
+  /** The repository that may be read. Absent when reading is not allowed. */
   repository: z.string().optional(),
   include: z.array(z.string()),
   labels: z.array(
