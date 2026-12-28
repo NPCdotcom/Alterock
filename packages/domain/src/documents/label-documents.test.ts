@@ -38,6 +38,25 @@ test("a real quote passes even when lines are wrapped differently", () => {
   ]);
 });
 
+test("a Japanese quote may run over a line break, but not skip words", () => {
+  const problems = (quote: string) =>
+    checkLabelDocument({
+      raw: {
+        sections: [
+          { heading: "h", statements: [statement("a", "R1", quote)], questionRefs: ["Q1"] },
+        ],
+      },
+      label,
+      questions,
+      materials: [
+        { ref: "R1", kind: "received", title: "m", text: "CSV は設定から出す。\n上限は 500 件。" },
+      ],
+    }).sections[0]!.problems.length;
+  assert.equal(problems("設定から出す。上限は 500 件。"), 0);
+  assert.equal(problems("CSV は設定から。上限は 500 件。"), 1);
+  assert.equal(problems("設定から出す。上限は 5 00 件。"), 1);
+});
+
 test("invented quotes, refs, code names and missing citations are reported", () => {
   const cases: Array<[unknown, RegExp]> = [
     [statement("a", "F1", "const maxAge = 900;"), /一致しません/],

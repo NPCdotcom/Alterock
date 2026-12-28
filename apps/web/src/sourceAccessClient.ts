@@ -21,6 +21,8 @@ export type WithdrawnText = {
   version: string
   title: string
   urls: string[]
+  /** Titles of deleted received materials. */
+  received: string[]
   state?: string
 }
 

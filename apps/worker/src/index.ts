@@ -11,7 +11,7 @@ import {
 import { handleClassifyQueueMessage } from "./classify-queue-handler.js";
 import { handleReclassifyQueueMessage } from "./reclassify-queue-handler.js";
 import { runOutboxRelay } from "./outbox-relay.js";
-import { runLabelDocuments } from "./label-document-handler.js";
+import { runLabelDocuments, runSourceCheck } from "./label-document-handler.js";
 import { runTaxonomyProposals } from "./taxonomy-proposal-handler.js";
 import { parseQueueMessage } from "./parse-queue-message.js";
 
@@ -66,6 +66,15 @@ app.timer("labelDocuments", {
         }),
       });
     }
+  },
+});
+
+// Hourly, but each document is compared with its files once a day.
+app.timer("sourceChanges", {
+  schedule: "0 15 * * * *",
+  handler: async (_timer: Timer, context: InvocationContext): Promise<void> => {
+    const result = await runSourceCheck();
+    if (result.checked > 0) context.log("source changes", result);
   },
 });
 

@@ -3,6 +3,8 @@ import { Field } from './Field.tsx'
 import { HomePicker } from './HomePicker.tsx'
 import { t } from './i18n.ts'
 import {
+  confirmLabelDocument,
+  deleteReceivedMaterial,
   canPublishSection,
   dismissLabelDocument,
   fetchLabelDocuments,
@@ -15,11 +17,14 @@ import {
   type LabelDocument,
   type LabelDocuments,
   type SectionText,
+  saveReceivedMaterial,
+  type ReceivedMaterial,
 } from './labelDocumentClient.ts'
 import type { ClientResult, LabelHome } from './labelMaintenanceClient.ts'
 import { useLocale } from './LocaleContext.tsx'
 import { AnswerGaps } from './AnswerGaps.tsx'
 import { ProductSourceAccess } from './ProductSourceAccess.tsx'
+import { ReceivedMaterials } from './ReceivedMaterials.tsx'
 import { RegisteredDocuments } from './RegisteredDocuments.tsx'
 
 const POLL_MS = 3000
@@ -27,11 +32,12 @@ const POLL_MS = 3000
 type Run = (
   action: () => Promise<ClientResult<LabelDocuments>>,
   done?: string,
-) => void
+) => Promise<boolean>
 
 export function LabelDocumentPanel() {
   const locale = useLocale()
   const [accessChanges, setAccessChanges] = useState(0)
+  const [deletions, setDeletions] = useState(0)
   return (
     <section className="panel">
       <h2 className="panel__title">{t(locale, 'docsPanelTitle')}</h2>
@@ -43,9 +49,15 @@ export function LabelDocumentPanel() {
               key={`${home.tenantId}/${home.homeId}`}
               home={home}
               canApprove={roles.canApprove}
+              refresh={deletions}
               onChanged={() => setAccessChanges((count) => count + 1)}
             />
-            <HomeDocuments key={accessChanges} home={home} {...roles} />
+            <HomeDocuments
+              key={accessChanges}
+              home={home}
+              {...roles}
+              onDeleted={() => setDeletions((count) => count + 1)}
+            />
             <AnswerGaps home={home} />
             <RegisteredDocuments
               key={`registered-${accessChanges}`}
@@ -61,10 +73,13 @@ function HomeDocuments({
   home: { tenantId, homeId },
   canAct,
   canApprove,
+  onDeleted,
 }: {
   home: LabelHome
   canAct: boolean
   canApprove: boolean
+  /** Received material is gone; documents may still quote it. */
+  onDeleted: () => void
 }) {
   const locale = useLocale()
   const [data, setData] = useState<LabelDocuments | null>(null)
@@ -106,6 +121,7 @@ function HomeDocuments({
       setMessage(result.message)
     }
     setBusy(false)
+    return result.ok
   }
 
   if (!data || !label) {
@@ -116,6 +132,28 @@ function HomeDocuments({
 
   return (
     <>
+      {homeId === '_company' ? null : (
+        <ReceivedMaterials
+          materials={data.received}
+          canApprove={canApprove}
+          busy={busy}
+          onSave={(input) =>
+            run(
+              () => saveReceivedMaterial({ tenantId, homeId }, input),
+              t(locale, 'rcvSaved'),
+            )
+          }
+          onDelete={(material) => {
+            if (!window.confirm(t(locale, 'rcvDeleteAsk', { title: material.title }))) return
+            void run(
+              () => deleteReceivedMaterial({ tenantId, homeId }, material.materialId),
+              t(locale, 'rcvDeleted'),
+            ).then((done) => {
+              if (done) onDeleted()
+            })
+          }}
+        />
+      )}
       <div className="panel__grid">
         <Field label={t(locale, 'docsLabel')}>
           <select
@@ -145,7 +183,9 @@ function HomeDocuments({
         {writing ? <p className="panel__message">{t(locale, 'docsWaiting')}</p> : null}
         {draft?.state === 'failed' ? (
           <p className="panel__message">
-            {t(locale, 'docsFailed', { error: draft.error ?? '' })}
+            {draft.error?.includes('content_filter')
+              ? t(locale, 'docsFiltered')
+              : t(locale, 'docsFailed', { error: draft.error ?? '' })}
           </p>
         ) : null}
       </div>
@@ -165,13 +205,14 @@ function HomeDocuments({
         />
       ) : writing ? null : (
         <RequestForm
-          key={label.labelKey}
+          key={`${label.labelKey}/${data.received.map((item) => item.materialId).join()}`}
           label={label}
+          received={data.received}
           repository={data.repository}
           include={data.include}
           disabled={busy || !canAct}
           onRequest={(input) =>
-            run(() =>
+            void run(() =>
               requestLabelDocument({
                 tenantId,
                 homeId,
@@ -198,10 +239,11 @@ function Published({
   run: Run
 }) {
   const locale = useLocale()
+  const check = published.sourceCheck
   function onUndo() {
     const ask = published.hasPrevious ? 'docsUndoBackAsk' : 'docsUndoAsk'
     if (!window.confirm(t(locale, ask))) return
-    run(() => undoLabelDocument(published.documentId), t(locale, 'docsUndone'))
+    void run(() => undoLabelDocument(published.documentId), t(locale, 'docsUndone'))
   }
   return (
     <>
@@ -215,6 +257,34 @@ function Published({
         })}
       </p>
       {published.outdated ? <p role="alert">{t(locale, 'docsOutdated')}</p> : null}
+      {check && check.changed.length > 0 ? (
+        <div role="alert">
+          <p>{t(locale, 'docsChanged')}</p>
+          <ul>
+            {check.changed.map((path) => (
+              <li key={path}>{path}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <p className="list-row__meta">
+        {t(locale, 'docsConfirmedAt', {
+          at: published.confirmedAt
+            ? new Date(published.confirmedAt).toLocaleDateString(locale)
+            : '',
+        })}{' '}
+        {t(
+          locale,
+          !check
+            ? 'docsCheckPending'
+            : check.unavailable
+              ? 'docsCheckUnavailable'
+              : check.failed
+                ? 'docsCheckFailed'
+                : 'docsCheckedAt',
+          { at: check ? new Date(check.at).toLocaleDateString(locale) : '' },
+        )}
+      </p>
       <ul className="list-plain">
         {published.sections.map((section) => (
           <li key={section.sectionId} className="list-row">
@@ -230,6 +300,18 @@ function Published({
       </ul>
       {canApprove ? (
         <div className="panel__actions">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void run(
+                () => confirmLabelDocument(published.documentId, published.version),
+                t(locale, 'docsConfirmed'),
+              )
+            }
+          >
+            {t(locale, 'docsConfirm')}
+          </button>
           <button type="button" disabled={busy} onClick={onUndo}>
             {t(locale, 'docsUndo')}
           </button>
@@ -241,22 +323,33 @@ function Published({
 
 function RequestForm({
   label,
+  received,
   repository,
   include,
   disabled,
   onRequest,
 }: {
   label: LabelDocument
+  received: ReceivedMaterial[]
   repository?: string
   include: string[]
   disabled: boolean
-  onRequest: (input: { include: string[]; excludedInquiryIds: string[] }) => void
+  onRequest: (input: {
+    include: string[]
+    excludedInquiryIds: string[]
+    receivedIds: string[]
+  }) => void
 }) {
   const locale = useLocale()
   const [paths, setPaths] = useState(include.join('\n'))
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(
     new Set(label.excludedInquiryIds),
   )
+
+  const [unused, setUnused] = useState<string[]>([])
+  const receivedIds = received
+    .map((item) => item.materialId)
+    .filter((id) => !unused.includes(id))
 
   function toggle(inquiryId: string) {
     setExcluded((current) => {
@@ -287,6 +380,27 @@ function RequestForm({
               </label>
             ))}
           </fieldset>
+          {received.length > 0 ? (
+            <fieldset className="check-list" disabled={disabled}>
+              <legend className="field__label">{t(locale, 'rcvUse')}</legend>
+              {received.map(({ materialId, title }) => (
+                <label key={materialId}>
+                  <input
+                    type="checkbox"
+                    checked={!unused.includes(materialId)}
+                    onChange={(event) =>
+                      setUnused(
+                        event.target.checked
+                          ? unused.filter((id) => id !== materialId)
+                          : [...unused, materialId],
+                      )
+                    }
+                  />{' '}
+                  {title}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
           {repository ? (
             <Field
               label={t(locale, 'docsInclude')}
@@ -313,6 +427,7 @@ function RequestForm({
                 onRequest({
                   include: repository ? parseInclude(paths) : [],
                   excludedInquiryIds: [...excluded],
+                  receivedIds,
                 })
               }
             >
@@ -533,6 +648,8 @@ function SectionReview({
                 <a href={citation.url} target="_blank" rel="noreferrer">
                   {citation.title}
                 </a>
+              ) : citation.kind === 'received' ? (
+                t(locale, 'rcvSource', { title: citation.title })
               ) : citation.kind === 'answer' ? (
                 t(locale, 'docsAnswerSource', { title: citation.title })
               ) : (

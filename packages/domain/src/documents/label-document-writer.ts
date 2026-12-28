@@ -5,7 +5,7 @@ import {
 } from "../ai/azure-openai-json.js";
 import type { LabelDocumentWriter } from "./types.js";
 
-const PROMPT_VERSION = "label-document@3";
+const PROMPT_VERSION = "label-document@4";
 
 const SELECT_PROMPT = [
   "You prepare a support document about one topic of a software product.",
@@ -39,7 +39,7 @@ const WRITE_PROMPT = [
   "- Write for a reader who does not know the code. Say what happens to the user, without internal names of variables or columns. Name a file, setting or command only when the reader must open or change it.",
   "",
   "Evidence:",
-  "- Every statement needs at least one citation. ref is a material ref such as A1 or F2, never a question ref.",
+  "- Every statement needs at least one citation. ref is a material ref such as A1, F2 or R1, never a question ref.",
   "- quote is copied character for character from that material, in its original language, 10 to 200 characters, and must support the statement.",
   "- A quote is one unbroken passage, usually a single line. Never shorten it with ... and never drop symbols. To cite two places, give two citations.",
   "- Use only the materials. Do not add general knowledge, advice or guesses.",

@@ -4,6 +4,7 @@ import {
   type LabelDocumentRecord,
   type LabelDocumentRepository,
   type LabelDocumentUpdate,
+  type ReceivedMaterial,
   type ReferenceAnswer,
   type TaxonomyHomeKey,
 } from "@alterock/domain";
@@ -133,6 +134,7 @@ export class PostgresLabelDocumentRepository implements LabelDocumentRepository 
       attempts: 0,
       include: input.include,
       excludedInquiryIds: input.excludedInquiryIds,
+      receivedIds: input.receivedIds,
       questions: [],
       materials: [],
       notes: [],
@@ -203,6 +205,18 @@ export class PostgresLabelDocumentRepository implements LabelDocumentRepository 
     );
   }
 
+  findDocumentToCheck(before: string) {
+    return one(
+      this.pool,
+      `SELECT * FROM label_documents
+       WHERE state = 'published'
+         AND COALESCE(detail->'sourceCheck'->>'at', '') < $1
+       ORDER BY created_at
+       LIMIT 1`,
+      [before],
+    );
+  }
+
   updateDocument(input: Parameters<LabelDocumentRepository["updateDocument"]>[0]) {
     return write(this.pool, input);
   }
@@ -234,6 +248,60 @@ export class PostgresLabelDocumentRepository implements LabelDocumentRepository 
     } finally {
       client.release();
     }
+  }
+
+  async saveReceivedMaterial(input: Omit<ReceivedMaterial, "materialId">) {
+    const material = { ...input, materialId: randomUUID() };
+    await this.pool.query(
+      `INSERT INTO received_materials (
+         material_id, tenant_id, home_id, title, body, given_by, given_on, saved_by, saved_at
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::timestamptz)`,
+      [
+        material.materialId,
+        input.home.tenantId,
+        input.home.homeId,
+        input.title,
+        input.body,
+        input.givenBy,
+        input.givenOn,
+        input.savedBy,
+        input.savedAt,
+      ],
+    );
+    return material;
+  }
+
+  async listReceivedMaterials(home: TaxonomyHomeKey): Promise<ReceivedMaterial[]> {
+    const result = await this.pool.query<{
+      material_id: string;
+      title: string;
+      body: string;
+      given_by: string;
+      given_on: string;
+      saved_by: string;
+      saved_at: Date | string;
+    }>(
+      `SELECT * FROM received_materials
+       WHERE tenant_id = $1 AND home_id = $2
+       ORDER BY saved_at DESC`,
+      [home.tenantId, home.homeId],
+    );
+    return result.rows.map((row) => ({
+      materialId: row.material_id,
+      home: { tenantId: home.tenantId, homeId: home.homeId },
+      title: row.title,
+      body: row.body,
+      givenBy: row.given_by,
+      givenOn: row.given_on,
+      savedBy: row.saved_by,
+      savedAt: toIso(row.saved_at),
+    }));
+  }
+
+  async deleteReceivedMaterial(materialId: string) {
+    await this.pool.query(`DELETE FROM received_materials WHERE material_id = $1`, [
+      materialId,
+    ]);
   }
 
   async saveReferenceAnswers(

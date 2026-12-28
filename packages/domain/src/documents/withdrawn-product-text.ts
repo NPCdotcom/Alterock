@@ -22,7 +22,7 @@ type Deps = {
   labelDocuments: LabelDocumentRepository;
 };
 
-/** Something kept here that holds text of files we may no longer read. */
+/** Something kept here with text of files we may no longer read, or of deleted materials. */
 export type WithdrawnProductText = {
   kind: "copy" | "label_document";
   documentId: string;
@@ -32,15 +32,22 @@ export type WithdrawnProductText = {
   title: string;
   /** Addresses of the files. */
   urls: string[];
+  /** Titles of deleted received materials it was written from. */
+  received: string[];
   /** Only for label documents. */
   state?: LabelDocumentState;
 };
 
+type Source = LabelDocumentRecord["materials"][number];
+
 /**
- * Files whose text a label document may hold. Headings kept from an earlier
- * version ("k1") do not say which files they quote, so all of them count.
+ * Files and received materials whose text a label document may hold. Headings kept from an earlier
+ * version ("k1") do not say what they quote, so all of them count.
  */
-function filesOf(document: LabelDocumentRecord, all: LabelDocumentRecord[]): string[] {
+export function sourcesOf(
+  document: LabelDocumentRecord,
+  all: LabelDocumentRecord[],
+): Source[] {
   const kept = document.published.some(({ sectionId }) => sectionId.startsWith("k"));
   const sources = kept
     ? all.filter(
@@ -51,37 +58,57 @@ function filesOf(document: LabelDocumentRecord, all: LabelDocumentRecord[]): str
             item.events.some(({ action }) => action === "published")),
       )
     : [document];
-  return [
-    ...new Set(
-      sources.flatMap(({ materials }) =>
-        materials.filter(({ kind }) => kind === "file").map(({ url }) => url ?? ""),
-      ),
-    ),
-  ];
+  const found = sources
+    .flatMap(({ materials }) => materials)
+    .filter(({ kind }) => kind !== "answer");
+  return [...new Map(found.map((item) => [item.materialId ?? item.url, item])).values()];
+}
+
+/** Those of them whose text may not be used any more. */
+export function withdrawnSourcesOf(
+  document: LabelDocumentRecord,
+  all: LabelDocumentRecord[],
+  allowed: { source: ProductSource | null; receivedIds: ReadonlySet<string> },
+): Source[] {
+  return sourcesOf(document, all).filter(({ kind, url, materialId }) =>
+    kind === "file"
+      ? !mayUseProductFile(url, allowed.source)
+      : !allowed.receivedIds.has(materialId ?? ""),
+  );
 }
 
 export async function listWithdrawnProductText(
   input: Deps & { home: TaxonomyHomeKey; source: ProductSource | null },
 ): Promise<WithdrawnProductText[]> {
-  const [registered, labelDocuments] = await Promise.all([
+  const [registered, labelDocuments, received] = await Promise.all([
     listRegisteredDocuments(input),
     input.labelDocuments.listDocuments(input.home),
+    input.labelDocuments.listReceivedMaterials(input.home),
   ]);
-  const withdrawn = (url: string | undefined) => !mayUseProductFile(url, input.source);
+  const allowed = {
+    source: input.source,
+    receivedIds: new Set(received.map(({ materialId }) => materialId)),
+  };
   return [
     ...registered
-      .filter(({ source }) => source.type === "github" && withdrawn(source.url))
+      .filter(
+        ({ source }) =>
+          source.type === "github" && !mayUseProductFile(source.url, input.source),
+      )
       .map(({ documentId, updatedAt, title, source }) => ({
         kind: "copy" as const,
         documentId,
         version: updatedAt,
         title,
         urls: source.url ? [source.url] : [],
+        received: [],
       })),
     ...labelDocuments.flatMap((document) => {
       const hasText = document.draft !== undefined || document.published.length > 0;
-      const urls = hasText ? filesOf(document, labelDocuments).filter(withdrawn) : [];
-      return urls.length === 0
+      const sources = hasText
+        ? withdrawnSourcesOf(document, labelDocuments, allowed)
+        : [];
+      return sources.length === 0
         ? []
         : [
             {
@@ -89,7 +116,10 @@ export async function listWithdrawnProductText(
               documentId: document.documentId,
               version: String(document.version),
               title: document.labelKey,
-              urls: urls.filter(Boolean),
+              urls: sources.flatMap(({ url }) => url ?? []),
+              received: sources
+                .filter(({ kind }) => kind === "received")
+                .map(({ title }) => title),
               state: document.state,
             },
           ];
@@ -177,6 +207,7 @@ async function deleteLabelDocumentText(
       labelKey,
       state,
       urls: input.item.urls,
+      received: input.item.received,
       textSha256: createHash("sha256")
         .update(JSON.stringify({ draft, published }))
         .digest("hex"),

@@ -456,6 +456,7 @@ export {
 } from "./documents/label-document-writer.js";
 export { InMemoryLabelDocumentRepository } from "./documents/in-memory-label-document-repository.js";
 export {
+  confirmLabelDocument,
   dismissLabelDocument,
   isLabelDocumentOutdated,
   listConfirmedAnswers,
@@ -472,7 +473,15 @@ export type {
 export {
   deleteWithdrawnProductText,
   listWithdrawnProductText,
+  withdrawnSourcesOf,
 } from "./documents/withdrawn-product-text.js";
+export { checkSourceChanges } from "./documents/check-source-changes.js";
+export {
+  deleteReceivedMaterial,
+  saveReceivedMaterial,
+} from "./documents/received-materials.js";
+export { MAX_FILE_CHARS } from "./documents/collect-label-materials.js";
+export type { LabelDocumentEvent, ReceivedMaterial, SourceCheck } from "./documents/store-types.js";
 export type { WithdrawnProductText } from "./documents/withdrawn-product-text.js";
 export { isOpenLabelDocument } from "./documents/store-types.js";
 export type * from "./documents/store-types.js";

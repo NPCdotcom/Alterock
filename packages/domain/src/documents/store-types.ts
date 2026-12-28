@@ -1,6 +1,6 @@
 import type { KnowledgeDocumentRepository } from "../retrieval/types.js";
 import type { TaxonomyHomeKey } from "../taxonomy/types.js";
-import type { LabelDocumentDraft } from "./types.js";
+import type { LabelDocumentDraft, LabelDocumentMaterial } from "./types.js";
 
 export type LabelDocumentState =
   | "queued"
@@ -24,9 +24,34 @@ export type PublishedSection = {
 };
 
 export type LabelDocumentEvent = {
-  action: "requested" | "published" | "superseded" | "withdrawn" | "restored" | "dismissed" | "text_deleted";
+  action: "requested" | "published" | "superseded" | "withdrawn" | "restored" | "dismissed" | "text_deleted" | "confirmed";
   actor: string;
   at: string;
+};
+
+/** What was found when the files were last compared. */
+export type SourceCheck = {
+  at: string;
+  /** Files that differ from what the document was written from. */
+  changed: string[];
+  /** The version of the repository that was looked at. */
+  commit?: string;
+  /** There is no file to compare, or it may not be read. */
+  unavailable?: true;
+  error?: string;
+};
+
+/** Text the product team handed over. Never evidence by itself. */
+export type ReceivedMaterial = {
+  materialId: string;
+  home: TaxonomyHomeKey;
+  title: string;
+  body: string;
+  givenBy: string;
+  /** YYYY-MM-DD */
+  givenOn: string;
+  savedBy: string;
+  savedAt: string;
 };
 
 export type LabelDocumentRecord = {
@@ -41,9 +66,11 @@ export type LabelDocumentRecord = {
   /** Folders and files of the product repository that the AI may read. */
   include: string[];
   excludedInquiryIds: string[];
+  /** Received materials the AI may read. */
+  receivedIds?: string[];
   draft?: LabelDocumentDraft;
   questions: Array<{ ref: string; inquiryId: string; title: string }>;
-  materials: Array<{ ref: string; kind: "answer" | "file"; title: string; url?: string }>;
+  materials: Array<Omit<LabelDocumentMaterial, "text">>;
   notes: string[];
   /** Questions and answers the draft was made from; tells when it is outdated. */
   questionsHash?: string;
@@ -54,6 +81,9 @@ export type LabelDocumentRecord = {
   promptVersion?: string;
   error?: string;
   published: PublishedSection[];
+  sourceCheck?: SourceCheck;
+  /** Files are compared with this version once a person confirmed the text. */
+  confirmedCommit?: string;
   events: LabelDocumentEvent[];
   createdBy: string;
   createdAt: string;
@@ -82,6 +112,7 @@ export type LabelDocumentRepository = {
     labelKey: string;
     include: string[];
     excludedInquiryIds: string[];
+    receivedIds?: string[];
     createdBy: string;
     now: string;
   }): Promise<{ outcome: "created" | "existing"; document: LabelDocumentRecord }>;
@@ -90,6 +121,8 @@ export type LabelDocumentRepository = {
   listDocuments(home: TaxonomyHomeKey): Promise<LabelDocumentRecord[]>;
   /** Oldest one waiting, or left behind by a worker that stopped. */
   findWaitingDocument(now: string): Promise<LabelDocumentRecord | null>;
+  /** Published, and not compared with its files since then. */
+  findDocumentToCheck(before: string): Promise<LabelDocumentRecord | null>;
   /** Null when someone else changed it first. Not for publishing. */
   updateDocument(input: {
     documentId: string;
@@ -124,6 +157,10 @@ export type LabelDocumentRepository = {
     now: string;
   }): Promise<void>;
   listReferenceAnswers(home: TaxonomyHomeKey): Promise<ReferenceAnswer[]>;
+  saveReceivedMaterial(input: Omit<ReceivedMaterial, "materialId">): Promise<ReceivedMaterial>;
+  /** Newest first. */
+  listReceivedMaterials(home: TaxonomyHomeKey): Promise<ReceivedMaterial[]>;
+  deleteReceivedMaterial(materialId: string): Promise<void>;
 };
 
 export function isOpenLabelDocument(state: LabelDocumentState): boolean {

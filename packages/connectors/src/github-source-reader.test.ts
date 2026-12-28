@@ -11,14 +11,14 @@ test("lists and reads files at the fixed commit", async () => {
         ? Response.json({
             tree: [
               { path: "src", type: "tree" },
-              { path: "docs/要件.md", type: "blob", size: 3 },
+              { path: "docs/要件.md", type: "blob", size: 3, sha: "a1" },
             ],
           })
         : new Response("text");
     }) as typeof fetch,
   });
   const at = { repository: "o/r", commit: "abc" };
-  assert.deepEqual(await reader.listFiles(at), [{ path: "docs/要件.md", size: 3 }]);
+  assert.deepEqual(await reader.listFiles(at), [{ path: "docs/要件.md", size: 3, sha: "a1" }]);
   const file = await reader.readFile({ ...at, path: "docs/要件.md" });
   assert.equal(file.text, "text");
   assert.match(urls[1]!, /contents\/docs\/%E8.*\.md\?ref=abc$/);

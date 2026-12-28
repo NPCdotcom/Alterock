@@ -16,9 +16,16 @@ const record = (value: unknown): Record<string, unknown> =>
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const text = (value: unknown): string =>
   typeof value === "string" ? value.trim() : "";
-/** Line breaks, indentation and Markdown marks may differ; the rest must match. */
+/**
+ * Line breaks, indentation and Markdown marks may differ; the rest must match.
+ * Japanese has no spaces between words, so a line break there leaves nothing.
+ */
 const flat = (value: string): string =>
-  value.replace(/`|\*\*/g, "").replace(/\s+/g, " ").trim();
+  value
+    .replace(/`|\*\*/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/ ?([\u3000-\u9fff\uff00-\uffef]) ?/g, "$1")
+    .trim();
 
 export function sectionBody(section: Pick<LabelDocumentSection, "statements">): string {
   return section.statements.map((statement) => statement.text).join("\n");
