@@ -27,6 +27,23 @@ export function azureOpenAIConfigFromEnv(env: {
     : null;
 }
 
+export async function httpError(response: Response): Promise<Error> {
+  const failure = (await response.json().catch(() => null)) as {
+    error?: { code?: string };
+  } | null;
+  return new Error(
+    failure?.error?.code === "content_filter"
+      ? "azure openai safety filter refused the text (content_filter)"
+      : `azure openai http ${response.status}`,
+  );
+}
+
+/** For logs. A parse error quotes the reply, which may hold product data. */
+export function failureReason(error: unknown): string {
+  if (error instanceof SyntaxError) return "the reply is not valid JSON";
+  return error instanceof Error ? error.message : "unknown error";
+}
+
 /** Asks for one JSON object. Throws instead of returning a partial answer. */
 export async function askAzureOpenAIForJson(
   config: AzureOpenAIConfig,
@@ -47,13 +64,7 @@ export async function askAzureOpenAIForJson(
     signal: AbortSignal.timeout(config.timeoutMs ?? 120_000),
   });
   if (!response.ok) {
-    const failure = (await response.json().catch(() => null)) as {
-      error?: { code?: string };
-    } | null;
-    if (failure?.error?.code === "content_filter") {
-      throw new Error("azure openai safety filter refused the text (content_filter)");
-    }
-    throw new Error(`azure openai http ${response.status}`);
+    throw await httpError(response);
   }
   const payload = (await response.json()) as {
     choices?: Array<{ finish_reason?: string; message?: { content?: string } }>;

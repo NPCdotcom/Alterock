@@ -1843,7 +1843,11 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
     correlationId: string;
     now: string;
   }): Promise<
-    | { outcome: "confirmed"; inquiry: InquiryRecord }
+    | {
+        outcome: "confirmed";
+        inquiry: InquiryRecord;
+        proposed: InquiryLabelAssignment[];
+      }
     | { outcome: "already_confirmed"; inquiry: InquiryRecord }
     | { outcome: "not_proposed"; inquiry: InquiryRecord }
     | { outcome: "not_found" }
@@ -1893,6 +1897,6 @@ export class PostgresIntakeRepository implements IntakeRepository, IntakeWorkerR
       correlationId: input.correlationId,
       createdAt: input.now,
     });
-    return { outcome: "confirmed", inquiry };
+    return { outcome: "confirmed", inquiry, proposed: current.labels };
   }
 }

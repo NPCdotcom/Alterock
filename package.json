@@ -14,6 +14,7 @@
     "test": "pnpm -r run test",
     "typecheck": "pnpm -r run typecheck",
     "lint": "pnpm -r run lint",
+    "compare-prompts": "pnpm --silent --filter @alterock/evaluation compare",
     "package:api": "node scripts/package-function-app.mjs api",
     "package:worker": "node scripts/package-function-app.mjs worker",
     "package:functions": "pnpm package:api && pnpm package:worker",

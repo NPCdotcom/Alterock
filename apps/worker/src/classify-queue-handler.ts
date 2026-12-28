@@ -3,12 +3,14 @@ import {
   createLabelAssignerFromEnv,
   processClassifyInquiry,
   resolveLabelAssignerMode,
+  type AuditRepository,
   type ClassifyInquiryResult,
   type IntakeWorkerRepository,
   type LabelAssigner,
   type TaxonomyRepository,
 } from "@alterock/domain";
 import {
+  createAuditRepository,
   createKnowledgeDocumentRepository,
   createKnowledgeGenerationRepository,
   createTaxonomyRepository,
@@ -19,6 +21,7 @@ export type ClassifyQueueHandlerDeps = {
   repository: IntakeWorkerRepository;
   assigner: LabelAssigner;
   taxonomy?: TaxonomyRepository;
+  audits?: AuditRepository;
   now?: string;
 };
 
@@ -35,7 +38,7 @@ export async function getClassifyQueueDeps(): Promise<ClassifyQueueHandlerDeps> 
     return defaultDeps;
   }
   const shared = await getFetchCanonicalIssueDeps();
-  const [taxonomy, documents, generations] = await Promise.all([
+  const [taxonomy, documents, generations, audits] = await Promise.all([
     createTaxonomyRepository({
       databaseUrl: process.env.DATABASE_URL,
     }),
@@ -43,6 +46,9 @@ export async function getClassifyQueueDeps(): Promise<ClassifyQueueHandlerDeps> 
       databaseUrl: process.env.DATABASE_URL,
     }),
     createKnowledgeGenerationRepository({
+      databaseUrl: process.env.DATABASE_URL,
+    }),
+    createAuditRepository({
       databaseUrl: process.env.DATABASE_URL,
     }),
   ]);
@@ -58,6 +64,7 @@ export async function getClassifyQueueDeps(): Promise<ClassifyQueueHandlerDeps> 
   defaultDeps = {
     repository: shared.repository,
     taxonomy: taxonomy.repository,
+    audits: audits.repository,
     assigner,
   };
   return defaultDeps;
@@ -72,6 +79,7 @@ export async function handleClassifyQueueMessage(
     message,
     repository: resolvedDeps.repository,
     assigner: resolvedDeps.assigner,
+    auditRepository: resolvedDeps.audits,
     now: resolvedDeps.now,
   });
 

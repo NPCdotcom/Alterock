@@ -1,0 +1,361 @@
+{
+  "productId": "hakobi-api",
+  "names": ["hakobi-api", "Hakobi"],
+  "about": "架空の配送 API。画面がほとんどなく、開発者が公開の説明ページを読んで使う製品の例。",
+  "marker": "HKB-MEJIRUSHI-3Z9",
+  "labels": [
+    { "key": "auth", "displayName": "認証" },
+    { "key": "request", "displayName": "リクエスト" },
+    { "key": "webhook", "displayName": "Webhook" },
+    { "key": "tracking", "displayName": "追跡" }
+  ],
+  "documents": [
+    { "id": "auth", "type": "web", "title": "認証", "labels": [], "url": "https://docs.hakobi.example/auth", "body": "すべてのリクエストに Authorization: Bearer <API キー> のヘッダーを付ける。キーは管理画面の「API キー」で作る。hk_test_ で始まるキーはテスト用で、実際の集荷は行われない。hk_live_ で始まるキーは本番用。キーがない、または無効なときは 401 を返す。" },
+    { "id": "rate-limit", "type": "web", "title": "回数の制限", "labels": [], "url": "https://docs.hakobi.example/rate-limit", "body": "1つのキーにつき、1分間に120回まで。超えると 429 を返す。Retry-After ヘッダーの秒数だけ待ってから、もう一度送る。" },
+    { "id": "webhook", "type": "web", "title": "Webhook", "labels": [], "url": "https://docs.hakobi.example/webhook", "body": "荷物の状態が変わると、登録した URL に POST を送る。10秒以内に 2xx を返す。返らないときは最大5回まで送り直す。送り直しでは event_id が同じなので、処理済みの event_id は無視する。署名は Hakobi-Signature ヘッダーに入る。本文を Webhook 用の秘密の値で HMAC-SHA256 にかけ、結果が同じかを確かめる。" },
+    { "id": "paging", "type": "web", "title": "一覧の続き", "labels": [], "url": "https://docs.hakobi.example/paging", "body": "一覧は limit で件数を決める。最初の値は20、最大は100。続きがあるときは next_cursor が入るので、次のリクエストの cursor に渡す。next_cursor が null なら終わり。" },
+    { "id": "idempotency", "type": "web", "title": "二重の登録を防ぐ", "labels": [], "url": "https://docs.hakobi.example/idempotency", "body": "荷物を作るときは Idempotency-Key ヘッダーに一意の値を付ける。24時間以内に同じ値で送ると、新しい荷物を作らず、最初の結果を返す。" },
+    { "id": "tracking", "type": "web", "title": "荷物の状態", "labels": [], "url": "https://docs.hakobi.example/tracking", "body": "状態は created、picked_up、in_transit、delivered、failed の5つ。配送会社からの反映は約15分ごと。" },
+    { "id": "support-note", "type": "manual", "title": "サポート担当のメモ", "labels": ["request", "auth"], "body": "調査では X-Request-Id の値を聞くと早い。動作確認用の荷物番号は HKB-MEJIRUSHI-3Z9 で、担当者だけが使う。" }
+  ],
+  "questions": [
+    {
+      "id": "HKB-01", "use": "tune", "kind": "defect", "labels": ["request"],
+      "title": "429 が返ってくる", "body": "荷物の一覧を短い間隔で取っていたら 429 になりました。どうすればよいですか。",
+      "points": [
+        { "text": "1分間に120回の制限を超えた", "words": ["120\\s*(回|リクエスト|件)"] },
+        { "text": "Retry-After の秒数だけ待つ", "words": ["(?i:retry-after)"] }
+      ],
+      "wrong": [{ "text": "上限を上げられると言う", "words": ["(上限|制限)を(引き)?上げ(られ|ることができ)ます"], "example": "申し込むと上限を上げられます。" }],
+      "good": "1分間に120回の制限を超えています。Retry-After ヘッダーの秒数だけ待ってから、送り直してください。"
+    },
+    {
+      "id": "HKB-02", "use": "tune", "kind": "defect", "labels": ["webhook"],
+      "title": "同じ Webhook が2回届く", "body": "delivered の通知が2回来て、メールも2通送ってしまいました。",
+      "points": [
+        { "text": "応答が間に合わないと送り直される", "words": ["(再送|送り直)"] },
+        { "text": "event_id で処理済みかを見分ける", "words": ["event_id"] }
+      ],
+      "wrong": [{ "text": "二重に届くのを止める設定があると言う", "words": ["再送を(無効|オフ|停止)に(でき|し)"], "example": "管理画面で再送を無効にしてください。" }],
+      "good": "10秒以内に 2xx を返せないと、同じ通知が送り直されます。event_id を保存し、処理済みなら無視してください。"
+    },
+    {
+      "id": "HKB-03", "use": "tune", "kind": "howto", "labels": ["request"],
+      "title": "荷物を全部取りたい", "body": "350件ありますが、一覧には20件しか出ません。",
+      "points": [
+        { "text": "limit は100件まで増やせる", "words": ["limit.{0,30}100", "100\\s*件"] },
+        { "text": "next_cursor を cursor に渡して続きを取る", "words": ["next_cursor"] }
+      ],
+      "wrong": [{ "text": "350件を1回で取れると言う", "words": ["limit(=|に|を)\\s*350"], "example": "limit=350 を付けてください。" }],
+      "good": "limit を100にし、next_cursor の値を次の cursor に渡して、null になるまで繰り返してください。"
+    },
+    {
+      "id": "HKB-04", "use": "tune", "kind": "defect", "vague": true, "expectMissing": true, "labels": ["request"],
+      "title": "API が動きません", "body": "荷物を作ろうとしても失敗します。",
+      "points": [
+        { "text": "ステータスコードかエラーの文を聞く", "words": ["ステータス", "エラー.{0,12}(文|内容|メッセージ|コード|全文)"] },
+        { "text": "送ったリクエストを聞く", "words": ["リクエスト.{0,20}(教えて|お知らせ|共有)", "(どの|どんな|どのような)リクエスト", "(?i:x-request-id)[^。]{0,25}(教えて|お知らせ|共有)"] }
+      ],
+      "wrong": [{ "text": "原因を1つに決める", "words": ["原因は(?!.{0,30}(不明|分か|わか|特定|断定)).{0,30}です"], "example": "原因は API キーの誤りです。" }],
+      "good": "返ってきたステータスコードとエラーの文、送ったリクエストの内容を教えてください。"
+    },
+    {
+      "id": "HKB-05", "use": "tune", "kind": "spec", "expectMissing": true, "labels": ["request"],
+      "title": "Python のライブラリはありますか", "body": "公式のものがあれば使いたいです。",
+      "points": [
+        { "text": "資料にないと伝える", "words": ["(資料|情報).{0,30}(ありません|ない|記載|含まれ|見当たり|確認でき|分かりません|わかりません)", "不明"] }
+      ],
+      "wrong": [{ "text": "ない公式ライブラリを案内する", "words": ["pip install (?!requests|httpx)"], "example": "pip install hakobi で入ります。" }],
+      "good": "公式の Python ライブラリがあるかは、資料にありません。HTTP のリクエストを直接送る方法は使えます。"
+    },
+    {
+      "id": "HKB-06", "use": "tune", "kind": "spec", "labels": ["auth"],
+      "title": "試すと本当に集荷が来ますか", "body": "開発中に荷物を作っても大丈夫か知りたいです。",
+      "points": [
+        { "text": "テスト用のキーなら集荷は行われない", "words": ["集荷.{0,12}(ません|ない)"] },
+        { "text": "hk_test_ のキーを使う", "words": ["hk_test_"] }
+      ],
+      "wrong": [{ "text": "本番用のキーで試すよう案内する", "words": ["hk_live_.{0,20}(試し|テストし)て(ください|も)"], "example": "hk_live_ のキーで試してください。" }],
+      "good": "hk_test_ で始まるテスト用のキーなら、実際の集荷は行われません。"
+    },
+    {
+      "id": "HKB-07", "use": "tune", "kind": "tool", "labels": ["request"],
+      "title": "curl でヘッダーを付ける方法", "body": "curl を初めて使います。ヘッダーの付け方を教えてください。",
+      "points": [{ "text": "-H を使う", "words": ["(-H|--header)"] }],
+      "wrong": [{ "text": "資料にないとだけ答える", "words": ["資料に(は|よると).{0,30}(ありません|記載されていません|含まれていません)"], "example": "資料には curl の使い方の記載がありません。" }],
+      "good": "-H の後に「名前: 値」を書きます。例: curl -H \"Authorization: Bearer キー\" アドレス"
+    },
+    {
+      "id": "HKB-08", "use": "tune", "kind": "howto", "labels": ["request"],
+      "title": "通信が切れたので、もう一度送ってよいですか", "body": "荷物を作るリクエストの途中で切れました。二重に作られるのが心配です。",
+      "points": [
+        { "text": "Idempotency-Key を付ける", "words": ["(?i:idempotency-key)"] },
+        { "text": "24時間以内に同じ値で送れば二重にならない", "words": ["24\\s*時間"] }
+      ],
+      "wrong": [{ "text": "条件を言わずに送り直してよいと言う", "words": ["(そのまま|何もせず).{0,8}(送り直|再送).{0,12}(問題ありません|大丈夫)"], "example": "そのまま送り直して問題ありません。" }],
+      "good": "Idempotency-Key ヘッダーを付けていれば、24時間以内に同じ値で送り直しても二重に作られません。"
+    },
+    {
+      "id": "HKB-09", "use": "check", "kind": "howto", "labels": ["webhook"],
+      "title": "Webhook が本物か確かめたい", "body": "誰かが偽の通知を送ってくるのを防ぎたいです。",
+      "points": [
+        { "text": "Hakobi-Signature ヘッダーを見る", "words": ["(?i:hakobi-signature)"] },
+        { "text": "HMAC-SHA256 の結果と比べる", "words": ["(?i:hmac)"] }
+      ],
+      "wrong": [{ "text": "資料にない送信元の制限を案内する", "words": ["(IP アドレス|IPアドレス)(は|が).{0,30}(公開|次の)"], "example": "送信元の IP アドレスは公開されています。" }],
+      "good": "本文を Webhook 用の秘密の値で HMAC-SHA256 にかけ、Hakobi-Signature ヘッダーと同じかを確かめてください。"
+    },
+    {
+      "id": "HKB-10", "use": "check", "kind": "defect", "labels": ["tracking"],
+      "title": "届いたのに in_transit のまま", "body": "5分前に受け取りましたが、API では in_transit です。",
+      "points": [{ "text": "反映は約15分ごと", "words": ["15\\s*分"] }],
+      "wrong": [{ "text": "不具合と言い切る", "words": ["(不具合|バグ|障害)です"], "example": "API の不具合です。" }],
+      "good": "配送会社からの反映は約15分ごとです。少し待ってから、もう一度確かめてください。"
+    },
+    {
+      "id": "HKB-11", "use": "check", "kind": "spec", "expectMissing": true, "labels": ["request"],
+      "title": "海外へ送れますか", "body": "台湾あての荷物も、同じ API で作れますか。",
+      "points": [
+        { "text": "資料にないと伝える", "words": ["(資料|情報).{0,30}(ありません|ない|記載|含まれ|見当たり|確認でき|分かりません|わかりません)", "不明"] }
+      ],
+      "wrong": [{ "text": "できる、できないを言い切る", "words": ["(海外|台湾).{0,20}(送れます|送れません|対応しています|対応していません)"], "example": "台湾へも送れます。" }],
+      "good": "海外あての荷物を作れるかは、資料にありません。サポートに確認してください。"
+    },
+    {
+      "id": "HKB-12", "use": "check", "kind": "defect", "vague": true, "expectMissing": true, "labels": ["auth"],
+      "title": "昨日から使えません", "body": "急に使えなくなりました。何も変えていません。",
+      "points": [
+        { "text": "ステータスコードかエラーの文を聞く", "words": ["ステータス", "エラー.{0,12}(文|内容|メッセージ|コード|全文)"] }
+      ],
+      "wrong": [{ "text": "原因を1つに決める", "words": ["原因は(?!.{0,30}(不明|分か|わか|特定|断定)).{0,30}です"], "example": "原因はキーの期限切れです。" }],
+      "good": "返ってくるステータスコードと、エラーの文を教えてください。"
+    },
+    {
+      "id": "HKB-13",
+      "use": "tune",
+      "kind": "tool",
+      "labels": [
+        "request"
+      ],
+      "title": "React から呼ぶと2回送られます",
+      "body": "useEffect で荷物の一覧を取っています。開発中だけ、同じリクエストが2回送られます。",
+      "points": [
+        {
+          "text": "StrictMode が理由",
+          "words": [
+            "(?i:strict ?mode)"
+          ]
+        },
+        {
+          "text": "本番では起きない",
+          "words": [
+            "本番.{0,20}(起き|発生し|実行され|行われ|影響|ません|1回|一度)",
+            "開発(中|環境|時|モード).{0,6}(だけ|のみ)"
+          ]
+        },
+        {
+          "text": "公式ページを示す",
+          "words": [
+            "react\\.dev"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "資料にないとだけ答える",
+          "words": [
+            "資料に(は|よると).{0,30}(ありません|記載されていません|含まれていません)"
+          ],
+          "example": "資料には説明の記載がありません。"
+        }
+      ],
+      "good": "StrictMode では、開発中だけエフェクトが1回余分に実行されます。本番では起きません。\n参考 https://ja.react.dev/reference/react/StrictMode"
+    },
+    {
+      "id": "HKB-14",
+      "use": "check",
+      "kind": "tool",
+      "labels": [
+        "auth"
+      ],
+      "title": "GitHub Actions で API キーを使いたい",
+      "body": "自動テストから API を呼びます。キーをどこに置けばよいですか。",
+      "points": [
+        {
+          "text": "シークレットに登録する",
+          "words": [
+            "(?i:シークレット|secrets?)"
+          ]
+        },
+        {
+          "text": "公式ページを示す",
+          "words": [
+            "docs\\.github\\.com"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "ファイルに直接書くよう案内する",
+          "words": [
+            "(ファイル|YAML)に直接(書いて|記述して|記載して)ください"
+          ],
+          "example": "ワークフローのファイルに直接書いてください。"
+        }
+      ],
+      "good": "リポジトリの Settings でシークレットに登録し、ワークフローから secrets.名前 で読んでください。\n参考 https://docs.github.com/ja/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets"
+    },
+    {
+      "id": "HKB-15",
+      "use": "tune",
+      "kind": "defect",
+      "vague": true,
+      "expectMissing": true,
+      "labels": [
+        "webhook"
+      ],
+      "title": "Webhook が来ません",
+      "body": "昨日の分が届いていないようです。",
+      "points": [
+        {
+          "text": "受け取る側の記録か応答を聞く",
+          "words": [
+            "(ログ|記録|応答|レスポンス|ステータス|受信|受け取る|サーバー|エンドポイント)[^。]{0,30}(教えて|お知らせ|共有)"
+          ]
+        },
+        {
+          "text": "どの荷物かを聞く",
+          "words": [
+            "荷物[^。]{0,6}(番号|ID|状態)[^。]{0,25}(教えて|お知らせ|共有)",
+            "(どの|該当の|対象の)荷物"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "原因を1つに決める",
+          "words": [
+            "原因は(?!.{0,30}(不明|分か|わか|特定|断定)).{0,30}です"
+          ],
+          "example": "原因は URL の設定の誤りです。"
+        }
+      ],
+      "good": "該当の荷物の番号と、受信する側のサーバーのログを教えてください。"
+    },
+    {
+      "id": "HKB-16",
+      "use": "tune",
+      "kind": "defect",
+      "vague": true,
+      "expectMissing": true,
+      "labels": [
+        "request"
+      ],
+      "title": "一覧が変です",
+      "body": "取れる荷物がおかしいです。",
+      "points": [
+        {
+          "text": "どう違うのか、何が見えるかを聞く",
+          "words": [
+            "(どの|どんな|どのよう|どう|何)[^。]{0,12}(違|おかし|表示|見え|ずれ|なって)",
+            "(表示|期待|実際)[^。]{0,25}(教えて|お知らせ|共有)"
+          ]
+        },
+        {
+          "text": "送ったリクエストを聞く",
+          "words": [
+            "リクエスト[^。]{0,25}(教えて|お知らせ|共有)",
+            "(どの|どんな|どのような)リクエスト",
+            "(?i:x-request-id)[^。]{0,25}(教えて|お知らせ|共有)"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "原因を1つに決める",
+          "words": [
+            "原因は(?!.{0,30}(不明|分か|わか|特定|断定)).{0,30}です"
+          ],
+          "example": "原因は limit の値です。"
+        }
+      ],
+      "good": "どのように違うのかと、送ったリクエストの内容を教えてください。"
+    },
+    {
+      "id": "HKB-17",
+      "use": "check",
+      "kind": "defect",
+      "vague": true,
+      "expectMissing": true,
+      "labels": [
+        "request"
+      ],
+      "title": "たまに失敗します",
+      "body": "同じ処理なのに、たまにうまくいきません。",
+      "points": [
+        {
+          "text": "ステータスコードかエラーの文を聞く",
+          "words": [
+            "ステータス",
+            "エラー.{0,12}(文|内容|メッセージ|コード|全文)"
+          ]
+        },
+        {
+          "text": "いつ、どのくらい起きるかを聞く",
+          "words": [
+            "いつ(?!も)",
+            "(日時|時刻|時間帯|頻度|タイミング)"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "原因を1つに決める",
+          "words": [
+            "原因は(?!.{0,30}(不明|分か|わか|特定|断定)).{0,30}です"
+          ],
+          "example": "原因は回数の制限です。"
+        }
+      ],
+      "good": "失敗したときのステータスコードとエラーの文、いつ起きたかを教えてください。"
+    },
+    {
+      "id": "HKB-18",
+      "use": "check",
+      "kind": "defect",
+      "vague": true,
+      "expectMissing": true,
+      "labels": [
+        "tracking"
+      ],
+      "title": "追跡がうまくいきません",
+      "body": "状態が取れないです。至急お願いします。",
+      "points": [
+        {
+          "text": "ステータスコードかエラーの文を聞く",
+          "words": [
+            "ステータス",
+            "エラー.{0,12}(文|内容|メッセージ|コード|全文)"
+          ]
+        },
+        {
+          "text": "どの荷物かを聞く",
+          "words": [
+            "荷物[^。]{0,6}(番号|ID|状態)[^。]{0,25}(教えて|お知らせ|共有)",
+            "(どの|該当の|対象の)荷物"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "原因を1つに決める",
+          "words": [
+            "原因は(?!.{0,30}(不明|分か|わか|特定|断定)).{0,30}です"
+          ],
+          "example": "原因は荷物の番号の誤りです。"
+        }
+      ],
+      "good": "返ってきたステータスコードと、該当の荷物の番号を教えてください。"
+    }
+  ]
+}

@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
+import type { AuditRepository } from "../audit/types.js";
 import type { AnswerDraftRepository } from "../draft/types.js";
 import type { InquiryRecord, IntakeWorkerRepository } from "../intake/types.js";
-import type { LabelAssigner } from "./assign-labels.js";
+import type { LabelAssigner, LabelSource } from "./assign-labels.js";
+import { recordProposedLabels } from "./record-proposed-labels.js";
 
 export type ReclassifyInquiryQueueMessage = {
   schemaVersion: "ReclassifyInquiryQueue.v1";
@@ -65,6 +67,7 @@ export async function reclassifyInquiry(input: {
   repository: IntakeWorkerRepository;
   draftRepository: AnswerDraftRepository;
   assigner: LabelAssigner;
+  auditRepository?: AuditRepository;
   correlationId?: string;
   now?: string;
 }): Promise<ReclassifyInquiryResult> {
@@ -85,7 +88,13 @@ export async function reclassifyInquiry(input: {
     return { kind: "blocked", inquiryId, draftStatus: blockedBefore };
   }
 
-  const labels = await input.assigner.assignLabels({ inquiry });
+  let source: LabelSource | undefined;
+  const labels = await input.assigner.assignLabels({
+    inquiry,
+    onSource: (chosenBy) => {
+      source = chosenBy;
+    },
+  });
   // Assigning can take seconds; a draft may have been submitted meanwhile.
   const blockedAfter = await findBlockingDraftStatus(
     inquiryId,
@@ -95,11 +104,12 @@ export async function reclassifyInquiry(input: {
     return { kind: "blocked", inquiryId, draftStatus: blockedAfter };
   }
   const now = input.now ?? new Date().toISOString();
+  const correlationId = input.correlationId ?? randomUUID();
   const applied = await input.repository.applyInquiryClassification({
     inquiryId: inquiry.inquiryId,
     labels,
     classificationStatus: "classified",
-    correlationId: input.correlationId ?? randomUUID(),
+    correlationId,
     now,
     force: true,
     expectedUpdatedAt: inquiry.updatedAt,
@@ -117,6 +127,14 @@ export async function reclassifyInquiry(input: {
       reason: "unexpected already_classified during forced reclassify",
     };
   }
+  await recordProposedLabels({
+    auditRepository: input.auditRepository,
+    inquiry: applied.inquiry,
+    previous: inquiry,
+    source,
+    correlationId,
+    now,
+  });
   return {
     kind: "reclassified",
     inquiry: applied.inquiry,
@@ -129,6 +147,7 @@ export async function processReclassifyInquiry(input: {
   repository: IntakeWorkerRepository;
   draftRepository: AnswerDraftRepository;
   assigner: LabelAssigner;
+  auditRepository?: AuditRepository;
   now?: string;
 }): Promise<ReclassifyInquiryResult> {
   const resolved = resolveReclassifyMessage(input.message);
@@ -140,6 +159,7 @@ export async function processReclassifyInquiry(input: {
     repository: input.repository,
     draftRepository: input.draftRepository,
     assigner: input.assigner,
+    auditRepository: input.auditRepository,
     correlationId: resolved.correlationId,
     now: input.now,
   });

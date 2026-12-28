@@ -1,19 +1,21 @@
+import { failureReason, httpError } from "../ai/azure-openai-json.js";
 import type { LabelAssigner } from "../classify/assign-labels.js";
 import type { InquiryLabelAssignment } from "../intake/types.js";
 import { ensureTaxonomyCatalog } from "../taxonomy/ensure-taxonomy-catalog.js";
 import type { TaxonomyRepository } from "../taxonomy/types.js";
 import { taxonomyHomeKey } from "../taxonomy/types.js";
 import {
-  ANSWER_DRAFT_RULES,
+  answerDraftRules,
   buildDraftEvidence,
   checkedSegmentKind,
   draftRequestLines,
   withoutUnknownUrls,
 } from "./answer-draft-prompt.js";
-import type {
-  AnswerDraftComposer,
-  ComposeAnswerDraftInput,
-  ComposeAnswerDraftResult,
+import {
+  lessonIdsOf,
+  type AnswerDraftComposer,
+  type ComposeAnswerDraftInput,
+  type ComposeAnswerDraftResult,
 } from "./answer-draft-composer.js";
 import type { AnswerDraftSegment } from "./types.js";
 
@@ -60,7 +62,11 @@ export class AzureOpenAIUnifiedInquiryComposer {
     }
     try {
       return await this.#unified(input);
-    } catch {
+    } catch (error) {
+      console.warn("unified drafting failed; drafting in two steps", {
+        inquiryId: input.inquiry.inquiryId,
+        reason: failureReason(error),
+      });
       return this.#split(input);
     }
   }
@@ -102,7 +108,7 @@ export class AzureOpenAIUnifiedInquiryComposer {
       "You are Alterock unified classify+draft assistant.",
       "Return ONLY JSON object: {labels:[{labelKey,confidence}],segments:[{kind,text,citations}]}.",
       "labelKey MUST be from allowed taxonomy. kind is fact|inference|missing. citations is an array of evidence refs.",
-      ANSWER_DRAFT_RULES,
+      answerDraftRules(input.lessons),
     ].join("\n");
     const user = [
       `Allowed labels: ${JSON.stringify(active.map((label) => label.key))}`,
@@ -125,12 +131,19 @@ export class AzureOpenAIUnifiedInquiryComposer {
       }),
     });
     if (!response.ok) {
-      throw new Error(`azure openai http ${response.status}`);
+      throw await httpError(response);
     }
     const payload = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
+      choices?: Array<{
+        finish_reason?: string;
+        message?: { content?: string };
+      }>;
     };
-    const content = payload.choices?.[0]?.message?.content?.trim();
+    const choice = payload.choices?.[0];
+    if (choice?.finish_reason === "length") {
+      throw new Error("azure openai answer was cut off");
+    }
+    const content = choice?.message?.content?.trim();
     if (!content) {
       throw new Error("azure openai empty content");
     }
@@ -148,9 +161,7 @@ export class AzureOpenAIUnifiedInquiryComposer {
         confidence: clamp01(row.confidence),
       });
     }
-    if (labels.length === 0) {
-      throw new Error("unified response had no valid labels");
-    }
+    // No label is fine: a question about a tool fits none of the product's.
     const segments: AnswerDraftSegment[] = [];
     for (const row of parsed.segments) {
       if (
@@ -179,6 +190,7 @@ export class AzureOpenAIUnifiedInquiryComposer {
         composerMode: "azure_openai",
         promptVersion: this.promptVersion,
         modelDeployment: this.config.deployment,
+        lessonIds: lessonIdsOf(input),
       },
       pipeline: "unified",
     };

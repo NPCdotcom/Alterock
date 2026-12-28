@@ -70,6 +70,7 @@ export async function editAnswerDraft(input: {
     updatedAt: now,
     decidedBy: undefined,
     decisionNote: undefined,
+    decisionReason: undefined,
   };
 
   const saved = await input.draftRepository.saveDraft(next, {

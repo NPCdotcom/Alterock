@@ -4,6 +4,8 @@ import { Icon } from './Icon.tsx'
 import { t } from './i18n.ts'
 import type { OutgoingComment } from './inquiryStore.ts'
 import type { ReviewCommentView, ReviewVerdict } from './reviewCommentClient.ts'
+import { ReasonSelect } from './ReasonSelect.tsx'
+import { reasonLabel, type ReviewReason } from './reviewReason.ts'
 import { actorName, formatWhen } from './reviewWorkspaceModel.ts'
 import type { Locale } from './uiPreferences.ts'
 
@@ -31,6 +33,7 @@ export function ReviewComments({
 }) {
   const [body, setBody] = useState('')
   const [verdict, setVerdict] = useState<ReviewVerdict | undefined>()
+  const [reason, setReason] = useState<ReviewReason | undefined>()
   const canPost = draftId !== undefined && comments !== undefined
   const saved = new Set(comments?.map((comment) => comment.commentId))
   const items: (ReviewCommentView & Partial<OutgoingComment>)[] = [
@@ -50,10 +53,12 @@ export function ReviewComments({
       actor,
       body: body.trim(),
       verdict,
+      reason: verdict === 'needs_fix' ? reason : undefined,
       createdAt: new Date().toISOString(),
     })
     setBody('')
     setVerdict(undefined)
+    setReason(undefined)
   }
 
   return (
@@ -88,6 +93,9 @@ export function ReviewComments({
                     </span>
                   ),
                 )}
+                {comment.reason ? (
+                  <span>{t(locale, reasonLabel(comment.reason))}</span>
+                ) : null}
               </p>
               {comment.body ? (
                 <p className="comments__body">{comment.body}</p>
@@ -104,9 +112,24 @@ export function ReviewComments({
                     type="button"
                     className="button button--plain"
                     onClick={() => {
-                      const { commentId, draftId, actor, body, verdict, createdAt } =
-                        comment
-                      onPost({ commentId, draftId, actor, body, verdict, createdAt })
+                      const {
+                        commentId,
+                        draftId,
+                        actor,
+                        body,
+                        verdict,
+                        reason,
+                        createdAt,
+                      } = comment
+                      onPost({
+                        commentId,
+                        draftId,
+                        actor,
+                        body,
+                        verdict,
+                        reason,
+                        createdAt,
+                      })
                     }}
                   >
                     {t(locale, 'commentResend')}
@@ -158,6 +181,13 @@ export function ReviewComments({
                     {t(locale, item.label)}
                   </button>
                 ))}
+                {verdict === 'needs_fix' ? (
+                  <ReasonSelect
+                    value={reason}
+                    locale={locale}
+                    onChange={setReason}
+                  />
+                ) : null}
                 <button
                   type="submit"
                   className="send"

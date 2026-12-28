@@ -5,6 +5,8 @@ import { Avatar } from './Avatar.tsx'
 import { Icon } from './Icon.tsx'
 import { t } from './i18n.ts'
 import { actorName, formatWhen } from './reviewWorkspaceModel.ts'
+import { ReasonSelect } from './ReasonSelect.tsx'
+import type { ReviewReason } from './reviewReason.ts'
 import type { Locale } from './uiPreferences.ts'
 import type { SaveState } from './useDraftEdits.ts'
 
@@ -45,12 +47,17 @@ export function DecisionBar({
   onSave: () => void
   onRegenerate: () => void
   onSubmit: () => void
-  onDecide: (decision: 'approve' | 'reject', note?: string) => void
+  onDecide: (
+    decision: 'approve' | 'reject',
+    note?: string,
+    reason?: ReviewReason,
+  ) => void
   onUndo: () => void
   onReply: () => void
 }) {
   const [declining, setDeclining] = useState(false)
   const [note, setNote] = useState('')
+  const [reason, setReason] = useState<ReviewReason | undefined>()
   const dialog = useRef<HTMLDialogElement>(null)
   const { status } = draft
   const editable = status !== 'approved'
@@ -67,9 +74,10 @@ export function DecisionBar({
           onSubmit={(event) => {
             event.preventDefault()
             setDeclining(false)
-            onDecide('reject', note.trim() || undefined)
+            onDecide('reject', note.trim() || undefined, reason)
           }}
         >
+          <ReasonSelect value={reason} locale={locale} onChange={setReason} />
           <input
             autoFocus
             value={note}

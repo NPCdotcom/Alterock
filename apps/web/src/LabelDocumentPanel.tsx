@@ -23,6 +23,7 @@ import {
 import type { ClientResult, LabelHome } from './labelMaintenanceClient.ts'
 import { useLocale } from './LocaleContext.tsx'
 import { AnswerGaps } from './AnswerGaps.tsx'
+import { ProductTools } from './ProductTools.tsx'
 import { ProductSourceAccess } from './ProductSourceAccess.tsx'
 import { ReceivedMaterials } from './ReceivedMaterials.tsx'
 import { RegisteredDocuments } from './RegisteredDocuments.tsx'
@@ -38,6 +39,7 @@ export function LabelDocumentPanel() {
   const locale = useLocale()
   const [accessChanges, setAccessChanges] = useState(0)
   const [deletions, setDeletions] = useState(0)
+  const [registrations, setRegistrations] = useState(0)
   return (
     <section className="panel">
       <h2 className="panel__title">{t(locale, 'docsPanelTitle')}</h2>
@@ -59,8 +61,14 @@ export function LabelDocumentPanel() {
               onDeleted={() => setDeletions((count) => count + 1)}
             />
             <AnswerGaps home={home} />
+            <ProductTools
+              key={`tools-${accessChanges}`}
+              home={home}
+              canApprove={roles.canApprove}
+              onRegistered={() => setRegistrations((count) => count + 1)}
+            />
             <RegisteredDocuments
-              key={`registered-${accessChanges}`}
+              key={`registered-${accessChanges}-${registrations}`}
               home={home} canApprove={roles.canApprove} />
           </>
         )}

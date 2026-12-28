@@ -8,11 +8,14 @@ import {
   buildIntakeRuntimeConfigFromCatalog,
   createLabelAssignerFromEnv,
   createPipelineAwareDraftComposerFromEnv,
+  azureOpenAIConfigFromEnv,
+  listAdoptedLessons,
   ensureTenantProductCatalog,
   normalizeBacklogWebhook,
   resolveCatalogScope,
   resolveInquiryPipelineMode,
   type AnswerDraftComposer,
+  type LessonRepository,
   type BacklogAnswerReflector,
   type IntakeRuntimeConfig,
   type TenantProductCatalogRepository,
@@ -28,6 +31,7 @@ import {
 import {
   closeSharedPools,
   createAnswerDraftRepository,
+  createLessonRepository,
   createAnswerReflectionRepository,
   createAuditRepository,
   createCatalogRepository,
@@ -46,11 +50,24 @@ import {
 } from "@alterock/persistence";
 import { handleListAuditForInquiry } from "./audit-handler.js";
 import {
+  handleAddLesson,
+  handleDecideLesson,
+  handleExportLessons,
+  handleImportLessons,
+  handleLessonTrial,
+  handleListLessons,
+  handleListProductTools,
+  handleOperationSummary,
+  handleProposeLessons,
+  handleRecordLessonTest,
+} from "./lesson-handler.js";
+import {
   handleAddReviewComment,
   handleDecideAnswerDraftReview,
   handleEditAnswerDraft,
   handleGenerateAnswerDraft,
   handleGetLatestAnswerDraft,
+  handleListDraftHistory,
   handleListReviewComments,
   handleReopenAnswerDraft,
   handlePromoteApprovedAnswerToKnowledge,
@@ -266,6 +283,10 @@ const getAuditRepository = rememberSuccess<AuditStore>(() =>
     console.log(`audit repository mode=${created.mode}`);
     return created.repository;
   }),
+);
+
+const getLessonRepository = rememberSuccess<LessonRepository>(() =>
+  createLessonRepository().then((created) => created.repository),
 );
 
 const getAnswerDraftRepository = rememberSuccess<AnswerDraftStore>(() =>
@@ -797,13 +818,14 @@ app.http("reclassifyInquiry", {
       return authz.denied;
     }
     const inquiryId = request.params.inquiryId ?? "";
-    const [repository, taxonomy, documents, generations, drafts] =
+    const [repository, taxonomy, documents, generations, drafts, audits] =
       await Promise.all([
         getIntakeRepository(),
         getTaxonomyReady(),
         getKnowledgeDocumentRepository(),
         getKnowledgeGenerationRepository(),
         getAnswerDraftRepository(),
+        getAuditRepository(),
       ]);
     const assigner = createLabelAssignerFromEnv(process.env, {
       repository: taxonomy.repository,
@@ -814,6 +836,7 @@ app.http("reclassifyInquiry", {
       repository,
       taxonomy: taxonomy.repository,
       drafts,
+      audits,
       assigner,
     });
     context.log("reclassify inquiry", { inquiryId, status: result.status });
@@ -1080,9 +1103,10 @@ app.http("listRegisteredDocuments", {
   },
 });
 
+const productFiles = createProductSourceReaderFromEnv();
 const readReference = createReferenceReader({
   hosts: referenceHostsFromEnv(process.env),
-  files: createProductSourceReaderFromEnv(),
+  files: productFiles,
 });
 
 app.http("registerReference", {
@@ -1102,6 +1126,196 @@ app.http("registerReference", {
       actor: authz.decision.actorHint ?? defaultServiceActor,
       status: result.status,
     });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+async function lessonDeps() {
+  return {
+    lessons: await getLessonRepository(),
+    defaultTenantId: await getDefaultTenantId(),
+    model: process.env.AZURE_OPENAI_DEPLOYMENT?.trim() || undefined,
+  };
+}
+
+async function operationDeps() {
+  const [lessons, catalog, inquiries, drafts, documents, generations] =
+    await Promise.all([
+      lessonDeps(),
+      resolveCatalogRepo(),
+      getIntakeRepository(),
+      getAnswerDraftRepository(),
+      getKnowledgeDocumentRepository(),
+      getKnowledgeGenerationRepository(),
+    ]);
+  return { ...lessons, catalog, inquiries, drafts, documents, generations };
+}
+
+app.http("listAnswerLessons", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "answer-lessons",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleListLessons(await lessonDeps());
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("decideAnswerLesson", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "answer-lessons/{lessonId}/decisions",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleDecideLesson(
+      request.params.lessonId ?? "",
+      await request.json().catch(() => null),
+      authz.decision.actorHint ?? defaultServiceActor,
+      await lessonDeps(),
+    );
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("getLessonOperation", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "answer-lesson-operation",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleOperationSummary(await operationDeps());
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("proposeAnswerLessons", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "answer-lesson-proposals",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleProposeLessons(
+      authz.decision.actorHint ?? defaultServiceActor,
+      { ...(await operationDeps()), ai: azureOpenAIConfigFromEnv(process.env) },
+    );
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("exportAnswerLessons", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "answer-lesson-file",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleExportLessons(await operationDeps());
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("importAnswerLessons", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "answer-lesson-file",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleImportLessons(
+      await request.json().catch(() => null),
+      authz.decision.actorHint ?? defaultServiceActor,
+      await operationDeps(),
+    );
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("addAnswerLesson", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "answer-lessons",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleAddLesson(
+      await request.json().catch(() => null),
+      authz.decision.actorHint ?? defaultServiceActor,
+      await operationDeps(),
+    );
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("getLessonTrial", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "answer-lessons/{lessonId}/trial",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleLessonTrial(
+      request.params.lessonId ?? "",
+      await lessonDeps(),
+    );
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("recordLessonTest", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "answer-lessons/{lessonId}/tests",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleRecordLessonTest(
+      request.params.lessonId ?? "",
+      await request.json().catch(() => null),
+      await lessonDeps(),
+    );
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("listProductTools", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "knowledge/tools",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const result = await handleListProductTools(
+      {
+        tenantId: request.query.get("tenantId") ?? undefined,
+        homeId: request.query.get("homeId") ?? undefined,
+      },
+      { ...(await registeredDocumentDeps()), files: productFiles },
+    );
     return { status: result.status, jsonBody: result.body };
   },
 });
@@ -1753,6 +1967,12 @@ app.http("generateAnswerDraft", {
       taxonomy,
       sourceOf,
       composer: await getAnswerDraftComposer(),
+      // One set for the whole installation, whichever tenant asked.
+      lessonsOf: async () =>
+        listAdoptedLessons(
+          await getLessonRepository(),
+          await getDefaultTenantId(),
+        ),
     });
     context.log("generate answer draft", { inquiryId, status: result.status });
     return { status: result.status, jsonBody: result.body };
@@ -1956,6 +2176,24 @@ app.http("listReviewComments", {
       drafts: await getAnswerDraftRepository(),
     });
     context.log("list review comments", { inquiryId, status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("listAnswerDraftHistory", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "inquiries/{inquiryId}/answer-drafts/history",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "agent");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const inquiryId = request.params.inquiryId ?? "";
+    const result = await handleListDraftHistory(inquiryId, {
+      drafts: await getAnswerDraftRepository(),
+    });
+    context.log("list answer draft history", { inquiryId, status: result.status });
     return { status: result.status, jsonBody: result.body };
   },
 });

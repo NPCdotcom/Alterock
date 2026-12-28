@@ -1,5 +1,6 @@
 import {
   filterSourcePaths,
+  OFFICIAL_TOOLS,
   productFileOf,
   type ProductSourceReader,
   type ReadReference,
@@ -7,9 +8,11 @@ import {
 
 /** Official sites pages may be read from, unless REFERENCE_HOSTS says otherwise. */
 export const DEFAULT_REFERENCE_HOSTS = [
-  "docs.github.com",
-  "git-scm.com",
-  "developers.cloudflare.com",
+  ...new Set(
+    OFFICIAL_TOOLS.flatMap((tool) =>
+      tool.pages.map((page) => new URL(page.url).hostname),
+    ),
+  ),
 ];
 
 const MAX_BYTES = 3_000_000;
@@ -128,8 +131,12 @@ export function pageText(html: string): { title: string; text: string } {
     html.match(/<article\b[\s\S]*<\/article>/i)?.[0] ??
     html.match(/<body\b[\s\S]*<\/body>/i)?.[0] ??
     "";
+  // Some sites put buttons and notices above the heading. Which page helps is
+  // judged by its first lines, so the text starts at the heading.
+  const heading = Math.max(0, main.search(/<h1\b/i));
   const text = plain(
     main
+      .slice(heading)
       .replace(/<!--[\s\S]*?-->/g, "")
       .replace(/<(script|style|nav|svg|footer|noscript|template)\b[\s\S]*?<\/\1>/gi, "")
       .replace(/<(br|\/p|\/li|\/h[1-6]|\/div|\/pre|\/tr|\/section)\b[^>]*>/gi, "\n"),

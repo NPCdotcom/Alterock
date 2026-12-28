@@ -470,7 +470,12 @@ export type IntakeWorkerRepository = {
     correlationId: string;
     now: string;
   }): Promise<
-    | { outcome: "confirmed"; inquiry: InquiryRecord }
+    /** proposed: the labels just before, which confirming overwrites. */
+    | {
+        outcome: "confirmed";
+        inquiry: InquiryRecord;
+        proposed: InquiryLabelAssignment[];
+      }
     | { outcome: "already_confirmed"; inquiry: InquiryRecord }
     | { outcome: "not_proposed"; inquiry: InquiryRecord }
     | { outcome: "not_found" }

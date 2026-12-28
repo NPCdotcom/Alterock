@@ -1,4 +1,5 @@
 import type { AnswerDraftView } from './answerDraftClient.ts'
+import type { ReviewReason } from './reviewReason.ts'
 
 export type ReviewVerdict = 'good' | 'needs_fix'
 
@@ -8,6 +9,7 @@ export type ReviewCommentView = {
   draftId: string
   actor: string
   verdict?: ReviewVerdict
+  reason?: ReviewReason
   body: string
   createdAt: string
 }
@@ -72,6 +74,7 @@ export function postReviewComment(
     actor: string
     body: string
     verdict?: ReviewVerdict
+    reason?: ReviewReason
   },
   fetchImpl: typeof fetch = fetch,
 ) {

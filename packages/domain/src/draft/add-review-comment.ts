@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type {
   AnswerDraftRepository,
   ReviewCommentRecord,
+  ReviewReason,
   ReviewVerdict,
 } from "./types.js";
 
@@ -15,6 +16,7 @@ export async function addReviewComment(input: {
   actor: string;
   body?: string;
   verdict?: ReviewVerdict;
+  reason?: ReviewReason;
   commentId?: string;
   draftRepository: AnswerDraftRepository;
   now?: string;
@@ -38,6 +40,7 @@ export async function addReviewComment(input: {
     tenantId: draft.tenantId,
     actor,
     verdict: input.verdict,
+    reason: input.verdict === "needs_fix" ? input.reason : undefined,
     body,
     createdAt: input.now ?? new Date().toISOString(),
   });

@@ -11,12 +11,16 @@ import {
   MockAnswerDraftComposer,
   type AnswerDraftComposer,
 } from "./answer-draft-composer.js";
+import type { AnswerLesson } from "./answer-lessons.js";
+import { draftHistoryRecord } from "./draft-history.js";
 import type { AnswerDraftRecord, AnswerDraftRepository } from "./types.js";
 
 export type GenerateAnswerDraftResult =
   | { kind: "generated"; draft: AnswerDraftRecord; created: boolean }
   | { kind: "not_found"; inquiryId: string }
   | { kind: "not_confirmed"; inquiryId: string }
+  /** Someone changed the draft while the AI was writing. */
+  | { kind: "stale"; draftId: string }
   | { kind: "rejected"; reason: string };
 
 export async function generateAnswerDraft(input: {
@@ -29,6 +33,8 @@ export async function generateAnswerDraft(input: {
   taxonomyRepository?: TaxonomyRepository;
   sourceOf?: SourceOf;
   composer?: AnswerDraftComposer;
+  /** Asked each time, so a stopped lesson is out of the next reply. */
+  lessonsOf?: () => Promise<readonly AnswerLesson[]>;
   homeId?: string;
   limit?: number;
   now?: string;
@@ -88,6 +94,7 @@ export async function generateAnswerDraft(input: {
   const composed = await composer.compose({
     inquiry,
     hits: search.hits,
+    lessons: await input.lessonsOf?.(),
     ...(revision && { revision }),
   });
   const draft: AnswerDraftRecord = {
@@ -103,23 +110,28 @@ export async function generateAnswerDraft(input: {
     composerMode: composed.composerMode,
     promptVersion: composed.promptVersion,
     modelDeployment: composed.modelDeployment,
+    lessonIds: composed.lessonIds,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
   };
 
+  const generated = draftHistoryRecord("generated", draft, input.actor.trim(), now);
   if (existing) {
-    const saved = await input.draftRepository.saveDraft({
-      ...draft,
-      decidedBy: undefined,
-      decisionNote: undefined,
+    const saved = await input.draftRepository.saveDraft(draft, {
+      // Writing takes many seconds: an edit or a decision made meanwhile stays.
+      expectedUpdatedAt: existing.updatedAt,
+      history: [
+        draftHistoryRecord("replaced", existing, input.actor.trim(), now),
+        generated,
+      ],
     });
     if (!saved) {
-      return { kind: "rejected", reason: "failed to update draft" };
+      return { kind: "stale", draftId: existing.draftId };
     }
     return { kind: "generated", draft: saved, created: false };
   }
 
-  const created = await input.draftRepository.createDraft(draft);
+  const created = await input.draftRepository.createDraft(draft, [generated]);
   return { kind: "generated", draft: created, created: true };
 }
 

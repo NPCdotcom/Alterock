@@ -3,8 +3,12 @@ import type { InquiryLabelAssignment, InquiryRecord } from "../intake/types.js";
 export type LabelAssigner = {
   assignLabels(input: {
     inquiry: InquiryRecord;
+    /** Told who chose the labels, for the record. AI failures choose without AI. */
+    onSource?: (source: LabelSource) => void;
   }): Promise<InquiryLabelAssignment[]>;
 };
+
+export type LabelSource = { promptVersion: string; model: string };
 
 /** Deterministic mock assigner for S1 — keyword hints only, no AI. */
 export class MockLabelAssigner implements LabelAssigner {

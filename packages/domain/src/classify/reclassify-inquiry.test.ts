@@ -1,3 +1,4 @@
+import { InMemoryAuditRepository } from "../audit/in-memory-audit-repository.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { acceptSourceEvent } from "../intake/accept-source-event.js";
@@ -239,4 +240,41 @@ test("reclassify does not overwrite a change made while labels were assigned", a
   const after = await inquiries.getInquiry(inquiryId);
   assert.equal(after?.labelConfirmationStatus, "confirmed");
   assert.notEqual(after?.labels.length, 0);
+});
+
+test("choosing labels again records the old labels and who chose the new ones", async () => {
+  const repository = new InMemoryIntakeRepository();
+  const { inquiryId } = await seedConfirmedInquiry(repository);
+  const before = (await repository.getInquiry(inquiryId))!.labels;
+  const auditRepository = new InMemoryAuditRepository();
+  const run = (audits: InMemoryAuditRepository) =>
+    reclassifyInquiry({
+      inquiryId,
+      repository,
+      draftRepository: new InMemoryAnswerDraftRepository(),
+      auditRepository: audits,
+      assigner: {
+        async assignLabels({ onSource }) {
+          onSource?.({ promptVersion: "labels@1", model: "m" });
+          return [{ labelId: "l", labelKey: "area.api", confidence: 1 }];
+        },
+      },
+    });
+  assert.equal((await run(auditRepository)).kind, "reclassified");
+  const [record] = await auditRepository.listByInquiry({ inquiryId });
+  assert.equal(record?.action, "labels.proposed");
+  assert.deepEqual(record?.detail, {
+    proposed: ["area.api"],
+    promptVersion: "labels@1",
+    model: "m",
+    previous: before.map((label) => label.labelKey),
+    previousStatus: "confirmed",
+  });
+
+  // The labels are saved, so a broken record must not fail the job.
+  const broken = new InMemoryAuditRepository();
+  broken.append = async () => {
+    throw new Error("down");
+  };
+  assert.equal((await run(broken)).kind, "reclassified");
 });

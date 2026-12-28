@@ -3,7 +3,9 @@ import type {
   InquiryRecord,
   IntakeWorkerRepository,
 } from "../intake/types.js";
-import type { LabelAssigner } from "./assign-labels.js";
+import type { AuditRepository } from "../audit/types.js";
+import type { LabelAssigner, LabelSource } from "./assign-labels.js";
+import { recordProposedLabels } from "./record-proposed-labels.js";
 
 export type ClassifyInquiryResult =
   | {
@@ -46,6 +48,7 @@ export async function processClassifyInquiry(input: {
   message: unknown;
   repository: IntakeWorkerRepository;
   assigner: LabelAssigner;
+  auditRepository?: AuditRepository;
   correlationId?: string;
   now?: string;
 }): Promise<ClassifyInquiryResult> {
@@ -63,7 +66,13 @@ export async function processClassifyInquiry(input: {
     return { kind: "already_classified", inquiry };
   }
 
-  const labels = await input.assigner.assignLabels({ inquiry });
+  let source: LabelSource | undefined;
+  const labels = await input.assigner.assignLabels({
+    inquiry,
+    onSource: (chosenBy) => {
+      source = chosenBy;
+    },
+  });
   const applied = await input.repository.applyInquiryClassification({
     inquiryId: inquiry.inquiryId,
     labels,
@@ -78,6 +87,13 @@ export async function processClassifyInquiry(input: {
   if (applied.outcome !== "applied") {
     return { kind: "already_classified", inquiry: applied.inquiry };
   }
+  await recordProposedLabels({
+    auditRepository: input.auditRepository,
+    inquiry: applied.inquiry,
+    source,
+    correlationId: input.correlationId ?? resolved.outboxId,
+    now,
+  });
   return {
     kind: "classified",
     inquiry: applied.inquiry,

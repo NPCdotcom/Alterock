@@ -1,3 +1,4 @@
+import { InMemoryAuditRepository } from "../audit/in-memory-audit-repository.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { acceptSourceEvent } from "../intake/accept-source-event.js";
@@ -214,4 +215,31 @@ test("AC5 confirm without proposed is rejected", async () => {
     repository,
   });
   assert.equal(notProposed.kind, "not_proposed");
+});
+
+test("the audit keeps the proposed labels, and sending the same ones is no revision", async () => {
+  for (const drop of [false, true]) {
+    const repository = new InMemoryIntakeRepository();
+    const auditRepository = new InMemoryAuditRepository();
+    const inquiry = await seedClassified(repository);
+    const proposed = inquiry.labels.map((label) => label.labelKey);
+    const labels = drop ? inquiry.labels.slice(1) : inquiry.labels;
+    const result = await confirmInquiryLabels({
+      inquiryId: inquiry.inquiryId,
+      actor: "user:alice",
+      labels,
+      repository,
+      auditRepository,
+    });
+    assert.ok(result.kind === "confirmed");
+    assert.equal(result.revised, drop);
+    const [record] = await auditRepository.listByInquiry({
+      inquiryId: inquiry.inquiryId,
+    });
+    assert.deepEqual(record?.detail, {
+      revised: drop,
+      proposed,
+      confirmed: labels.map((label) => label.labelKey),
+    });
+  }
 });

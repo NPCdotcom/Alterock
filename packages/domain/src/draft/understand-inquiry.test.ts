@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { InquiryRecord } from "../intake/types.js";
-import type {
-  AnswerDraftComposer,
-  ComposeAnswerDraftInput,
+import {
+  lessonIdsOf,
+  type AnswerDraftComposer,
+  type ComposeAnswerDraftInput,
 } from "./answer-draft-composer.js";
+import { buildDraftEvidence, draftRequestLines } from "./answer-draft-prompt.js";
 import { draftHit } from "./draft-hit.fixture.js";
 import { createInquiryReader, withInquiryReading } from "./understand-inquiry.js";
 
@@ -58,6 +60,54 @@ test("the reply is written only from the evidence that helps", async () => {
   assert.equal(inputs[0]!.subject, "tool");
   assert.equal(inputs[0]!.need, "GitHub の始め方を知りたい");
   assert.equal(result.promptVersion, "p@1+read:tool");
+});
+
+test("too little information reaches the writer, and only its lessons say so", async () => {
+  const lesson = {
+    lessonId: "l",
+    situation: "vague" as const,
+    title: "t",
+    text: "ASK FIRST",
+  };
+  const promptFor = async (vague: unknown, lessons = [lesson], asks = "failure") => {
+    const { composer, inputs } = recordingComposer();
+    const { promptVersion } = await withInquiryReading(
+      composer,
+      reader({ need: "n", subject: "product", asks, vague, evidence: [] }),
+    ).compose({ inquiry, hits, lessons });
+    const lines = draftRequestLines(inputs[0]!, buildDraftEvidence([])).join("\n");
+    return {
+      promptVersion,
+      asks: lines.includes("ASK FIRST"),
+      told: lines.includes("too little"),
+      used: lessonIdsOf(inputs[0]!),
+    };
+  };
+  assert.deepEqual(await promptFor(true), {
+    promptVersion: "p@1+read:product+vague",
+    asks: true,
+    told: true,
+    used: ["l"],
+  });
+  for (const other of [false, undefined, "true"]) {
+    assert.deepEqual(await promptFor(other), {
+      promptVersion: "p@1+read:product",
+      asks: false,
+      told: false,
+      used: [],
+    });
+  }
+  // A question is answered, or said to be missing from the evidence.
+  assert.equal((await promptFor(true, [lesson], "question")).asks, false);
+  // One such lesson is delivered, so it works without any setup.
+  assert.deepEqual(
+    lessonIdsOf({ inquiry, hits, vague: true }).filter(
+      (id) => !lessonIdsOf({ inquiry, hits }).includes(id),
+    ),
+    ["ask-before-explaining"],
+  );
+  // Without such a lesson the prompt stays as it was.
+  assert.equal((await promptFor(true, [])).told, false);
 });
 
 test("the product name counts as the product", async () => {

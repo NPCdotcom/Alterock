@@ -1,13 +1,19 @@
+import { failureReason, httpError } from "../ai/azure-openai-json.js";
 import type { InquiryRecord } from "../intake/types.js";
 import type { LabelSearchHit } from "../retrieval/types.js";
 import {
-  ANSWER_DRAFT_RULES,
+  answerDraftRules,
   buildDraftEvidence,
   checkedSegmentKind,
   draftRequestLines,
   withoutUnknownUrls,
   type DraftEvidence,
 } from "./answer-draft-prompt.js";
+import {
+  ANSWER_LESSONS,
+  lessonsFor,
+  type AnswerLesson,
+} from "./answer-lessons.js";
 import { composeDraftSegments } from "./compose-draft-segments.js";
 import type { AnswerDraftSegment } from "./types.js";
 import type { InquirySubject } from "./understand-inquiry.js";
@@ -20,6 +26,10 @@ export type ComposeAnswerDraftInput = {
   /** Set when the inquiry was read before writing. */
   need?: string;
   subject?: InquirySubject;
+  /** It tells too little to find out why something fails. */
+  vague?: boolean;
+  /** The lessons in use. Without it, all that are delivered. */
+  lessons?: readonly AnswerLesson[];
   /** Set when reviewers commented on the reply that is being replaced. */
   revision?: { previousReply: string; comments: string[] };
 };
@@ -29,6 +39,8 @@ export type ComposeAnswerDraftResult = {
   composerMode: AnswerDraftComposerMode;
   promptVersion?: string;
   modelDeployment?: string;
+  /** The lessons the AI was given. */
+  lessonIds?: string[];
 };
 
 export type AnswerDraftComposer = {
@@ -92,8 +104,13 @@ export class AzureOpenAIDraftComposer implements AnswerDraftComposer {
         composerMode: "azure_openai",
         promptVersion: this.promptVersion,
         modelDeployment: this.config.deployment,
+        lessonIds: lessonIdsOf(input),
       };
-    } catch {
+    } catch (error) {
+      console.warn("drafting failed; using a stand-in reply", {
+        inquiryId: input.inquiry.inquiryId,
+        reason: failureReason(error),
+      });
       const fallback = await this.fallback.compose(input);
       return {
         ...fallback,
@@ -116,7 +133,7 @@ export class AzureOpenAIDraftComposer implements AnswerDraftComposer {
       "You are Alterock answer-draft composer for internal engineers.",
       "Return ONLY a JSON array of segments: {kind,text,citations}.",
       "kind must be fact|inference|missing. citations is an array of evidence refs.",
-      ANSWER_DRAFT_RULES,
+      answerDraftRules(input.lessons),
     ].join("\n");
 
     const user = [
@@ -141,17 +158,31 @@ export class AzureOpenAIDraftComposer implements AnswerDraftComposer {
     });
 
     if (!response.ok) {
-      throw new Error(`azure openai http ${response.status}`);
+      throw await httpError(response);
     }
     const payload = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
+      choices?: Array<{
+        finish_reason?: string;
+        message?: { content?: string };
+      }>;
     };
-    const content = payload.choices?.[0]?.message?.content?.trim();
+    const choice = payload.choices?.[0];
+    if (choice?.finish_reason === "length") {
+      throw new Error("azure openai answer was cut off");
+    }
+    const content = choice?.message?.content?.trim();
     if (!content) {
       throw new Error("azure openai empty content");
     }
     return parseComposerSegments(content, evidence, user);
   }
+}
+
+/** Kept with the reply, to see later which lessons helped. */
+export function lessonIdsOf(input: ComposeAnswerDraftInput): string[] {
+  return lessonsFor(input.lessons ?? ANSWER_LESSONS, input).map(
+    (lesson) => lesson.lessonId,
+  );
 }
 
 function parseComposerSegments(

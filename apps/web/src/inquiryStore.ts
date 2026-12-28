@@ -3,6 +3,7 @@ import type { AnswerReflectionView } from './answerReflectionClient.ts'
 import type { KnowledgeSearchHit } from './knowledgeSearchClient.ts'
 import type { InquiryLabelsView } from './labelConfirmClient.ts'
 import type { ReviewCommentView, ReviewVerdict } from './reviewCommentClient.ts'
+import type { ReviewReason } from './reviewReason.ts'
 
 export type OutgoingComment = {
   commentId: string
@@ -10,6 +11,7 @@ export type OutgoingComment = {
   actor: string
   body: string
   verdict?: ReviewVerdict
+  reason?: ReviewReason
   createdAt: string
   state: 'sending' | 'failed'
 }
