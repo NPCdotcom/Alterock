@@ -93,6 +93,17 @@ export const fetchLabels = (home: LabelHome, fetchImpl?: typeof fetch) =>
     fetchImpl,
   )
 
+/** Splits on commas and new lines, as people type lists either way. */
+export const parseAliases = (text: string) =>
+  text.split(/[,、，\n]/).map((word) => word.trim()).filter(Boolean)
+
+export const addLabel = (
+  home: LabelHome,
+  label: { labelKey: string; displayName: string; aliases: string[] },
+  fetchImpl?: typeof fetch,
+) =>
+  post<{ status: string }>('/api/taxonomy/labels', { ...home, ...label }, fetchImpl)
+
 export const fetchLabelWork = (home: LabelHome, fetchImpl?: typeof fetch) =>
   request<LabelWork>(
     `/api/taxonomy/proposals/latest?${homeQuery(home)}`,

@@ -1,6 +1,7 @@
 import {
   ActivateKnowledgeGenerationRequestSchema,
   ActivateKnowledgeGenerationResponseSchema,
+  AddTaxonomyLabelRequestSchema,
   AlignKnowledgeGenerationLabelsResponseSchema,
   CreateKnowledgeGenerationSuccessorRequestSchema,
   CreateKnowledgeGenerationSuccessorResponseSchema,
@@ -18,6 +19,7 @@ import {
 } from "@alterock/contracts";
 import {
   activateKnowledgeGeneration,
+  addTaxonomyLabel,
   alignGenerationDocumentLabels,
   createKnowledgeGenerationSuccessor,
   deprecateTaxonomyLabel,
@@ -26,6 +28,7 @@ import {
   mergeTaxonomyLabels,
   reindexDocumentsIntoGeneration,
   rollbackKnowledgeGeneration,
+  type AuditRepository,
   type KnowledgeDocumentRepository,
   type KnowledgeGenerationRecord,
   type KnowledgeGenerationRepository,
@@ -98,6 +101,41 @@ export async function handleGetTaxonomy(
     now: deps.now,
   });
   return { status: 200, body: toTaxonomyView(ensured.catalog) };
+}
+
+export async function handleAddTaxonomyLabel(
+  rawBody: unknown,
+  actor: string,
+  deps: KnowledgeMaintenanceDeps & { audits: AuditRepository },
+): Promise<
+  | { status: 200; body: EditTaxonomyResponse }
+  | { status: 400; body: ErrorBody }
+> {
+  const parsed = AddTaxonomyLabelRequestSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return invalid("labelKey and displayName are required");
+  }
+  const { labelKey, displayName, aliases } = parsed.data;
+  const result = await addTaxonomyLabel({
+    home: homeFrom({ ...parsed.data, defaultTenantId: deps.defaultTenantId }),
+    labelKey,
+    displayName,
+    aliases,
+    actor,
+    repository: deps.taxonomy,
+    audits: deps.audits,
+    now: deps.now,
+  });
+  if (result.kind === "rejected") {
+    return invalid(result.reason);
+  }
+  return {
+    status: 200,
+    body: EditTaxonomyResponseSchema.parse({
+      status: result.kind,
+      taxonomy: toTaxonomyView(result.catalog),
+    }),
+  };
 }
 
 export async function handleDeprecateTaxonomyLabel(

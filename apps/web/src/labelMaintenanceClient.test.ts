@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  addLabel,
   applyProposal,
   fetchLabelWork,
   mergesWithoutTarget,
+  parseAliases,
   parseImportFile,
   type LabelChange,
 } from './labelMaintenanceClient.ts'
@@ -44,4 +46,19 @@ test('requests carry the scope and the selection, and errors keep their status',
     ['/api/taxonomy/proposals/p1/apply', '{"changes":[{"changeId":"c1"}]}'],
   ])
   assert.deepEqual(result, { ok: false, status: 409, message: 'stale' })
+})
+
+test('a label added by hand is sent with its scope and separate aliases', async () => {
+  let sent: unknown
+  const fake = (async (path: string, init?: RequestInit) => {
+    sent = [path, JSON.parse(String(init?.body))]
+    return Response.json({ status: 'applied' })
+  }) as unknown as typeof fetch
+  const aliases = parseAliases(' ローカル起動、clone, ,手元\n')
+  const label = { labelKey: 'area.development', displayName: '開発環境', aliases }
+  assert.ok((await addLabel({ tenantId: 'debug', homeId: 'sikuttar' }, label, fake)).ok)
+  assert.deepEqual(sent, [
+    '/api/taxonomy/labels',
+    { tenantId: 'debug', homeId: 'sikuttar', ...label, aliases: ['ローカル起動', 'clone', '手元'] },
+  ])
 })

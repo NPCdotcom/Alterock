@@ -3,6 +3,7 @@ import { Field } from './Field.tsx'
 import { HomePicker } from './HomePicker.tsx'
 import { t, type MessageKey } from './i18n.ts'
 import {
+  addLabel,
   applyProposal,
   classifyUnlabeled,
   dismissProposal,
@@ -10,6 +11,7 @@ import {
   fetchLabelWork,
   importItems,
   mergesWithoutTarget,
+  parseAliases,
   parseImportFile,
   requestProposal,
   type ClientResult,
@@ -137,6 +139,21 @@ function HomeLabels({
           </li>
         ))}
       </ul>
+      {canApprove ? (
+        <details>
+          <summary>{t(locale, 'labelsAddOwn')}</summary>
+          <AddLabelForm
+            key={active.length}
+            busy={busy}
+            onAdd={(label) =>
+              void run(
+                () => addLabel({ tenantId, homeId }, label),
+                () => t(locale, 'labelsAdded', { name: label.displayName }),
+              )
+            }
+          />
+        </details>
+      ) : null}
 
       {work ? (
         <p>
@@ -217,6 +234,51 @@ function HomeLabels({
         </div>
       ) : null}
     </>
+  )
+}
+
+function AddLabelForm({
+  busy,
+  onAdd,
+}: {
+  busy: boolean
+  onAdd: (label: Parameters<typeof addLabel>[1]) => void
+}) {
+  const locale = useLocale()
+  const [labelKey, setLabelKey] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [aliases, setAliases] = useState('')
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        onAdd({ labelKey: labelKey.trim(), displayName, aliases: parseAliases(aliases) })
+      }}
+    >
+      <Field label={t(locale, 'labelsOwnName')}>
+        <input
+          value={displayName}
+          maxLength={40}
+          required
+          onChange={(event) => setDisplayName(event.target.value)}
+        />
+      </Field>
+      <Field label={t(locale, 'labelsOwnKey')} hint={t(locale, 'labelsOwnKeyHint')}>
+        <input
+          value={labelKey}
+          maxLength={60}
+          required
+          pattern="[a-z][a-z0-9\-]*(\.[a-z0-9][a-z0-9\-]*)+"
+          onChange={(event) => setLabelKey(event.target.value)}
+        />
+      </Field>
+      <Field label={t(locale, 'labelsOwnAliases')} hint={t(locale, 'labelsOwnAliasesHint')}>
+        <input value={aliases} onChange={(event) => setAliases(event.target.value)} />
+      </Field>
+      <button type="submit" disabled={busy}>
+        {t(locale, 'labelsAddOwnDo')}
+      </button>
+    </form>
   )
 }
 

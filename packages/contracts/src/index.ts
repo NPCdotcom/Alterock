@@ -689,6 +689,14 @@ export const GetTaxonomyResponseSchema = z.object({
 
 export type GetTaxonomyResponse = z.infer<typeof GetTaxonomyResponseSchema>;
 
+export const AddTaxonomyLabelRequestSchema = z.object({
+  tenantId: z.string().min(1).optional(),
+  homeId: z.string().min(1).default("_company"),
+  labelKey: z.string().trim().min(1).max(60),
+  displayName: z.string().trim().min(1).max(40),
+  aliases: z.array(z.string().trim().min(1).max(60)).max(12).default([]),
+});
+
 export const DeprecateTaxonomyLabelRequestSchema = z.object({
   tenantId: z.string().min(1).optional(),
   homeId: z.string().min(1).default("_company"),

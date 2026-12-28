@@ -7,12 +7,12 @@ import type { TaxonomyLabelDraft, TaxonomyLabelRecord } from "./types.js";
 /** Labels fall back to this one, so it must always exist. */
 export const FALLBACK_LABEL_KEY = "topic.general";
 
-const LABEL_KEY = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/;
+export const LABEL_KEY = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/;
 const MAX_WORDS = 12;
 const MIN_EXAMPLES = 2;
 
 /** Ignores case, width and spaces, so that "ＡＰＩ" and "api" are the same word. */
-function normalize(value: string): string {
+export function normalizeLabelWord(value: string): string {
   return value.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 }
 
@@ -78,16 +78,16 @@ export function checkTaxonomyChanges(input: {
   for (const label of active.values()) {
     if (label.key === FALLBACK_LABEL_KEY || replaced.has(label.key)) continue;
     for (const word of [label.displayName, ...label.aliases]) {
-      ownerOf.set(normalize(word), label.key);
+      ownerOf.set(normalizeLabelWord(word), label.key);
     }
   }
   const texts = [...input.inquiries.values()].map((inquiry) => ({
     inquiryId: inquiry.inquiryId,
-    text: normalize(inquiry.text),
+    text: normalizeLabelWord(inquiry.text),
   }));
   /** False for words that mostly appear in inquiries about something else. */
   const isTelling = (hint: string, exampleIds: string[]) => {
-    const hits = texts.filter(({ text }) => text.includes(normalize(hint)));
+    const hits = texts.filter(({ text }) => text.includes(normalizeLabelWord(hint)));
     const own = hits.filter(({ inquiryId }) => exampleIds.includes(inquiryId));
     return own.length * 2 >= hits.length;
   };
@@ -113,7 +113,7 @@ export function checkTaxonomyChanges(input: {
     }
     const aliases = words(row.aliases);
     const owner = [displayName, ...aliases]
-      .map((word) => ownerOf.get(normalize(word)))
+      .map((word) => ownerOf.get(normalizeLabelWord(word)))
       .find((found) => found !== undefined);
     if (owner) {
       covered.push({
@@ -151,8 +151,8 @@ export function checkTaxonomyChanges(input: {
       const aliases = words(row.aliases).filter(
         (alias) =>
           ![label.displayName, ...label.aliases]
-            .map(normalize)
-            .includes(normalize(alias)),
+            .map(normalizeLabelWord)
+            .includes(normalizeLabelWord(alias)),
       );
       if (aliases.length > 0) {
         others.push({ ...common, kind: "alias", key, aliases });
