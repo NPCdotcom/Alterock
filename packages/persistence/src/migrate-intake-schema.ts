@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { INTAKE_SCHEMA_SQL } from "./intake-schema.js";
+import { retryMigration } from "./retry-migration.js";
 
 export type IntakeMigrationId =
   | "2026-12-09-ensure-intake-jobs-backoff-transport-columns"
@@ -233,6 +234,13 @@ export async function applyIntakeMigrations(
   client: Pool | PoolClient,
   now: string = new Date().toISOString(),
 ): Promise<ApplyIntakeMigrationsResult> {
+  return retryMigration(() => applyOnce(client, now));
+}
+
+async function applyOnce(
+  client: Pool | PoolClient,
+  now: string,
+): Promise<ApplyIntakeMigrationsResult> {
   // Avoid re-CREATE on existing tables (pg-mem cannot no-op IF NOT EXISTS).
   await ensureTable(client, "schema_migrations", SCHEMA_MIGRATIONS_SQL);
 
@@ -256,7 +264,8 @@ export async function applyIntakeMigrations(
 
     await migration.up(client);
     await client.query(
-      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)`,
+      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)
+       ON CONFLICT (id) DO NOTHING`,
       [migration.id, now],
     );
     applied.push(migration.id);

@@ -1,6 +1,7 @@
 import { productCopyRecord } from "@alterock/domain";
 import type { Pool, PoolClient } from "pg";
 import { AUDIT_SCHEMA_SQL } from "./audit-schema.js";
+import { retryMigration } from "./retry-migration.js";
 
 export type AuditMigrationId =
   | "2026-12-10-ensure-audit-records-table"
@@ -100,6 +101,13 @@ export async function applyAuditMigrations(
   client: Pool | PoolClient,
   now: string = new Date().toISOString(),
 ): Promise<ApplyAuditMigrationsResult> {
+  return retryMigration(() => applyOnce(client, now));
+}
+
+async function applyOnce(
+  client: Pool | PoolClient,
+  now: string,
+): Promise<ApplyAuditMigrationsResult> {
   await ensureTable(client, "schema_migrations", SCHEMA_MIGRATIONS_SQL);
 
   const applied: AuditMigrationId[] = [];
@@ -116,7 +124,8 @@ export async function applyAuditMigrations(
     }
     await migration.up(client);
     await client.query(
-      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)`,
+      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)
+       ON CONFLICT (id) DO NOTHING`,
       [migration.id, now],
     );
     applied.push(migration.id);

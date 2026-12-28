@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { CATALOG_SCHEMA_SQL } from "./catalog-schema.js";
+import { retryMigration } from "./retry-migration.js";
 
 export type CatalogMigrationId =
   | "2026-12-12-ensure-catalog-tables"
@@ -80,6 +81,13 @@ export async function applyCatalogMigrations(
   client: Pool | PoolClient,
   now: string = new Date().toISOString(),
 ): Promise<ApplyCatalogMigrationsResult> {
+  return retryMigration(() => applyOnce(client, now));
+}
+
+async function applyOnce(
+  client: Pool | PoolClient,
+  now: string,
+): Promise<ApplyCatalogMigrationsResult> {
   await ensureTable(client, "schema_migrations", SCHEMA_MIGRATIONS_SQL);
 
   const applied: CatalogMigrationId[] = [];
@@ -96,7 +104,8 @@ export async function applyCatalogMigrations(
     }
     await migration.up(client);
     await client.query(
-      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)`,
+      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)
+       ON CONFLICT (id) DO NOTHING`,
       [migration.id, now],
     );
     applied.push(migration.id);

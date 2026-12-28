@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { KNOWLEDGE_DOCUMENT_SCHEMA_SQL } from "./knowledge-document-schema.js";
+import { retryMigration } from "./retry-migration.js";
 
 export type KnowledgeDocumentMigrationId =
   | "2026-12-10-ensure-knowledge-documents-table";
@@ -73,6 +74,13 @@ export async function applyKnowledgeDocumentMigrations(
   client: Pool | PoolClient,
   now: string = new Date().toISOString(),
 ): Promise<ApplyKnowledgeDocumentMigrationsResult> {
+  return retryMigration(() => applyOnce(client, now));
+}
+
+async function applyOnce(
+  client: Pool | PoolClient,
+  now: string,
+): Promise<ApplyKnowledgeDocumentMigrationsResult> {
   await ensureTable(client, "schema_migrations", SCHEMA_MIGRATIONS_SQL);
 
   const applied: KnowledgeDocumentMigrationId[] = [];
@@ -89,7 +97,8 @@ export async function applyKnowledgeDocumentMigrations(
     }
     await migration.up(client);
     await client.query(
-      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)`,
+      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)
+       ON CONFLICT (id) DO NOTHING`,
       [migration.id, now],
     );
     applied.push(migration.id);

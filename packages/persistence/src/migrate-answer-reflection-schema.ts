@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { ANSWER_REFLECTION_SCHEMA_SQL } from "./answer-reflection-schema.js";
+import { retryMigration } from "./retry-migration.js";
 
 export type AnswerReflectionMigrationId =
   "2026-12-10-ensure-answer-reflections-table";
@@ -71,6 +72,13 @@ export async function applyAnswerReflectionMigrations(
   client: Pool | PoolClient,
   now: string = new Date().toISOString(),
 ): Promise<ApplyAnswerReflectionMigrationsResult> {
+  return retryMigration(() => applyOnce(client, now));
+}
+
+async function applyOnce(
+  client: Pool | PoolClient,
+  now: string,
+): Promise<ApplyAnswerReflectionMigrationsResult> {
   await ensureTable(client, "schema_migrations", SCHEMA_MIGRATIONS_SQL);
   const applied: AnswerReflectionMigrationId[] = [];
   const skipped: AnswerReflectionMigrationId[] = [];
@@ -85,7 +93,8 @@ export async function applyAnswerReflectionMigrations(
     }
     await migration.up(client);
     await client.query(
-      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)`,
+      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)
+       ON CONFLICT (id) DO NOTHING`,
       [migration.id, now],
     );
     applied.push(migration.id);
