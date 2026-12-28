@@ -72,6 +72,8 @@ export type {
 } from "./migrate-answer-draft-schema.js";
 export { ANSWER_DRAFT_SCHEMA_SQL } from "./answer-draft-schema.js";
 export { PostgresAnswerDraftRepository } from "./postgres-answer-draft-repository.js";
+export { PostgresLessonRepository } from "./postgres-lesson-repository.js";
+export { createLessonRepository } from "./create-lesson-repository.js";
 export { createAnswerDraftRepository } from "./create-answer-draft-repository.js";
 export type {
   AnswerDraftRepositoryMode,

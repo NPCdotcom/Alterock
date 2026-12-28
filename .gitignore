@@ -42,3 +42,6 @@ test-results/
 # Drizzle / local DB
 *.db
 *.db-journal
+
+# Replies written while comparing prompts
+packages/evaluation/results/

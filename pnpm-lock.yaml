@@ -158,6 +158,25 @@ importers:
         specifier: ^5.8.2
         version: 5.9.3
 
+  packages/evaluation:
+    dependencies:
+      '@alterock/domain':
+        specifier: workspace:*
+        version: link:../domain
+      zod:
+        specifier: ^3.24.2
+        version: 3.25.76
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+      tsx:
+        specifier: ^4.19.3
+        version: 4.23.15
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+
   packages/knowledge-maintenance:
     dependencies:
       '@alterock/domain':

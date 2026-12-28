@@ -9,6 +9,7 @@ import { t } from './i18n.ts'
 import { LabelConfirmPanel } from './LabelConfirmPanel.tsx'
 import { LabelDocumentPanel } from './LabelDocumentPanel.tsx'
 import { LabelMaintenancePanel } from './LabelMaintenancePanel.tsx'
+import { LessonPanel } from './LessonPanel.tsx'
 import { LocaleProvider } from './LocaleContext.tsx'
 import { OperationsDashboardPanel } from './OperationsDashboardPanel.tsx'
 import { ReviewWorkspace } from './ReviewWorkspace.tsx'
@@ -75,6 +76,7 @@ function App() {
                 </aside>
                 <LabelMaintenancePanel />
                 <LabelDocumentPanel />
+                <LessonPanel />
                 <SyncMetricsPanel locale={locale} />
                 <OperationsDashboardPanel />
                 <LabelConfirmPanel />

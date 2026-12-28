@@ -1,3 +1,5 @@
+import type { ReviewReason } from "./reviewReason.ts";
+
 export type AnswerDraftSegment = {
   segmentId: string;
   kind: "fact" | "inference" | "missing";
@@ -17,8 +19,18 @@ export type AnswerDraftView = {
   updatedBy: string;
   decidedBy?: string;
   decisionNote?: string;
+  decisionReason?: ReviewReason;
+  composerMode?: "mock" | "azure_openai";
   createdAt: string;
   updatedAt: string;
+};
+
+export type DraftHistoryRecord = {
+  recordId: string;
+  kind: "generated" | "replaced" | "decided" | "reopened";
+  actor: string;
+  recordedAt: string;
+  draft: AnswerDraftView;
 };
 
 export type GenerateAnswerDraftResponse = {
@@ -63,6 +75,10 @@ export function generateAnswerDraftPath(inquiryId: string): string {
 
 export function latestAnswerDraftPath(inquiryId: string): string {
   return `/api/inquiries/${encodeURIComponent(inquiryId)}/answer-drafts/latest`;
+}
+
+export function draftHistoryPath(inquiryId: string): string {
+  return `/api/inquiries/${encodeURIComponent(inquiryId)}/answer-drafts/history`;
 }
 
 export function answerDraftPath(draftId: string): string {
@@ -115,6 +131,25 @@ export async function fetchLatestAnswerDraft(
     };
   }
   return { ok: true, body: body as unknown as AnswerDraftView };
+}
+
+export async function fetchDraftHistory(
+  inquiryId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: true; body: { records: DraftHistoryRecord[] } } | ClientError> {
+  const response = await fetchImpl(draftHistoryPath(inquiryId));
+  const body = await readJson(response);
+  if (!response.ok) {
+    return {
+      ok: false,
+      status: response.status,
+      message: body.message ?? `GET history failed (${response.status})`,
+    };
+  }
+  return {
+    ok: true,
+    body: body as unknown as { records: DraftHistoryRecord[] },
+  };
 }
 
 export async function patchEditAnswerDraft(
@@ -174,6 +209,7 @@ export async function postReviewAnswerDraft(
     actor: string;
     decision: "approve" | "reject";
     note?: string;
+    reason?: ReviewReason;
     expectedUpdatedAt?: string;
   },
   fetchImpl: typeof fetch = fetch,
@@ -185,6 +221,7 @@ export async function postReviewAnswerDraft(
       actor: input.actor,
       decision: input.decision,
       note: input.note,
+      reason: input.reason,
       expectedUpdatedAt: input.expectedUpdatedAt,
     }),
   });

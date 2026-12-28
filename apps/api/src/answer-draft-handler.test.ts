@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ReviewReasonSchema } from "@alterock/contracts";
 import {
+  ANSWER_LESSONS,
   acceptSourceEvent,
   confirmInquiryLabels,
   InMemoryAnswerDraftRepository,
@@ -11,6 +13,7 @@ import {
   MockLabelAssigner,
   processClassifyInquiry,
   processFetchCanonicalIssue,
+  REVIEW_REASONS,
   type BacklogIssueReader,
   type CanonicalIssue,
   type IntakeRuntimeConfig,
@@ -26,6 +29,7 @@ import {
   handlePromoteApprovedAnswerToKnowledge,
   handleAddReviewComment,
   handleEditAnswerDraft as editDraft,
+  handleListDraftHistory,
   handleListReviewComments,
   handleReopenAnswerDraft,
   handleSubmitAnswerDraft,
@@ -675,4 +679,67 @@ test("comments keep the verdict and are not posted twice on resend", async () =>
     assert.equal(listed.body.comments.length, 1);
     assert.equal(listed.body.comments[0]?.verdict, "needs_fix");
   }
+});
+
+test("history shows the decision with its reason; unknown reasons are refused", async () => {
+  const { all, draftId, inquiryId } = await submittedDraft("SUPPORT-history-1");
+  const decide = (reason: string) =>
+    handleDecideAnswerDraftReview(
+      draftId,
+      { actor: "user:bob", decision: "reject", reason },
+      all,
+    );
+  assert.equal((await decide("because of ACME")).status, 400);
+  assert.equal((await decide("off_question")).status, 200);
+  const listed = await handleListDraftHistory(inquiryId, all);
+  assert.ok(listed.status === 200);
+  assert.deepEqual(
+    listed.body.records.map(({ kind, draft }) => [kind, draft.decisionReason]),
+    [
+      ["generated", undefined],
+      ["decided", "off_question"],
+    ],
+  );
+});
+
+test("the API takes exactly the reasons the domain knows", () => {
+  assert.deepEqual(ReviewReasonSchema.options, [...REVIEW_REASONS]);
+});
+
+test("the lessons in use reach the AI, and the draft shows which were used", async () => {
+  const inquiries = new InMemoryIntakeRepository();
+  const inquiryId = await seedConfirmed(inquiries, "SUPPORT-90", "n-90");
+  const seen: unknown[] = [];
+  const result = await handleGenerateAnswerDraft(
+    inquiryId,
+    { actor: "user:alice" },
+    {
+      drafts: new InMemoryAnswerDraftRepository(),
+      inquiries,
+      documents: new InMemoryKnowledgeDocumentRepository(),
+      generations: new InMemoryKnowledgeGenerationRepository(),
+      lessonsOf: async () => ANSWER_LESSONS.slice(0, 1),
+      composer: {
+        mode: "azure_openai",
+        compose: async ({ lessons }) => {
+          seen.push(lessons);
+          return {
+            segments: [
+              {
+                segmentId: "s1",
+                kind: "inference",
+                text: "x",
+                citationDocumentIds: [],
+              },
+            ],
+            composerMode: "azure_openai",
+            lessonIds: ["answer-first"],
+          };
+        },
+      },
+    },
+  );
+  assert.deepEqual(seen, [ANSWER_LESSONS.slice(0, 1)]);
+  assert.ok("draft" in result.body);
+  assert.deepEqual(result.body.draft.lessonIds, ["answer-first"]);
 });

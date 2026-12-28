@@ -423,3 +423,129 @@ test("AC3-AC5 edit submit approve reject boundaries", async () => {
   }
   assert.equal(reEdit.draft.status, "draft");
 });
+
+async function draftSetup() {
+  const inquiryRepository = new InMemoryIntakeRepository();
+  const draftRepository = new InMemoryAnswerDraftRepository();
+  const inquiryId = await seedConfirmedInquiry(inquiryRepository);
+  let written = 0;
+  let whileWriting: (() => Promise<unknown>) | undefined;
+  const generate = () =>
+    generateAnswerDraft({
+      inquiryId,
+      actor: "user:alice",
+      inquiryRepository,
+      documentRepository: new InMemoryKnowledgeDocumentRepository(),
+      generationRepository: new InMemoryKnowledgeGenerationRepository(),
+      draftRepository,
+      composer: {
+        mode: "azure_openai",
+        async compose() {
+          await whileWriting?.();
+          written += 1;
+          return {
+            segments: [
+              {
+                segmentId: "s1",
+                kind: "inference",
+                text: `AI ${written}`,
+                citationDocumentIds: [],
+              },
+            ],
+            composerMode: "azure_openai",
+            promptVersion: "p@1",
+            modelDeployment: "m",
+          };
+        },
+      },
+    });
+  const edit = (draftId: string, text: string) =>
+    editAnswerDraft({
+      draftId,
+      actor: "user:bob",
+      segments: [
+        { segmentId: "s1", kind: "inference", text, citationDocumentIds: [] },
+      ],
+      draftRepository,
+      now: new Date(Date.now() + 1000).toISOString(),
+    });
+  return {
+    inquiryId,
+    draftRepository,
+    generate,
+    edit,
+    onWriting: (action: () => Promise<unknown>) => {
+      whileWriting = action;
+    },
+  };
+}
+
+test("the AI text, the corrected text and the reason stay after later changes", async () => {
+  const { inquiryId, draftRepository, generate, edit } = await draftSetup();
+  const first = await generate();
+  assert.ok(first.kind === "generated");
+  const { draftId } = first.draft;
+  await edit(draftId, "Bob");
+  await submitAnswerDraft({ draftId, actor: "user:bob", draftRepository });
+  await decideAnswerDraftReview({
+    draftId,
+    actor: "user:carol",
+    decision: "reject",
+    reason: "should_ask",
+    draftRepository,
+  });
+  await edit(draftId, "Bob 2");
+  assert.equal((await draftRepository.getDraft(draftId))?.decisionReason, undefined);
+  await generate();
+
+  const history = await draftRepository.listDraftHistory(inquiryId);
+  assert.deepEqual(
+    history.map(({ kind, draft }) => [
+      kind,
+      draft.segments[0]?.text,
+      draft.decisionReason,
+    ]),
+    [
+      ["generated", "AI 1", undefined],
+      ["decided", "Bob", "should_ask"],
+      ["replaced", "Bob 2", undefined],
+      ["generated", "AI 2", undefined],
+    ],
+  );
+  assert.equal(history[0]?.draft.promptVersion, "p@1");
+  assert.equal(history[0]?.draft.modelDeployment, "m");
+});
+
+test("a change made while the AI writes is not overwritten", async () => {
+  const { inquiryId, draftRepository, generate, edit, onWriting } =
+    await draftSetup();
+  const first = await generate();
+  assert.ok(first.kind === "generated");
+  const { draftId } = first.draft;
+  onWriting(() => edit(draftId, "Bob"));
+  assert.equal((await generate()).kind, "stale");
+  assert.equal(
+    (await draftRepository.getDraft(draftId))?.segments[0]?.text,
+    "Bob",
+  );
+  assert.equal((await draftRepository.listDraftHistory(inquiryId)).length, 1);
+});
+
+test("a reason is kept only with a verdict that asks for a change", async () => {
+  const { draftRepository, generate } = await draftSetup();
+  const first = await generate();
+  assert.ok(first.kind === "generated");
+  const add = (verdict: "good" | "needs_fix") =>
+    addReviewComment({
+      draftId: first.draft.draftId,
+      actor: "user:bob",
+      verdict,
+      reason: "wording",
+      draftRepository,
+    });
+  const good = await add("good");
+  const fix = await add("needs_fix");
+  assert.ok(good.kind === "added" && fix.kind === "added");
+  assert.equal(good.comment.reason, undefined);
+  assert.equal(fix.comment.reason, "wording");
+});

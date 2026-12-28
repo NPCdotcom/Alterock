@@ -130,9 +130,11 @@ export async function sendComment(
     outbox: [...others(), { ...comment, state: 'sending' }],
   })
   try {
-    const { commentId, draftId, actor, body, verdict } = comment
+    const { commentId, draftId, actor, body, verdict, reason } = comment
     const saved = await timeCommit(async () =>
-      must(await api.comment({ commentId, draftId, actor, body, verdict })),
+      must(
+        await api.comment({ commentId, draftId, actor, body, verdict, reason }),
+      ),
     )
     const known = store.get(inquiryId).comments ?? []
     store.commit(inquiryId, {

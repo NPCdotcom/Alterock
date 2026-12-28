@@ -289,6 +289,57 @@ export type {
   UnifiedInquiryComposerConfig,
 } from "./draft/unified-inquiry-composer.js";
 export { createPipelineAwareDraftComposerFromEnv } from "./draft/pipeline-draft-composer.js";
+export {
+  azureOpenAIConfigFromEnv,
+  failureReason,
+  type AzureOpenAIConfig,
+} from "./ai/azure-openai-json.js";
+export { answerDraftRules } from "./draft/answer-draft-prompt.js";
+export {
+  ANSWER_LESSONS,
+  decideLesson,
+  InMemoryLessonRepository,
+  LESSON_SITUATIONS,
+  lessonSetKey,
+  listAdoptedLessons,
+  listLessons,
+  recordLessonTest,
+  trialOf,
+  type AddedLesson,
+  type AnswerLesson,
+  type ComparisonResult,
+  type LessonDecision,
+  type LessonRepository,
+  type LessonState,
+  type LessonStatus,
+  type LessonTest,
+} from "./draft/answer-lessons.js";
+export {
+  addCandidate,
+  exportLessons,
+  LESSON_FILE_FORMAT,
+  LESSON_LIMITS,
+  proposeLessons,
+  type LessonFile,
+  type LessonText,
+} from "./draft/lesson-candidates.js";
+export {
+  findProductData,
+  productDataOf,
+  type ProductData,
+  type ProductDataFinding,
+} from "./draft/lesson-product-data.js";
+export {
+  summarizeOperation,
+  type OperationPattern,
+  type OperationSummary,
+} from "./draft/operation-summary.js";
+export {
+  findProductTools,
+  OFFICIAL_TOOLS,
+  type OfficialTool,
+  type ProductTools,
+} from "./retrieval/official-tools.js";
 export { generateAnswerDraft } from "./draft/generate-answer-draft.js";
 export type { GenerateAnswerDraftResult } from "./draft/generate-answer-draft.js";
 export { editAnswerDraft } from "./draft/edit-answer-draft.js";
@@ -307,10 +358,14 @@ export type { AddReviewCommentResult } from "./draft/add-review-comment.js";
 export type {
   InquiryReviewSummary,
   ReviewCommentRecord,
+  ReviewReason,
   ReviewVerdict,
 } from "./draft/types.js";
 export { InMemoryAnswerDraftRepository } from "./draft/in-memory-draft-repository.js";
+export { REVIEW_REASONS } from "./draft/types.js";
 export type {
+  AnswerDraftHistoryKind,
+  AnswerDraftHistoryRecord,
   AnswerDraftRecord,
   AnswerDraftRepository,
   AnswerDraftSegment,

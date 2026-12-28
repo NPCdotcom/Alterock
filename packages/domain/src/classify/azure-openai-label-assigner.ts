@@ -55,11 +55,16 @@ export class AzureOpenAILabelAssigner implements LabelAssigner {
     return this.promptVersion;
   }
 
-  async assignLabels(input: {
-    inquiry: InquiryRecord;
-  }): Promise<InquiryLabelAssignment[]> {
+  async assignLabels(
+    input: Parameters<LabelAssigner["assignLabels"]>[0],
+  ): Promise<InquiryLabelAssignment[]> {
     try {
-      return await this.#invoke(input.inquiry);
+      const labels = await this.#invoke(input.inquiry);
+      input.onSource?.({
+        promptVersion: this.promptVersion,
+        model: this.config.deployment,
+      });
+      return labels;
     } catch {
       return this.fallback.assignLabels(input);
     }

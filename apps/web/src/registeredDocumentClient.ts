@@ -4,6 +4,16 @@ import {
   request,
   type LabelHome,
 } from './labelMaintenanceClient.ts'
+import type { MessageKey } from './i18n.ts'
+
+/** What to say when an address cannot be registered. */
+export const REFERENCE_REFUSALS = new Map<string, MessageKey>([
+  ['invalid_url', 'regUrlInvalid'],
+  ['host_not_listed', 'regUrlHost'],
+  ['not_product_file', 'regUrlFile'],
+  ['not_allowed', 'regUrlNotAllowed'],
+  ['unreadable', 'regUrlUnreadable'],
+])
 
 export type RegisteredDocument = {
   documentId: string

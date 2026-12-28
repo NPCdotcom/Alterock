@@ -53,6 +53,16 @@ export const AnswerDraftSegmentSchema = z.object({
 
 export type AnswerDraftSegmentDto = z.infer<typeof AnswerDraftSegmentSchema>;
 
+/** The same codes as REVIEW_REASONS in the domain. */
+export const ReviewReasonSchema = z.enum([
+  "unsupported",
+  "off_question",
+  "amount",
+  "should_ask",
+  "wording",
+  "lacking_material",
+]);
+
 export const AnswerDraftViewSchema = z.object({
   draftId: z.string().min(1),
   inquiryId: z.string().min(1),
@@ -65,9 +75,12 @@ export const AnswerDraftViewSchema = z.object({
   updatedBy: z.string(),
   decidedBy: z.string().optional(),
   decisionNote: z.string().optional(),
+  decisionReason: ReviewReasonSchema.optional(),
   composerMode: z.enum(["mock", "azure_openai"]).optional(),
   promptVersion: z.string().optional(),
   modelDeployment: z.string().optional(),
+  /** The lessons the AI wrote it with. */
+  lessonIds: z.array(z.string().min(1)).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -135,6 +148,7 @@ export const DecideAnswerDraftReviewRequestSchema = z.object({
   actor: z.string().min(1),
   decision: z.enum(["approve", "reject"]),
   note: z.string().optional(),
+  reason: ReviewReasonSchema.optional(),
   expectedUpdatedAt: z.string().min(1).optional(),
 });
 
@@ -182,6 +196,7 @@ export const ReviewCommentViewSchema = z.object({
   draftId: z.string().min(1),
   actor: z.string().min(1),
   verdict: z.enum(["good", "needs_fix"]).optional(),
+  reason: ReviewReasonSchema.optional(),
   body: z.string(),
   createdAt: z.string().min(1),
 });
@@ -195,6 +210,7 @@ export const AddReviewCommentRequestSchema = z
     commentId: z.string().uuid().optional(),
     body: z.string().max(4000).default(""),
     verdict: z.enum(["good", "needs_fix"]).optional(),
+    reason: ReviewReasonSchema.optional(),
   })
   .refine((value) => value.body.trim() || value.verdict, {
     message: "body or verdict is required",
@@ -207,6 +223,197 @@ export const ListReviewCommentsResponseSchema = z.object({
 
 export type ListReviewCommentsResponse = z.infer<
   typeof ListReviewCommentsResponseSchema
+>;
+
+export const LessonStatusSchema = z.enum(["adopted", "stopped"]);
+
+const LessonTextSchema = z.object({
+  situation: z.enum(["always", "product", "tool", "both", "vague"]),
+  title: z.string().trim().min(1).max(60),
+  text: z.string().trim().min(1).max(600),
+});
+
+export const AnswerLessonSchema = LessonTextSchema.extend({
+  lessonId: z.string().min(1).max(100),
+});
+
+const LessonPointsSchema = z.object({ before: z.number(), after: z.number() });
+
+export const LessonsResponseSchema = z.object({
+  lessons: z.array(
+    AnswerLessonSchema.extend({
+      status: z.enum(["adopted", "stopped", "candidate"]),
+      decision: z
+        .object({
+          decisionId: z.string().min(1),
+          actor: z.string().min(1),
+          decidedAt: z.string().min(1),
+        })
+        .optional(),
+      /** Absent on lessons that came with the program. */
+      added: z
+        .object({
+          source: z.enum(["operation", "person", "import"]),
+          createdBy: z.string().min(1),
+          createdAt: z.string().min(1),
+          test: z
+            .object({
+              model: z.string().min(1),
+              runs: z.number(),
+              questions: z.number(),
+              points: LessonPointsSchema,
+              testedAt: z.string().min(1),
+              /** False once the other lessons or the model changed. */
+              current: z.boolean(),
+            })
+            .optional(),
+        })
+        .optional(),
+    }),
+  ),
+});
+
+export type LessonsResponse = z.infer<typeof LessonsResponseSchema>;
+
+export const AddLessonRequestSchema = LessonTextSchema;
+
+export const ProductDataFindingSchema = z.object({
+  kind: z.enum(["url", "email", "name", "code", "copied"]),
+  found: z.string(),
+});
+
+/** Answer to asking the AI for candidates, and to a file being taken in. */
+export const AddedLessonsResponseSchema = LessonsResponseSchema.extend({
+  added: z.number().int(),
+  known: z.number().int(),
+  refused: z.array(
+    z.object({
+      title: z.string(),
+      findings: z.array(ProductDataFindingSchema),
+    }),
+  ),
+});
+
+export type AddedLessonsResponse = z.infer<typeof AddedLessonsResponseSchema>;
+
+/** Codes and counts only. strict: anything else is an error, not a leak. */
+export const OperationSummaryResponseSchema = z
+  .object({
+    patterns: z.array(
+      z
+        .object({
+          subject: z.enum(["product", "tool", "both"]),
+          vague: z.boolean(),
+          saidMissing: z.boolean(),
+          hadEvidence: z.boolean(),
+          problem: z.enum([
+            "unsupported",
+            "off_question",
+            "amount",
+            "should_ask",
+            "wording",
+            "rewritten",
+          ]),
+          inquiries: z.number().int(),
+        })
+        .strict(),
+    ),
+    lessons: z.array(
+      z
+        .object({
+          lessonId: z.string().min(1),
+          approved: z.number().int(),
+          rejected: z.number().int(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+export type OperationSummaryResponse = z.infer<
+  typeof OperationSummaryResponseSchema
+>;
+
+/** The part of a result file of packages/evaluation that counts. */
+export const LessonTestRequestSchema = z.object({
+  runs: z.number().int(),
+  complete: z.boolean(),
+  deployment: z.object({ A: z.string(), B: z.string() }),
+  lessons: z.object({
+    A: z.array(AnswerLessonSchema),
+    B: z.array(AnswerLessonSchema),
+  }),
+  comparison: z.object({
+    verdict: z.enum(["better", "no_difference", "worse", "invalid"]),
+    target: z.object({
+      questions: z.number(),
+      points: z.object({ A: z.number(), B: z.number() }),
+    }),
+  }),
+});
+
+export const LessonTrialResponseSchema = z.object({
+  A: z.array(AnswerLessonSchema),
+  B: z.array(AnswerLessonSchema),
+});
+
+export const LessonFileSchema = z.object({
+  format: z.literal("alterock-lessons@1"),
+  lessons: z
+    .array(
+      AnswerLessonSchema.extend({
+        test: z.object({
+          model: z.string(),
+          runs: z.number(),
+          questions: z.number(),
+          points: LessonPointsSchema,
+        }),
+      }),
+    )
+    .max(50),
+});
+
+export const DecideLessonRequestSchema = z.object({
+  status: LessonStatusSchema,
+  /** The decision on screen, so that two people do not undo each other. */
+  previousDecisionId: z.string().min(1).optional(),
+});
+
+export const ProductToolsResponseSchema = z.object({
+  search: z.enum(["read", "not_allowed", "unreadable"]),
+  tools: z.array(
+    z.object({
+      toolId: z.string().min(1),
+      name: z.string().min(1),
+      foundIn: z.string().optional(),
+      pages: z.array(
+        z.object({
+          title: z.string().min(1),
+          url: z.string().url(),
+          registered: z.boolean(),
+        }),
+      ),
+    }),
+  ),
+});
+
+export type ProductToolsResponse = z.infer<typeof ProductToolsResponseSchema>;
+
+export const ListDraftHistoryResponseSchema = z.object({
+  inquiryId: z.string().min(1),
+  records: z.array(
+    z.object({
+      recordId: z.string().min(1),
+      kind: z.enum(["generated", "replaced", "decided", "reopened"]),
+      actor: z.string().min(1),
+      recordedAt: z.string().min(1),
+      draft: AnswerDraftViewSchema,
+    }),
+  ),
+});
+
+export type ListDraftHistoryResponse = z.infer<
+  typeof ListDraftHistoryResponseSchema
 >;
 
 export const AnswerReflectionViewSchema = z.object({

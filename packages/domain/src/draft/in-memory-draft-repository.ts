@@ -1,4 +1,5 @@
 import type {
+  AnswerDraftHistoryRecord,
   AnswerDraftRecord,
   AnswerDraftRepository,
   InquiryReviewSummary,
@@ -8,6 +9,7 @@ import type {
 export class InMemoryAnswerDraftRepository implements AnswerDraftRepository {
   readonly drafts = new Map<string, AnswerDraftRecord>();
   readonly latestByInquiry = new Map<string, string>();
+  readonly history: AnswerDraftHistoryRecord[] = [];
   readonly comments = new Map<string, ReviewCommentRecord>();
 
   async getDraft(draftId: string): Promise<AnswerDraftRecord | null> {
@@ -25,7 +27,11 @@ export class InMemoryAnswerDraftRepository implements AnswerDraftRepository {
     return this.getDraft(id);
   }
 
-  async createDraft(draft: AnswerDraftRecord): Promise<AnswerDraftRecord> {
+  async createDraft(
+    draft: AnswerDraftRecord,
+    history: AnswerDraftHistoryRecord[] = [],
+  ): Promise<AnswerDraftRecord> {
+    this.history.push(...structuredClone(history));
     const stored = this.#clone(draft);
     this.drafts.set(stored.draftId, stored);
     this.latestByInquiry.set(stored.inquiryId, stored.draftId);
@@ -34,7 +40,10 @@ export class InMemoryAnswerDraftRepository implements AnswerDraftRepository {
 
   async saveDraft(
     draft: AnswerDraftRecord,
-    options?: { expectedUpdatedAt?: string },
+    options?: {
+      expectedUpdatedAt?: string;
+      history?: AnswerDraftHistoryRecord[];
+    },
   ): Promise<AnswerDraftRecord | null> {
     const current = this.drafts.get(draft.draftId);
     if (
@@ -44,10 +53,19 @@ export class InMemoryAnswerDraftRepository implements AnswerDraftRepository {
     ) {
       return null;
     }
+    this.history.push(...structuredClone(options?.history ?? []));
     const stored = this.#clone(draft);
     this.drafts.set(stored.draftId, stored);
     this.latestByInquiry.set(stored.inquiryId, stored.draftId);
     return this.#clone(stored);
+  }
+
+  async listDraftHistory(
+    inquiryId: string,
+  ): Promise<AnswerDraftHistoryRecord[]> {
+    return structuredClone(
+      this.history.filter((record) => record.draft.inquiryId === inquiryId),
+    );
   }
 
   async addReviewComment(
@@ -65,6 +83,14 @@ export class InMemoryAnswerDraftRepository implements AnswerDraftRepository {
       .filter((comment) => comment.inquiryId === inquiryId)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .map((comment) => ({ ...comment }));
+  }
+
+  async listAllHistory(): Promise<AnswerDraftHistoryRecord[]> {
+    return structuredClone(this.history);
+  }
+
+  async listAllReviewComments(): Promise<ReviewCommentRecord[]> {
+    return structuredClone([...this.comments.values()]);
   }
 
   async listReviewSummaries(

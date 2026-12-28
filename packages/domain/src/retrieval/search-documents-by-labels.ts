@@ -16,6 +16,7 @@ import type {
 /** What may be read of a product now, or null. */
 export type SourceOf = (home: KnowledgeHomeKey) => Promise<ProductSource | null>;
 
+const COMPANY_HOME = "_company";
 const DEFAULT_LIMIT = 20;
 const EVIDENCE_MAX_CHARS = 1200;
 /** A page is used only when it was picked for the inquiry, so it may be longer. */
@@ -61,6 +62,33 @@ export function resolveDocumentShareVisibility(input: {
   };
 }
 
+/**
+ * Pages of official sites registered for the whole company. Any product may use
+ * them, because they are public and say nothing about another product. Nothing
+ * else of the company home is shared.
+ */
+async function listCompanyPages(
+  input: {
+    repository: KnowledgeDocumentRepository;
+    generationRepository: KnowledgeGenerationRepository;
+  },
+  tenantId: string,
+): Promise<KnowledgeDocumentRecord[]> {
+  const home = { tenantId, homeId: COMPANY_HOME };
+  const generation = await input.generationRepository.getActiveGeneration(
+    home,
+    "label_index",
+  );
+  if (!generation) return [];
+  const documents = await input.repository.listVisibleDocuments({
+    ...home,
+    generationId: generation.generationId,
+  });
+  return documents.filter(
+    ({ source, labelKeys }) => source.type === "web" && labelKeys.length === 0,
+  );
+}
+
 export async function searchDocumentsByLabels(input: {
   tenantId: string;
   labelKeys: string[];
@@ -91,7 +119,7 @@ export async function searchDocumentsByLabels(input: {
   const homeId = input.homeId?.trim() || undefined;
   const home = {
     tenantId: input.tenantId.trim(),
-    homeId: homeId ?? "_company",
+    homeId: homeId ?? COMPANY_HOME,
   };
   const requestedGenerationId = input.generationId?.trim();
   const [canonicalKey, generation] = await Promise.all([
@@ -125,11 +153,21 @@ export async function searchDocumentsByLabels(input: {
     limit,
   };
 
-  const candidates = await input.repository.listVisibleDocuments({
-    tenantId: criteria.tenantId,
-    homeId: criteria.homeId,
-    generationId,
-  });
+  const [ownDocuments, companyPages] = await Promise.all([
+    input.repository.listVisibleDocuments({
+      tenantId: criteria.tenantId,
+      homeId: criteria.homeId,
+      generationId,
+    }),
+    input.includeReferences && home.homeId !== COMPANY_HOME
+      ? listCompanyPages(input, home.tenantId)
+      : [],
+  ]);
+  const own = new Set(ownDocuments.map((document) => document.source.url));
+  const candidates = [
+    ...ownDocuments,
+    ...companyPages.filter((page) => !own.has(page.source.url)),
+  ];
 
   // Asked on every search: a copy is no evidence once the permission ended.
   const source = candidates.some((document) => document.source.type === "github")

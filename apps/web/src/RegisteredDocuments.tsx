@@ -1,24 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Field } from './Field.tsx'
-import { t, type MessageKey } from './i18n.ts'
+import { t } from './i18n.ts'
 import type { LabelHome } from './labelMaintenanceClient.ts'
 import { useLocale } from './LocaleContext.tsx'
 import {
   deleteRegisteredDocument,
   fetchRegisteredDocuments,
+  REFERENCE_REFUSALS,
   registerReference,
   type RegisteredDocument,
 } from './registeredDocumentClient.ts'
 import { safeHttpUrl } from './reviewWorkspaceModel.ts'
 import { sourceTypeName } from './sourceName.ts'
-
-const REFUSALS = new Map<string, MessageKey>([
-  ['invalid_url', 'regUrlInvalid'],
-  ['host_not_listed', 'regUrlHost'],
-  ['not_product_file', 'regUrlFile'],
-  ['not_allowed', 'regUrlNotAllowed'],
-  ['unreadable', 'regUrlUnreadable'],
-])
 
 /** Documents that are evidence for answers but were not drafted per label. */
 export function RegisteredDocuments({
@@ -52,7 +45,7 @@ export function RegisteredDocuments({
       setDocuments(result.body.documents)
       setMessage(t(locale, 'regUrlDone'))
     } else {
-      const refusal = REFUSALS.get(result.message)
+      const refusal = REFERENCE_REFUSALS.get(result.message)
       setMessage(refusal ? t(locale, refusal) : result.message)
     }
     setBusy(false)

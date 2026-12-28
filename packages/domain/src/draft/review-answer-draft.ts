@@ -5,7 +5,12 @@ import type { KnowledgeGenerationRepository } from "../knowledge/types.js";
 import type { AnswerReflectionRepository } from "../reflection/types.js";
 import { knowledgeDocumentNaturalKey } from "../retrieval/index-knowledge-document.js";
 import type { KnowledgeDocumentRepository } from "../retrieval/types.js";
-import type { AnswerDraftRecord, AnswerDraftRepository } from "./types.js";
+import { draftHistoryRecord } from "./draft-history.js";
+import type {
+  AnswerDraftRecord,
+  AnswerDraftRepository,
+  ReviewReason,
+} from "./types.js";
 
 export type ReviewAnswerDraftResult =
   | { kind: "submitted" | "approved" | "rejected"; draft: AnswerDraftRecord }
@@ -50,6 +55,7 @@ export async function submitAnswerDraft(input: {
       updatedAt: now,
       decidedBy: undefined,
       decisionNote: undefined,
+      decisionReason: undefined,
     },
     { expectedUpdatedAt: current.updatedAt },
   );
@@ -64,6 +70,8 @@ export async function decideAnswerDraftReview(input: {
   actor: string;
   decision: "approve" | "reject";
   note?: string;
+  /** Used only when declining. */
+  reason?: ReviewReason;
   /** updatedAt of the version the reviewer was looking at. */
   expectedUpdatedAt?: string;
   draftRepository: AnswerDraftRepository;
@@ -98,17 +106,19 @@ export async function decideAnswerDraftReview(input: {
 
   const now = input.now ?? new Date().toISOString();
   const nextStatus = input.decision === "approve" ? "approved" : "rejected";
-  const saved = await input.draftRepository.saveDraft(
-    {
-      ...current,
-      status: nextStatus,
-      updatedBy: input.actor.trim(),
-      decidedBy: input.actor.trim(),
-      decisionNote: input.note?.trim() || undefined,
-      updatedAt: now,
-    },
-    { expectedUpdatedAt: current.updatedAt },
-  );
+  const decided: AnswerDraftRecord = {
+    ...current,
+    status: nextStatus,
+    updatedBy: input.actor.trim(),
+    decidedBy: input.actor.trim(),
+    decisionNote: input.note?.trim() || undefined,
+    decisionReason: input.decision === "reject" ? input.reason : undefined,
+    updatedAt: now,
+  };
+  const saved = await input.draftRepository.saveDraft(decided, {
+    expectedUpdatedAt: current.updatedAt,
+    history: [draftHistoryRecord("decided", decided, input.actor.trim(), now)],
+  });
   if (!saved) {
     return { kind: "stale", draftId: input.draftId };
   }
@@ -211,8 +221,12 @@ export async function reopenAnswerDraftReview(input: {
       updatedAt: now,
       decidedBy: undefined,
       decisionNote: undefined,
+      decisionReason: undefined,
     },
-    { expectedUpdatedAt: current.updatedAt },
+    {
+      expectedUpdatedAt: current.updatedAt,
+      history: [draftHistoryRecord("reopened", current, actor, now)],
+    },
   );
   if (!saved) {
     return { kind: "stale", draftId };
@@ -222,6 +236,9 @@ export async function reopenAnswerDraftReview(input: {
   if (await input.reflectionRepository.getLatestForDraft(draftId)) {
     await input.draftRepository.saveDraft(current, {
       expectedUpdatedAt: saved.updatedAt,
+      history: [
+        draftHistoryRecord("decided", current, current.decidedBy, now),
+      ],
     });
     return { kind: "already_reflected", draftId };
   }

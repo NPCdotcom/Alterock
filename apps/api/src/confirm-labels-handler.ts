@@ -91,6 +91,7 @@ export async function handleReclassifyInquiry(
     repository: deps.repository,
     draftRepository: deps.drafts,
     assigner: deps.assigner,
+    auditRepository: deps.audits,
     now: deps.now,
   });
   if (result.kind === "not_found") {

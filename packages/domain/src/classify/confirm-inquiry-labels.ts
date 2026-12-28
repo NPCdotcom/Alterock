@@ -1,5 +1,6 @@
 import { emitAudit } from "../audit/emit-audit.js";
 import type { AuditRepository } from "../audit/types.js";
+import { labelKeysOf } from "./record-proposed-labels.js";
 import type {
   InquiryLabelAssignment,
   InquiryRecord,
@@ -58,6 +59,12 @@ export async function confirmInquiryLabels(input: {
     return { kind: "not_proposed", inquiry: result.inquiry };
   }
 
+  const proposed = labelKeysOf(result.proposed);
+  const confirmed = labelKeysOf(result.inquiry.labels);
+  // The screen always sends labels, so sending them is not a change in itself.
+  const revised =
+    proposed.length !== confirmed.length ||
+    proposed.some((key) => !confirmed.includes(key));
   const correlationId = input.correlationId ?? `confirm:${input.inquiryId}`;
   await emitAudit({
     auditRepository: input.auditRepository,
@@ -72,13 +79,13 @@ export async function confirmInquiryLabels(input: {
     productIds: result.inquiry.productIds,
     fromState: "labels_proposed",
     toState: "labels_confirmed",
-    detail: { revised: input.labels !== undefined },
+    detail: { revised, proposed, confirmed },
     now,
   });
 
   return {
     kind: "confirmed",
     inquiry: result.inquiry,
-    revised: input.labels !== undefined,
+    revised,
   };
 }

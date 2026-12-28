@@ -1,13 +1,20 @@
 import type { Pool, PoolClient } from "pg";
 import {
+  ANSWER_DRAFT_HISTORY_SCHEMA_SQL,
   ANSWER_DRAFT_SCHEMA_SQL,
+  ANSWER_LESSON_DECISIONS_SCHEMA_SQL,
+  ANSWER_LESSONS_SCHEMA_SQL,
   REVIEW_COMMENT_SCHEMA_SQL,
 } from "./answer-draft-schema.js";
 
 export type AnswerDraftMigrationId =
   | "2026-12-10-ensure-answer-drafts-table"
   | "2026-12-12-answer-draft-composer-provenance"
-  | "2026-12-25-answer-review-comments";
+  | "2026-12-25-answer-review-comments"
+  | "2026-12-28-answer-draft-history"
+  | "2026-12-28-review-reasons"
+  | "2026-12-28-answer-lessons"
+  | "2026-12-28-added-lessons";
 
 export type AnswerDraftMigration = {
   id: AnswerDraftMigrationId;
@@ -95,6 +102,21 @@ async function ensureComposerProvenanceColumns(
   }
 }
 
+async function ensureReviewReasonColumns(
+  client: Pool | PoolClient,
+): Promise<void> {
+  if (!(await listColumns(client, "answer_drafts")).has("decision_reason")) {
+    await client.query(
+      `ALTER TABLE answer_drafts ADD COLUMN IF NOT EXISTS decision_reason TEXT`,
+    );
+  }
+  if (!(await listColumns(client, "answer_review_comments")).has("reason")) {
+    await client.query(
+      `ALTER TABLE answer_review_comments ADD COLUMN IF NOT EXISTS reason TEXT`,
+    );
+  }
+}
+
 export const ANSWER_DRAFT_MIGRATIONS: AnswerDraftMigration[] = [
   {
     id: "2026-12-10-ensure-answer-drafts-table",
@@ -108,6 +130,39 @@ export const ANSWER_DRAFT_MIGRATIONS: AnswerDraftMigration[] = [
     id: "2026-12-25-answer-review-comments",
     up: (client) =>
       ensureTable(client, "answer_review_comments", REVIEW_COMMENT_SCHEMA_SQL),
+  },
+  {
+    id: "2026-12-28-answer-draft-history",
+    up: (client) =>
+      ensureTable(
+        client,
+        "answer_draft_history",
+        ANSWER_DRAFT_HISTORY_SCHEMA_SQL,
+      ),
+  },
+  {
+    id: "2026-12-28-review-reasons",
+    up: ensureReviewReasonColumns,
+  },
+  {
+    id: "2026-12-28-added-lessons",
+    up: (client) =>
+      ensureTable(client, "answer_lessons", ANSWER_LESSONS_SCHEMA_SQL),
+  },
+  {
+    id: "2026-12-28-answer-lessons",
+    up: async (client) => {
+      await ensureTable(
+        client,
+        "answer_lesson_decisions",
+        ANSWER_LESSON_DECISIONS_SCHEMA_SQL,
+      );
+      if (!(await listColumns(client, "answer_drafts")).has("lesson_ids")) {
+        await client.query(
+          `ALTER TABLE answer_drafts ADD COLUMN IF NOT EXISTS lesson_ids JSONB`,
+        );
+      }
+    },
   },
 ];
 

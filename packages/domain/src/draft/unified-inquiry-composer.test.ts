@@ -156,3 +156,55 @@ test("unified composer cites by ref and drops refs that were not shown", async (
     ],
   );
 });
+
+function composerAnswering(
+  repository: InMemoryTaxonomyRepository,
+  answer: () => Response,
+) {
+  return new AzureOpenAIUnifiedInquiryComposer({
+    repository,
+    endpoint: "https://example.openai.azure.com",
+    apiKey: "key",
+    deployment: "gpt-4o-mini",
+    assigner: new CatalogLabelAssigner(repository),
+    composer: new MockAnswerDraftComposer(),
+    fetchImpl: async () => answer(),
+  });
+}
+
+const reply = (content: string, finish_reason = "stop") =>
+  Response.json({ choices: [{ finish_reason, message: { content } }] });
+
+test("a reply is kept when no label of the product fits", async () => {
+  const composer = composerAnswering(await seed(), () =>
+    reply(
+      JSON.stringify({
+        labels: [],
+        segments: [{ kind: "inference", text: "ブランチを作ります。", citations: [] }],
+      }),
+    ),
+  );
+  const result = await composer.compose({ inquiry, hits: [] });
+  assert.equal(result.pipeline, "unified");
+  assert.deepEqual(result.labels, []);
+  assert.equal(result.draft.segments[0]?.text, "ブランチを作ります。");
+});
+
+test("the log says why drafting failed, without the text of the reply", async (t) => {
+  const warn = t.mock.method(console, "warn", () => undefined);
+  const repository = await seed();
+  const reasonFor = async (answer: () => Response) => {
+    await composerAnswering(repository, answer).compose({ inquiry, hits: [] });
+    return (warn.mock.calls.at(-1)?.arguments[1] as { reason: string }).reason;
+  };
+  assert.equal(
+    await reasonFor(() => reply('{"segments": SECRET }')),
+    "the reply is not valid JSON",
+  );
+  assert.equal(await reasonFor(() => reply("{", "length")), "azure openai answer was cut off");
+  assert.equal(
+    await reasonFor(() => new Response("SECRET", { status: 429 })),
+    "azure openai http 429",
+  );
+  assert.ok(!JSON.stringify(warn.mock.calls.map((c) => c.arguments)).includes("SECRET"));
+});

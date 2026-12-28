@@ -8,6 +8,7 @@ import {
   GenerateAnswerDraftRequestSchema,
   GenerateAnswerDraftResponseSchema,
   IndexKnowledgeDocumentResponseSchema,
+  ListDraftHistoryResponseSchema,
   ListReviewCommentsResponseSchema,
   ReopenAnswerDraftRequestSchema,
   ReopenAnswerDraftResponseSchema,
@@ -19,6 +20,7 @@ import {
   type EditAnswerDraftResponse,
   type GenerateAnswerDraftResponse,
   type IndexKnowledgeDocumentResponse,
+  type ListDraftHistoryResponse,
   type ListReviewCommentsResponse,
   type ReopenAnswerDraftResponse,
   type ReviewCommentView,
@@ -53,6 +55,7 @@ export type AnswerDraftHandlerDeps = {
   taxonomy?: TaxonomyRepository;
   sourceOf?: SourceOf;
   composer?: AnswerDraftComposer;
+  lessonsOf?: Parameters<typeof generateAnswerDraft>[0]["lessonsOf"];
   audits?: AuditRepository;
   now?: string;
 };
@@ -122,7 +125,9 @@ function toDraftView(draft: AnswerDraftRecord): AnswerDraftView {
     updatedBy: draft.updatedBy,
     decidedBy: draft.decidedBy,
     decisionNote: draft.decisionNote,
+    decisionReason: draft.decisionReason,
     composerMode: draft.composerMode,
+    lessonIds: draft.lessonIds,
     promptVersion: draft.promptVersion,
     modelDeployment: draft.modelDeployment,
     createdAt: draft.createdAt,
@@ -189,6 +194,7 @@ export async function handleGenerateAnswerDraft(
     documentRepository: deps.documents,
     draftRepository: deps.drafts,
     composer: deps.composer,
+    lessonsOf: deps.lessonsOf,
     now: deps.now,
   });
 
@@ -200,6 +206,9 @@ export async function handleGenerateAnswerDraft(
       "not_confirmed",
       `inquiry labels are not confirmed: ${result.inquiryId}`,
     );
+  }
+  if (result.kind === "stale") {
+    return staleDraft();
   }
   if (result.kind === "rejected") {
     const conflictReasons = [
@@ -362,6 +371,7 @@ export async function handleDecideAnswerDraftReview(
     actor: parsed.data.actor,
     decision: parsed.data.decision,
     note: parsed.data.note,
+    reason: parsed.data.reason,
     expectedUpdatedAt: parsed.data.expectedUpdatedAt,
     draftRepository: deps.drafts,
     inquiryRepository: deps.inquiries,
@@ -482,6 +492,30 @@ export async function handleListReviewComments(
     body: ListReviewCommentsResponseSchema.parse({
       inquiryId,
       comments: await deps.drafts.listReviewComments(inquiryId),
+    }),
+  };
+}
+
+/** What the AI wrote and what people decided, oldest first. */
+export async function handleListDraftHistory(
+  inquiryId: string,
+  deps: Pick<AnswerDraftHandlerDeps, "drafts">,
+): Promise<
+  | { status: 200; body: ListDraftHistoryResponse }
+  | { status: 400; body: ErrorBody }
+> {
+  if (!inquiryId?.trim()) {
+    return invalidInput("inquiryId is required");
+  }
+  const records = await deps.drafts.listDraftHistory(inquiryId);
+  return {
+    status: 200,
+    body: ListDraftHistoryResponseSchema.parse({
+      inquiryId,
+      records: records.map((record) => ({
+        ...record,
+        draft: toDraftView(record.draft),
+      })),
     }),
   };
 }

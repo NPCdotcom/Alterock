@@ -102,3 +102,11 @@ test("hosts come from the setting, with a default", () => {
   assert.ok(referenceHostsFromEnv({}).includes("docs.github.com"));
   assert.equal(pageText("<p>no body</p>").text, "");
 });
+
+test("the text starts at the heading, not at the buttons above it", () => {
+  assert.equal(
+    pageText("<main><button>Print</button><p>Sign in</p><h1>Queues</h1><p>Body</p></main>").text,
+    "Queues\nBody",
+  );
+  assert.equal(pageText("<main><p>No heading</p></main>").text, "No heading");
+});

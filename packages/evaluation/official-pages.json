@@ -1,0 +1,22 @@
+[
+  {
+    "title": "プルリクエストの流れ",
+    "url": "https://docs.github.com/ja/get-started/using-github/hello-world",
+    "body": "変更は main とは別のブランチで行う。ブランチを作り、ファイルを変えてコミットし、GitHub に送る。リポジトリの「Pull requests」で新しいプルリクエストを作り、内容を書いて確認を頼む。確認が済んだらマージする。"
+  },
+  {
+    "title": "GitHub Actions のシークレット",
+    "url": "https://docs.github.com/ja/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets",
+    "body": "鍵などの秘密の値は、リポジトリの Settings にある「Secrets and variables」の「Actions」で登録する。ワークフローからは secrets.名前 で読む。値はワークフローのファイルに直接書かない。"
+  },
+  {
+    "title": "Azure Functions のタイマートリガー",
+    "url": "https://learn.microsoft.com/ja-jp/azure/azure-functions/functions-bindings-timer",
+    "body": "決まった時刻に関数を動かすには、タイマートリガーを使う。時刻は6つの項目からなる NCRONTAB 式で書き、先頭は秒。既定の時刻は UTC なので、日本時間の朝7時は前日の22時にあたる。"
+  },
+  {
+    "title": "React の StrictMode",
+    "url": "https://ja.react.dev/reference/react/StrictMode",
+    "body": "StrictMode で囲んだ部品は、開発中だけ、エフェクトが1回余分に実行される。後片付けの書き忘れを見つけるためで、本番では起きない。エフェクトから後片付けの関数を返し、前の処理を取り消す。"
+  }
+]

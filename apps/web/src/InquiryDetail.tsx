@@ -6,6 +6,7 @@ import {
 import { postReflectAnswerDraft } from './answerReflectionClient.ts'
 import { AnswerSegment } from './AnswerSegment.tsx'
 import { DecisionBar } from './DecisionBar.tsx'
+import { DraftHistory } from './DraftHistory.tsx'
 import { EvidencePanel } from './EvidencePanel.tsx'
 import { Icon } from './Icon.tsx'
 import { t } from './i18n.ts'
@@ -25,6 +26,7 @@ import {
   type OperationsInquiryRow,
 } from './operationsDashboardClient.ts'
 import { postReopenAnswerDraft } from './reviewCommentClient.ts'
+import { reasonLabel } from './reviewReason.ts'
 import { ReviewComments } from './ReviewComments.tsx'
 import {
   draftIsEditable,
@@ -396,10 +398,17 @@ export function InquiryDetail({
                     />
                   ))}
                 </div>
-                {draft.status === 'rejected' && draft.decisionNote ? (
+                {draft.status === 'rejected' &&
+                (draft.decisionNote || draft.decisionReason) ? (
                   <p className="decision-note">
                     <b>{t(locale, 'decidedNote')}</b>
-                    {draft.decisionNote}
+                    {[
+                      draft.decisionReason &&
+                        t(locale, reasonLabel(draft.decisionReason)),
+                      draft.decisionNote,
+                    ]
+                      .filter(Boolean)
+                      .join('：')}
                   </p>
                 ) : null}
                 {editable ? (
@@ -431,6 +440,14 @@ export function InquiryDetail({
               </div>
             )}
           </div>
+
+          {draft && job !== 'generate' ? (
+            <DraftHistory
+              inquiryId={inquiryId}
+              version={`${draft.status} ${draft.updatedAt}`}
+              locale={locale}
+            />
+          ) : null}
 
           <ReviewComments
             comments={comments}
@@ -492,7 +509,7 @@ export function InquiryDetail({
               return ok(t(locale, 'answerSubmitted'))
             })
           }}
-          onDecide={(decision, note) => {
+          onDecide={(decision, note, reason) => {
             void decideNow(async () => {
               const latest = await savedDraft()
               const result = must(
@@ -502,6 +519,7 @@ export function InquiryDetail({
                     actor,
                     decision,
                     note,
+                    reason,
                     expectedUpdatedAt: latest.updatedAt,
                   }),
                 ),

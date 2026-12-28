@@ -43,6 +43,7 @@ export async function handleReclassifyQueueMessage(
     repository: resolvedDeps.repository,
     draftRepository: resolvedDeps.drafts,
     assigner: resolvedDeps.assigner,
+    auditRepository: resolvedDeps.audits,
     now: resolvedDeps.now,
   });
 
