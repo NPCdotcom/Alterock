@@ -381,7 +381,7 @@ test("AC4 failure keeps approved draft and retry can succeed", async () => {
   assert.equal(retried.reflection.attemptCount, 2);
 });
 
-test("AC5 reflection body includes fact inference missing sections", async () => {
+test("AC5 reflection body is the approved text, without headings or ids", async () => {
   const inquiries = new InMemoryIntakeRepository();
   const drafts = new InMemoryAnswerDraftRepository();
   const reflections = new InMemoryAnswerReflectionRepository();
@@ -405,7 +405,8 @@ test("AC5 reflection body includes fact inference missing sections", async () =>
   if (result.kind !== "reflected") {
     return;
   }
-  assert.match(result.reflection.body, /## fact/);
-  assert.match(result.reflection.body, /## inference/);
-  assert.match(result.reflection.body, /## missing/);
+  assert.equal(
+    result.reflection.body,
+    seeded.draft.segments.map((segment) => segment.text).join("\n\n"),
+  );
 });

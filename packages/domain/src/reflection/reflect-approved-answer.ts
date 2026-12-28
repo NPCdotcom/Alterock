@@ -88,7 +88,7 @@ export async function reflectApprovedAnswer(input: {
   }
 
   const now = input.now ?? new Date().toISOString();
-  const body = composeReflectionBody({ draft, inquiry });
+  const body = composeReflectionBody(draft);
   const actor = input.actor.trim();
   const base: AnswerReflectionRecord = existing
     ? {

@@ -92,3 +92,38 @@ test("an unusable reading falls back to all evidence", async () => {
   assert.equal(inputs[0]!.need, undefined);
   assert.equal(result.promptVersion, "p@1+read:failed");
 });
+
+test("the reply ends with the addresses of the pages it cites, once", async () => {
+  const page = (id: string) => {
+    const hit = draftHit(id, 0);
+    hit.matchedLabels = [];
+    hit.document.title = id;
+    hit.document.source = { type: "web", url: `https://docs.github.com/${id}` };
+    return hit;
+  };
+  const segment = (text: string, citationDocumentIds: string[] = []) => ({
+    segmentId: text,
+    kind: "fact" as const,
+    text,
+    citationDocumentIds,
+  });
+  const compose = (cited: string[]) =>
+    withInquiryReading(
+      {
+        mode: "azure_openai",
+        compose: async () => ({
+          segments: [segment("回答", cited), segment("参考\n・古い一覧", ["other"])],
+          composerMode: "azure_openai",
+        }),
+      },
+      reader({ need: "n", subject: "tool", evidence: ["E1", "E2", "E3"] }),
+    ).compose({ inquiry, hits: [draftHit("login", 1), page("clone"), page("other")] });
+  assert.deepEqual(
+    (await compose(["login", "clone"])).segments.map(({ text }) => text),
+    ["回答", "参考\n・clone\nhttps://docs.github.com/clone"],
+  );
+  assert.deepEqual(
+    (await compose(["login"])).segments.map(({ text }) => text),
+    ["回答"],
+  );
+});
