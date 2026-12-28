@@ -148,7 +148,7 @@ export function withInquiryReading(
       );
       return {
         ...result,
-        segments: withPageList(result.segments, understood?.hits ?? []),
+        segments: withPageList(result.segments, input.hits),
         promptVersion: `${result.promptVersion ?? "unknown"}+read:${understood ? understood.subject : "failed"}`,
       };
     },
@@ -158,8 +158,10 @@ export function withInquiryReading(
 const PAGE_LIST_TITLE = "参考";
 
 /**
- * Ends the reply with the addresses of the pages it cites. The model often
- * only names them. A list copied from the previous reply is replaced.
+ * Ends the reply with the addresses of the pages it cites or names. The model
+ * often names a page without citing it. Product files count only when cited: a
+ * name such as README.md may mean any project's. A list copied from the
+ * previous reply is replaced.
  */
 function withPageList(
   segments: AnswerDraftSegment[],
@@ -173,7 +175,9 @@ function withPageList(
     (hit) =>
       isReferenceHit(hit) &&
       hit.document.source.url &&
-      cited.has(hit.document.documentId),
+      (cited.has(hit.document.documentId) ||
+        (hit.document.source.type === "web" &&
+          reply.some(({ text }) => text.includes(hit.document.title)))),
   );
   return pages.length === 0
     ? reply
