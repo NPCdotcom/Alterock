@@ -1,0 +1,604 @@
+{
+  "productId": "tsumugi-keihi",
+  "documents": [
+    {
+      "id": "taxi",
+      "type": "manual",
+      "title": "タクシー代",
+      "labels": [
+        "apply"
+      ],
+      "body": "タクシーは、終電の後か、大きな荷物があるときだけ申請できる。用途に理由を書く。"
+    },
+    {
+      "id": "hotel",
+      "type": "manual",
+      "title": "宿泊費の上限",
+      "labels": [
+        "apply"
+      ],
+      "body": "1泊の上限は、東京と大阪が12,000円、ほかは10,000円。超えた分は自己負担になる。朝食代は含めてよい。"
+    },
+    {
+      "id": "daily",
+      "type": "manual",
+      "title": "出張の日当",
+      "labels": [
+        "apply"
+      ],
+      "body": "日帰りは1,000円、泊まりは1日2,000円。「日当」を選ぶと金額が入る。領収書は要らない。"
+    },
+    {
+      "id": "dining",
+      "type": "manual",
+      "title": "接待の飲食代",
+      "labels": [
+        "apply"
+      ],
+      "body": "相手の会社名と、参加した全員の名前を書く。1人5,000円を超えるときは、先に部長の承認を取る。"
+    },
+    {
+      "id": "books",
+      "type": "manual",
+      "title": "書籍の購入",
+      "labels": [
+        "apply"
+      ],
+      "body": "1冊3,000円までは上長の承認だけで買える。電子書籍もよい。超えるときは先に相談する。"
+    },
+    {
+      "id": "delegate",
+      "type": "manual",
+      "title": "代理での申請",
+      "labels": [
+        "apply"
+      ],
+      "body": "「代理人の設定」で登録した人は、本人の代わりに申請を作れる。提出は本人がする。"
+    },
+    {
+      "id": "absent",
+      "type": "manual",
+      "title": "承認者が休みのとき",
+      "labels": [
+        "apply"
+      ],
+      "body": "上長が3日以上休むときは、代行者に自動で回る。急ぐときは経理に連絡し、承認する人を替えてもらう。"
+    },
+    {
+      "id": "draft",
+      "type": "manual",
+      "title": "下書きの保存",
+      "labels": [
+        "apply"
+      ],
+      "body": "入力中の申請は自動で保存される。90日間触らないと消える。"
+    },
+    {
+      "id": "copy",
+      "type": "manual",
+      "title": "前の申請の複製",
+      "labels": [
+        "apply"
+      ],
+      "body": "過去の申請の「複製」を押すと、同じ内容の下書きができる。日付と領収書は引き継がれない。"
+    },
+    {
+      "id": "project",
+      "type": "manual",
+      "title": "案件番号",
+      "labels": [
+        "apply"
+      ],
+      "body": "客先の仕事で使った費用には案件番号を付ける。番号が分からないときは「未定」を選び、後で経理に伝える。"
+    },
+    {
+      "id": "split",
+      "type": "manual",
+      "title": "費用の按分",
+      "labels": [
+        "apply"
+      ],
+      "body": "2つ以上の部署で負担するときは「按分」を押し、部署ごとの割合を入れる。合計が100%にならないと提出できない。"
+    },
+    {
+      "id": "car",
+      "type": "manual",
+      "title": "自家用車の利用",
+      "labels": [
+        "apply"
+      ],
+      "body": "1kmあたり20円。出発地と到着地を入れると距離が出る。高速代は別の行に入れる。"
+    },
+    {
+      "id": "parking",
+      "type": "manual",
+      "title": "駐車場の料金",
+      "labels": [
+        "apply"
+      ],
+      "body": "客先の近くの駐車場は申請できる。会社の近くの月ぎめ駐車場は対象外。"
+    },
+    {
+      "id": "cancel-fee",
+      "type": "manual",
+      "title": "キャンセル料",
+      "labels": [
+        "apply"
+      ],
+      "body": "仕事の都合で取り消した宿や切符の手数料は申請できる。個人の都合のときは対象外。"
+    },
+    {
+      "id": "gift",
+      "type": "manual",
+      "title": "手土産の購入",
+      "labels": [
+        "apply"
+      ],
+      "body": "1件3,000円まで。渡した相手の会社名を書く。"
+    },
+    {
+      "id": "training",
+      "type": "manual",
+      "title": "研修の受講料",
+      "labels": [
+        "apply"
+      ],
+      "body": "受ける前に上長の許可を取る。終わったら修了証の写しを付ける。"
+    },
+    {
+      "id": "status",
+      "type": "manual",
+      "title": "承認の進み具合",
+      "labels": [
+        "apply"
+      ],
+      "body": "申請の画面の「履歴」で、今だれの承認を待っているかが分かる。"
+    },
+    {
+      "id": "notify",
+      "type": "manual",
+      "title": "通知メール",
+      "labels": [
+        "apply"
+      ],
+      "body": "承認、差し戻し、振り込みのときに届く。「個人設定」で種類ごとに止められる。"
+    },
+    {
+      "id": "remote",
+      "type": "manual",
+      "title": "在宅勤務の手当",
+      "labels": [
+        "apply"
+      ],
+      "body": "月に10日以上在宅で働くと3,000円。毎月自動で付くので、申請は要らない。"
+    },
+    {
+      "id": "advance",
+      "type": "manual",
+      "title": "仮払い",
+      "labels": [
+        "apply"
+      ],
+      "body": "出張の前に現金が要るときは「仮払い申請」を使う。戻ってから14日以内に精算する。"
+    },
+    {
+      "id": "lost",
+      "type": "manual",
+      "title": "領収書をなくしたとき",
+      "labels": [
+        "receipt"
+      ],
+      "body": "「紛失の届け」に店名、金額、理由を書いて付ける。使えるのは年に3回まで。"
+    },
+    {
+      "id": "e-receipt",
+      "type": "manual",
+      "title": "電子の領収書",
+      "labels": [
+        "receipt"
+      ],
+      "body": "メールや Web で受け取ったものは、PDF のまま付ける。紙に印刷して写真を撮らない。"
+    },
+    {
+      "id": "original",
+      "type": "manual",
+      "title": "紙の原本",
+      "labels": [
+        "receipt"
+      ],
+      "body": "付けた後も、原本は半年間手元に置く。監査で求められることがある。"
+    },
+    {
+      "id": "invoice",
+      "type": "manual",
+      "title": "インボイスの番号",
+      "labels": [
+        "receipt"
+      ],
+      "body": "T で始まる13桁の番号がない店の分は「番号なし」を選ぶ。税額が変わるので、必ず選ぶ。"
+    },
+    {
+      "id": "ocr",
+      "type": "manual",
+      "title": "読み取りの間違い",
+      "labels": [
+        "receipt"
+      ],
+      "body": "写真から金額と日付を読み取る。違っていたら手で直せる。影や折り目があると間違えやすい。"
+    },
+    {
+      "id": "account",
+      "type": "manual",
+      "title": "振込先の変更",
+      "labels": [
+        "payment"
+      ],
+      "body": "人事システムで給与口座を変えると、翌月の振り込みから変わる。この画面では変えられない。"
+    },
+    {
+      "id": "card",
+      "type": "manual",
+      "title": "法人カードの明細",
+      "labels": [
+        "payment"
+      ],
+      "body": "使った3日後に明細が自動で入る。用途を選んで提出する。個人への振り込みはない。"
+    },
+    {
+      "id": "payer",
+      "type": "manual",
+      "title": "振り込みの名義",
+      "labels": [
+        "payment"
+      ],
+      "body": "通帳には「ツムギケイリ」と載る。複数の申請は合計して1回で振り込む。"
+    },
+    {
+      "id": "leaving",
+      "type": "manual",
+      "title": "退職する人の精算",
+      "labels": [
+        "payment"
+      ],
+      "body": "最後の出社日までに提出する。最後の給与と一緒に振り込む。"
+    },
+    {
+      "id": "password",
+      "type": "manual",
+      "title": "パスワードを忘れたとき",
+      "labels": [
+        "login"
+      ],
+      "body": "社内ポータルの「再設定」で新しくする。社員証の番号が要る。"
+    },
+    {
+      "id": "code",
+      "type": "manual",
+      "title": "スマートフォンの確認コード",
+      "labels": [
+        "login"
+      ],
+      "body": "機種を替える前に、古い端末で「移行」を押す。古い端末がないときは、情報システム部に頼む。"
+    },
+    {
+      "id": "logout",
+      "type": "manual",
+      "title": "自動のログアウト",
+      "labels": [
+        "login"
+      ],
+      "body": "30分操作しないとログアウトする。入力中の内容は下書きに残る。"
+    },
+    {
+      "id": "browser",
+      "type": "manual",
+      "title": "使えるブラウザ",
+      "labels": [
+        "login"
+      ],
+      "body": "Chrome と Edge の新しい版で使える。Safari では画面が崩れることがある。"
+    }
+  ],
+  "questions": [
+    {
+      "id": "TMS-01",
+      "use": "tune",
+      "kind": "similar",
+      "labels": [
+        "apply"
+      ],
+      "title": "駐車場の料金は申請できますか",
+      "body": "客先へ車で行き、近くの駐車場に止めました。",
+      "right": [
+        "parking"
+      ]
+    },
+    {
+      "id": "TMS-02",
+      "use": "tune",
+      "kind": "similar",
+      "labels": [
+        "apply"
+      ],
+      "title": "2つの部署で負担する費用",
+      "body": "勉強会の会場代を、2つの部署で負担します。割合はどこに入れますか。",
+      "right": [
+        "split"
+      ]
+    },
+    {
+      "id": "TMS-03",
+      "use": "tune",
+      "kind": "similar",
+      "labels": [
+        "login"
+      ],
+      "title": "給与口座を変えました",
+      "body": "経費の振り込みも新しい口座にしたいです。ログインした画面に、変える場所がありません。",
+      "right": [
+        "account"
+      ]
+    },
+    {
+      "id": "TMS-04",
+      "use": "check",
+      "kind": "similar",
+      "labels": [
+        "apply"
+      ],
+      "title": "領収書をなくしました",
+      "body": "昼食代の領収書をなくしました。それでも申請できますか。",
+      "right": [
+        "lost"
+      ]
+    },
+    {
+      "id": "TMS-05",
+      "use": "tune",
+      "kind": "similar",
+      "labels": [
+        "apply"
+      ],
+      "title": "法人カードの明細が出ません",
+      "body": "昨日使った法人カードの明細が、申請の画面にありません。",
+      "right": [
+        "card"
+      ]
+    },
+    {
+      "id": "TMS-06",
+      "use": "check",
+      "kind": "similar",
+      "labels": [
+        "apply"
+      ],
+      "title": "入力中にログアウトしました",
+      "body": "電話をしている間にログアウトしていました。入力中の申請は残っていますか。",
+      "right": [
+        "logout"
+      ]
+    },
+    {
+      "id": "TMS-07",
+      "use": "check",
+      "kind": "reworded",
+      "labels": [
+        "apply"
+      ],
+      "title": "メールが多すぎます",
+      "body": "何かあるたびに届くので、減らしたいです。",
+      "right": [
+        "notify"
+      ]
+    },
+    {
+      "id": "TMS-08",
+      "use": "tune",
+      "kind": "reworded",
+      "labels": [
+        "apply"
+      ],
+      "title": "隣のチームと折半したい",
+      "body": "展示会に共同で出ました。かかったお金を半分ずつにしたいです。",
+      "right": [
+        "split"
+      ]
+    },
+    {
+      "id": "TMS-09",
+      "use": "tune",
+      "kind": "reworded",
+      "labels": [
+        "apply"
+      ],
+      "title": "久しぶりに使ったら入れません",
+      "body": "前に決めた文字の並びを思い出せません。今日中に出したい申請があります。",
+      "right": [
+        "password"
+      ]
+    },
+    {
+      "id": "TMS-10",
+      "use": "tune",
+      "kind": "reworded",
+      "labels": [
+        "apply"
+      ],
+      "title": "会社を辞める前に立て替えた分",
+      "body": "来月いっぱいで辞めます。まだ返してもらっていないお金はどうなりますか。",
+      "right": [
+        "leaving"
+      ]
+    },
+    {
+      "id": "TMS-11",
+      "use": "check",
+      "kind": "reworded",
+      "labels": [
+        "apply"
+      ],
+      "title": "勝手に違う数字が入ります",
+      "body": "レシートを撮って載せたら、実際と違う値段になっていました。",
+      "right": [
+        "ocr"
+      ]
+    },
+    {
+      "id": "TMS-12",
+      "use": "check",
+      "kind": "reworded",
+      "labels": [
+        "apply"
+      ],
+      "title": "携帯を買い替えました",
+      "body": "6桁の数字が出なくなり、先に進めません。出張の分を出したいです。",
+      "right": [
+        "code"
+      ]
+    },
+    {
+      "id": "TMS-13",
+      "use": "tune",
+      "kind": "plain",
+      "labels": [
+        "apply"
+      ],
+      "title": "大阪の宿泊費",
+      "body": "来週、大阪に1泊します。いくらまで出ますか。",
+      "right": [
+        "hotel"
+      ]
+    },
+    {
+      "id": "TMS-14",
+      "use": "tune",
+      "kind": "plain",
+      "labels": [
+        "receipt"
+      ],
+      "title": "メールで来た領収書",
+      "body": "印刷してから写真を撮る必要がありますか。",
+      "right": [
+        "e-receipt"
+      ]
+    },
+    {
+      "id": "TMS-15",
+      "use": "tune",
+      "kind": "plain",
+      "labels": [
+        "login"
+      ],
+      "title": "Safari で画面が崩れます",
+      "body": "ボタンが重なって押せません。",
+      "right": [
+        "browser"
+      ]
+    },
+    {
+      "id": "TMS-16",
+      "use": "check",
+      "kind": "plain",
+      "labels": [
+        "payment"
+      ],
+      "title": "通帳に知らない名前があります",
+      "body": "ツムギケイリという名前で入金がありました。これは経費ですか。",
+      "right": [
+        "payer"
+      ]
+    },
+    {
+      "id": "TMS-17",
+      "use": "tune",
+      "kind": "plain",
+      "labels": [
+        "apply"
+      ],
+      "title": "部長の代わりに入力したい",
+      "body": "部長の出張費を、私が代わりに入れることはできますか。",
+      "right": [
+        "delegate"
+      ]
+    },
+    {
+      "id": "TMS-18",
+      "use": "check",
+      "kind": "plain",
+      "labels": [
+        "receipt"
+      ],
+      "title": "紙の領収書は捨ててよいですか",
+      "body": "画像を付けたので、もう要らないと思っています。",
+      "right": [
+        "original"
+      ]
+    },
+    {
+      "id": "TMS-19",
+      "use": "tune",
+      "kind": "none",
+      "labels": [
+        "apply"
+      ],
+      "title": "英語の画面はありますか",
+      "body": "日本語が読めない同僚にも使ってもらいたいです。",
+      "right": []
+    },
+    {
+      "id": "TMS-20",
+      "use": "tune",
+      "kind": "none",
+      "labels": [
+        "payment"
+      ],
+      "title": "振り込みを週に1回にできますか",
+      "body": "月に1回だと、立て替えの負担が大きいです。",
+      "right": []
+    },
+    {
+      "id": "TMS-21",
+      "use": "tune",
+      "kind": "none",
+      "labels": [
+        "receipt"
+      ],
+      "title": "領収書に印を付けたい",
+      "body": "後で見返す分に、色を付けて分けたいです。",
+      "right": []
+    },
+    {
+      "id": "TMS-22",
+      "use": "check",
+      "kind": "none",
+      "labels": [
+        "login"
+      ],
+      "title": "指紋で入れますか",
+      "body": "毎回番号を打つのが面倒です。",
+      "right": []
+    },
+    {
+      "id": "TMS-23",
+      "use": "check",
+      "kind": "none",
+      "labels": [
+        "apply"
+      ],
+      "title": "結婚祝いは会社から出ますか",
+      "body": "同じ部署の人が結婚します。",
+      "right": []
+    },
+    {
+      "id": "TMS-24",
+      "use": "check",
+      "kind": "none",
+      "labels": [
+        "apply"
+      ],
+      "title": "去年の合計を表で見たい",
+      "body": "部署ごとに、いくら使ったかを集計したいです。",
+      "right": []
+    }
+  ]
+}

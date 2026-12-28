@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "compare": "node --env-file-if-exists=../../.env --import tsx src/cli.ts",
+    "compare-roles": "node --env-file-if-exists=../../.env --import tsx src/roles-cli.ts",
+    "compare-rounds": "node --env-file-if-exists=../../.env --import tsx src/rounds-cli.ts",
+    "compare-search": "node --env-file-if-exists=../../.env --import tsx src/search-cli.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --import tsx --test src/**/*.test.ts",

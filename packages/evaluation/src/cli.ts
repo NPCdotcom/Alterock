@@ -2,9 +2,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { ANSWER_LESSONS } from "@alterock/domain";
+import { ANSWER_LESSONS, azureOpenAIConfigFromEnv } from "@alterock/domain";
 import {
   compare,
+  judgeNoHarm,
   MIN_TARGET_QUESTIONS,
   questionsFor,
   TARGETS,
@@ -18,11 +19,16 @@ import {
 } from "./products.js";
 import { reportOf } from "./report.js";
 import { runComparison, type Side } from "./run.js";
+import { findAsLearned, loadWorlds, vectorCloseness } from "./rounds.js";
+import { loadSearchSets } from "./search.js";
+import { createEmbed, moreByMeaning } from "./vectors.js";
 
 const USAGE = `使い方:
   pnpm compare-prompts --export <ファイル>        今の決まりを書き出す
   pnpm compare-prompts <A> <B> [--runs 3] [--target ${Object.keys(TARGETS).join("|")}] [--only TMG-13,HKB-13]
   pnpm compare-prompts --trial <ファイル>         管理画面で受け取った試験用のファイルで比べる
+  pnpm compare-prompts --vectors                 今の検索と、ベクトルを足した検索で比べる
+  pnpm compare-prompts --learned [--runs 5]      今の検索と、運用から学んだ検索で比べる
 
 A と B は、決まりのファイル（JSON）、または今の決まりを表す current。
 モデルも替えるときは「current@デプロイ名」のように書く。`;
@@ -68,6 +74,8 @@ const { values, positionals } = parseArgs({
     target: { type: "string", default: "all" },
     only: { type: "string" },
     trial: { type: "string" },
+    vectors: { type: "boolean" },
+    learned: { type: "boolean" },
   },
 });
 
@@ -77,8 +85,15 @@ if (values.export) {
   process.exit(0);
 }
 const trial = values.trial && readTrial(values.trial);
-if (trial && positionals.length > 0) fail(USAGE);
-const [nameA, nameB] = trial ? ["今の決まり", "候補を足した決まり"] : positionals;
+const ways = [trial, values.vectors, values.learned].filter(Boolean).length;
+if (ways > 1 || (ways > 0 && positionals.length > 0)) fail(USAGE);
+const [nameA, nameB] = trial
+  ? ["今の決まり", "候補を足した決まり"]
+  : values.vectors
+    ? ["今の検索", "ベクトルを足した検索"]
+    : values.learned
+      ? ["今の検索", "運用から学んだ検索"]
+      : positionals;
 const runs = Number(values.runs);
 if (
   !nameA ||
@@ -95,7 +110,38 @@ const env: NodeJS.ProcessEnv = {
   // What the live API uses.
   INQUIRY_PIPELINE: process.env.INQUIRY_PIPELINE ?? "unified",
 };
-const sides = trial || { A: sideOf(nameA), B: sideOf(nameB) };
+const documentsAdded: number[] = [];
+function embedOrFail() {
+  const config = azureOpenAIConfigFromEnv({
+    ...env,
+    AZURE_OPENAI_DEPLOYMENT: env.AZURE_OPENAI_EMBEDDING_DEPLOYMENT,
+  });
+  if (!config) {
+    return fail(".env に AZURE_OPENAI_EMBEDDING_DEPLOYMENT などの AI の設定を書いてください。");
+  }
+  return createEmbed(config);
+}
+async function sidesOfSearch(): Promise<Record<"A" | "B", Side>> {
+  const lessons = ANSWER_LESSONS;
+  const embed = embedOrFail();
+  if (values.vectors) {
+    return { A: { lessons }, B: { lessons, more: moreByMeaning(embed, documentsAdded) } };
+  }
+  const { find, outcome } = await findAsLearned({
+    worlds: loadWorlds(ownProducts, loadSearchSets(ownProducts)),
+    closeness: vectorCloseness(embed),
+    questions: ownProducts.flatMap(({ questions }) =>
+      questions.map(({ title, body }) => `${title}\n${body}`),
+    ),
+    extra: documentsAdded,
+  });
+  console.log(`学んだもの: 別名 ${outcome.aliases}、結び付き ${outcome.links}`);
+  return { A: { lessons }, B: { lessons, instead: find } };
+}
+const ownProducts = loadProducts();
+const ofSearch = values.vectors || values.learned;
+const sides =
+  trial || (ofSearch ? await sidesOfSearch() : { A: sideOf(nameA), B: sideOf(nameB) });
 if (
   !env.AZURE_OPENAI_ENDPOINT ||
   !env.AZURE_OPENAI_API_KEY ||
@@ -105,7 +151,12 @@ if (
     "AI の設定がありません。.env に AZURE_OPENAI_ENDPOINT、AZURE_OPENAI_API_KEY、AZURE_OPENAI_DEPLOYMENT を書いてください。",
   );
 }
-const products = loadProducts();
+// With 7 documents a product, there is hardly anything unrelated to add.
+const searchSets = ofSearch ? loadSearchSets(ownProducts) : [];
+const products = ownProducts.map((product, index) => ({
+  ...product,
+  documents: [...product.documents, ...(searchSets[index]?.documents ?? [])],
+}));
 for (const [name, side] of Object.entries(sides)) {
   const found = productDataInLessons(side.lessons, products);
   if (found.length > 0) {
@@ -163,6 +214,7 @@ writeFileSync(
       B: nameB,
       runs,
       complete: !only,
+      ...(ofSearch && { search: values.vectors ? "vectors" : "learned", documentsAdded }),
       lessons: { A: sides.A.lessons, B: sides.B.lessons },
       deployment: {
         A: sides.A.deployment ?? env.AZURE_OPENAI_DEPLOYMENT,
@@ -178,6 +230,14 @@ writeFileSync(
     2,
   )}\n`,
 );
+if (documentsAdded.length > 0) {
+  const total = documentsAdded.reduce((sum, value) => sum + value, 0);
+  console.log(`足した資料: 1回答あたり平均${(total / documentsAdded.length).toFixed(1)}件`);
+}
+if (values.learned) {
+  const { passed, detail } = judgeNoHarm(comparison);
+  console.log(`回答を悪くしない: ${passed ? "満たした" : "満たさない"}（${detail}）\n`);
+}
 console.log(`${report}\n\n調整に使える質問の回答: ${file}`);
 // Not process.exit: on Windows it can crash while connections are closing.
 process.exitCode = comparison.verdict === "invalid" ? 1 : 0;

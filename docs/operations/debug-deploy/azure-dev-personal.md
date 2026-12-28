@@ -177,6 +177,7 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
 | Account | `oai-alterock-dev` · japaneast · S0 |
 | Endpoint | `https://oai-alterock-dev.openai.azure.com/` |
 | Deployment name | `gpt-4o-mini`（model **gpt-4.1-mini** 2025-04-14 · GlobalStandard · 旧 gpt-4o-mini 版は deprecating） |
+| Deployment name（ベクトルの試験用） | `text-embedding-3-small`（版 1 · GlobalStandard · 1分に5万トークンまで）。アプリからは使っていない |
 | KV | `AZURE-OPENAI-API-KEY` · `AZURE-OPENAI-ENDPOINT` · `AZURE-OPENAI-DEPLOYMENT` |
 | App settings（デプロイ後） | `ANSWER_DRAFT_COMPOSER=azure_openai` · endpoint/key/deployment を KV ref または app settings 注入 |
 
