@@ -84,15 +84,8 @@ export type {
   PastQaLabelHint,
   PastQaLabelHintsDeps,
 } from "./classify/past-qa-label-hints.js";
-export {
-  processReclassifyInquiry,
-  reclassifyInquiry,
-  resolveReclassifyMessage,
-} from "./classify/reclassify-inquiry.js";
-export type {
-  ReclassifyInquiryQueueMessage,
-  ReclassifyInquiryResult,
-} from "./classify/reclassify-inquiry.js";
+export { reclassifyInquiry } from "./classify/reclassify-inquiry.js";
+export type { ReclassifyInquiryResult } from "./classify/reclassify-inquiry.js";
 export {
   processClassifyInquiry,
   resolveClassifyMessage,
