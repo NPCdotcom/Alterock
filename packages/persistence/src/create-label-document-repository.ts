@@ -7,6 +7,7 @@ import type { Pool } from "pg";
 import { LABEL_DOCUMENT_SCHEMA_SQL } from "./label-document-schema.js";
 import { applyKnowledgeDocumentMigrations } from "./migrate-knowledge-document-schema.js";
 import { PostgresLabelDocumentRepository } from "./postgres-label-document-repository.js";
+import { retryMigration } from "./retry-migration.js";
 import { getSharedPool } from "./shared-pool.js";
 
 export async function createLabelDocumentRepository(input: {
@@ -22,6 +23,6 @@ export async function createLabelDocumentRepository(input: {
   }
   await applyKnowledgeDocumentMigrations(pool);
   // Every statement is "if not exists", so running it again changes nothing.
-  await pool.query(LABEL_DOCUMENT_SCHEMA_SQL);
+  await retryMigration(() => pool.query(LABEL_DOCUMENT_SCHEMA_SQL));
   return new PostgresLabelDocumentRepository(pool);
 }

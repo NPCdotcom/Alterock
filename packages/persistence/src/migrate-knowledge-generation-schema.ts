@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { KNOWLEDGE_GENERATION_SCHEMA_SQL } from "./knowledge-generation-schema.js";
+import { retryMigration } from "./retry-migration.js";
 
 export type KnowledgeGenerationMigrationId =
   "2026-12-10-ensure-knowledge-generations-table";
@@ -71,6 +72,13 @@ export async function applyKnowledgeGenerationMigrations(
   client: Pool | PoolClient,
   now: string = new Date().toISOString(),
 ): Promise<ApplyKnowledgeGenerationMigrationsResult> {
+  return retryMigration(() => applyOnce(client, now));
+}
+
+async function applyOnce(
+  client: Pool | PoolClient,
+  now: string,
+): Promise<ApplyKnowledgeGenerationMigrationsResult> {
   await ensureTable(client, "schema_migrations", SCHEMA_MIGRATIONS_SQL);
   const applied: KnowledgeGenerationMigrationId[] = [];
   const skipped: KnowledgeGenerationMigrationId[] = [];
@@ -85,7 +93,8 @@ export async function applyKnowledgeGenerationMigrations(
     }
     await migration.up(client);
     await client.query(
-      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)`,
+      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)
+       ON CONFLICT (id) DO NOTHING`,
       [migration.id, now],
     );
     applied.push(migration.id);

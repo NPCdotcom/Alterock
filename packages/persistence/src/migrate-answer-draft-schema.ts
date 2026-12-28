@@ -6,6 +6,7 @@ import {
   ANSWER_LESSONS_SCHEMA_SQL,
   REVIEW_COMMENT_SCHEMA_SQL,
 } from "./answer-draft-schema.js";
+import { retryMigration } from "./retry-migration.js";
 
 export type AnswerDraftMigrationId =
   | "2026-12-10-ensure-answer-drafts-table"
@@ -170,6 +171,13 @@ export async function applyAnswerDraftMigrations(
   client: Pool | PoolClient,
   now: string = new Date().toISOString(),
 ): Promise<ApplyAnswerDraftMigrationsResult> {
+  return retryMigration(() => applyOnce(client, now));
+}
+
+async function applyOnce(
+  client: Pool | PoolClient,
+  now: string,
+): Promise<ApplyAnswerDraftMigrationsResult> {
   await ensureTable(client, "schema_migrations", SCHEMA_MIGRATIONS_SQL);
   const applied: AnswerDraftMigrationId[] = [];
   const skipped: AnswerDraftMigrationId[] = [];
@@ -184,7 +192,8 @@ export async function applyAnswerDraftMigrations(
     }
     await migration.up(client);
     await client.query(
-      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)`,
+      `INSERT INTO schema_migrations (id, applied_at) VALUES ($1, $2::timestamptz)
+       ON CONFLICT (id) DO NOTHING`,
       [migration.id, now],
     );
     applied.push(migration.id);
