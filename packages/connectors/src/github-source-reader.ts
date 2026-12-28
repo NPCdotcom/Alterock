@@ -19,6 +19,12 @@ export class GitHubSourceReader implements ProductSourceReader {
         signal: AbortSignal.timeout(30_000),
       },
     );
+    // GitHub answers 404, not 403, for a private repository it will not show.
+    if ([401, 403, 404].includes(response.status)) {
+      throw new Error(
+        `github source http ${response.status}: not found, or GITHUB_READ_TOKEN may not read it`,
+      );
+    }
     if (!response.ok) {
       throw new Error(`github source http ${response.status}`);
     }

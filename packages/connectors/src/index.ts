@@ -32,6 +32,7 @@ export {
   createGitHubIssueWriterFromEnv,
   createGitHubOrgListerFromEnv,
   resolveConnectorMode,
+  createProductSourceReaderFromEnv,
   resolveGitHubTokenFromEnv,
   type ConnectorMode,
 } from "./create-connectors-from-env.js";

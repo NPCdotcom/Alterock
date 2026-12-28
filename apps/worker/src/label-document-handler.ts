@@ -1,4 +1,4 @@
-import { GitHubSourceReader, resolveGitHubTokenFromEnv } from "@alterock/connectors";
+import { createProductSourceReaderFromEnv } from "@alterock/connectors";
 import {
   createLabelDocumentWriterFromEnv,
   productSourceOf,
@@ -37,7 +37,7 @@ async function createDeps(): Promise<Deps> {
     documents: documents.repository,
     generations: generations.repository,
     writer: createLabelDocumentWriterFromEnv(process.env),
-    reader: new GitHubSourceReader({ token: resolveGitHubTokenFromEnv() || undefined }),
+    reader: createProductSourceReaderFromEnv(),
     sourceOf: (home) => productSourceOf(catalog.repository, home),
   };
 }
