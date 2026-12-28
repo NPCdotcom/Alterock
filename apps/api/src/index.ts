@@ -59,6 +59,7 @@ import {
   handleActivateKnowledgeGeneration,
   handleAlignKnowledgeGenerationLabels,
   handleCreateKnowledgeGenerationSuccessor,
+  handleAddTaxonomyLabel,
   handleDeprecateTaxonomyLabel,
   handleGetTaxonomy,
   handleListKnowledgeGenerations,
@@ -1223,6 +1224,28 @@ app.http("getTaxonomy", {
       await maintenanceDeps(),
     );
     context.log("get taxonomy", { status: result.status });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("addTaxonomyLabel", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "taxonomy/labels",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    // A missing or broken body fails the schema check.
+    const body: unknown = await request.json().catch(() => null);
+    const [deps, audits] = await Promise.all([maintenanceDeps(), getAuditRepository()]);
+    const result = await handleAddTaxonomyLabel(
+      body,
+      authz.decision.actorHint ?? defaultServiceActor,
+      { ...deps, audits },
+    );
+    context.log("add taxonomy label", { status: result.status });
     return { status: result.status, jsonBody: result.body };
   },
 });

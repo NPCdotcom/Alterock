@@ -183,6 +183,7 @@ export {
   listActiveTaxonomyLabels,
 } from "./taxonomy/ensure-taxonomy-catalog.js";
 export {
+  addTaxonomyLabel,
   deprecateTaxonomyLabel,
   mergeTaxonomyLabels,
 } from "./taxonomy/edit-taxonomy.js";

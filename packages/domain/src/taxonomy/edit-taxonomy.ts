@@ -1,5 +1,12 @@
+import { appendAuditRecord } from "../audit/append-audit-record.js";
+import type { AuditRepository } from "../audit/types.js";
 import { ensureTaxonomyCatalog } from "./ensure-taxonomy-catalog.js";
-import { mergeLabelDrafts, toLabelDraft } from "./review-taxonomy-changes.js";
+import {
+  LABEL_KEY,
+  mergeLabelDrafts,
+  normalizeLabelWord,
+  toLabelDraft,
+} from "./review-taxonomy-changes.js";
 import type {
   TaxonomyCatalogSnapshot,
   TaxonomyHomeKey,
@@ -10,6 +17,84 @@ export type EditTaxonomyResult =
   | { kind: "applied"; catalog: TaxonomyCatalogSnapshot }
   | { kind: "already_applied"; catalog: TaxonomyCatalogSnapshot }
   | { kind: "rejected"; reason: string };
+
+/** A person adds a label the AI did not suggest. */
+export async function addTaxonomyLabel(input: {
+  home: TaxonomyHomeKey;
+  labelKey: string;
+  displayName: string;
+  aliases: string[];
+  actor: string;
+  repository: TaxonomyRepository;
+  audits: AuditRepository;
+  now?: string;
+}): Promise<EditTaxonomyResult> {
+  const key = input.labelKey.trim();
+  const displayName = input.displayName.trim();
+  const aliases = [
+    ...new Set(input.aliases.map((alias) => alias.trim()).filter(Boolean)),
+  ];
+  if (!LABEL_KEY.test(key)) {
+    return { kind: "rejected", reason: "labelKey must look like area.name" };
+  }
+  if (!displayName) {
+    return { kind: "rejected", reason: "displayName is required" };
+  }
+  const now = input.now ?? new Date().toISOString();
+  const { catalog } = await ensureTaxonomyCatalog({
+    home: input.home,
+    repository: input.repository,
+    now,
+  });
+  if (catalog.labels.some((label) => label.key === key)) {
+    return { kind: "rejected", reason: `label already exists: ${key}` };
+  }
+  // Two labels sharing a word would make the AI's choice a coin toss.
+  const words = new Set([displayName, ...aliases].map(normalizeLabelWord));
+  const taken = catalog.labels.find(
+    (label) =>
+      label.status === "active" &&
+      [label.displayName, ...label.aliases].some((word) =>
+        words.has(normalizeLabelWord(word)),
+      ),
+  );
+  if (taken) {
+    return {
+      kind: "rejected",
+      reason: `name or alias already used by: ${taken.displayName}`,
+    };
+  }
+  // Written first, so no label appears without a record of who added it.
+  const recorded = await appendAuditRecord({
+    repository: input.audits,
+    tenantId: input.home.tenantId,
+    // Audit rows need an inquiry id. A label has none, so the list it changes stands in.
+    inquiryId: catalog.version.taxonomyVersionId,
+    correlationId: catalog.version.taxonomyVersionId,
+    category: "decision",
+    action: "taxonomy_label.added",
+    actor: input.actor,
+    objectType: "TaxonomyLabel",
+    objectId: key,
+    productIds: input.home.homeId === "_company" ? [] : [input.home.homeId],
+    detail: { homeId: input.home.homeId, displayName, aliases },
+    now,
+  });
+  if (recorded.kind === "rejected") return recorded;
+  const published = await input.repository.publishSuccessorCatalog({
+    home: input.home,
+    fromVersionId: catalog.version.taxonomyVersionId,
+    labels: [
+      ...catalog.labels.map(toLabelDraft),
+      { key, displayName, aliases, matchHints: [], status: "active" },
+    ],
+    now,
+  });
+  if (!published) {
+    return { kind: "rejected", reason: "concurrent taxonomy edit lost race" };
+  }
+  return { kind: "applied", catalog: published };
+}
 
 export async function deprecateTaxonomyLabel(input: {
   home: TaxonomyHomeKey;

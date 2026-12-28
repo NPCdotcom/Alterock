@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { InMemoryAuditRepository } from "../audit/in-memory-audit-repository.js";
 import {
+  addTaxonomyLabel,
   deprecateTaxonomyLabel,
   mergeTaxonomyLabels,
 } from "./edit-taxonomy.js";
@@ -119,4 +121,48 @@ test("AC5 re-apply is already_applied", async () => {
     repository,
   });
   assert.equal(mergeSecond.kind, "already_applied");
+});
+
+test("a person adds a label once, under a key and words nothing else uses", async () => {
+  const repository = new InMemoryTaxonomyRepository();
+  const audits = new InMemoryAuditRepository();
+  await ensureTaxonomyCatalog({ home, repository });
+  const before = await repository.getActiveCatalog(home);
+  const add = (change: Partial<Parameters<typeof addTaxonomyLabel>[0]> = {}) =>
+    addTaxonomyLabel({
+      home,
+      labelKey: "area.development",
+      displayName: "開発環境",
+      aliases: [" ローカル起動 ", "ローカル起動", ""],
+      actor: "tanaka",
+      repository,
+      audits,
+      ...change,
+    });
+  const taken = before!.labels.find((label) => label.status === "active")!;
+  for (const bad of [
+    { labelKey: "Development" },
+    { labelKey: taken.key },
+    { displayName: " " },
+    { displayName: ` ${taken.displayName.toUpperCase()}` },
+    { aliases: [taken.displayName] },
+  ]) {
+    assert.equal((await add(bad)).kind, "rejected", JSON.stringify(bad));
+  }
+  assert.equal(repository.versions.size, 1);
+
+  const result = await add();
+  assert.ok(result.kind === "applied");
+  assert.equal(result.catalog.labels.length, before!.labels.length + 1);
+  const added = result.catalog.labels.find((label) => label.key === "area.development");
+  assert.deepEqual(added?.aliases, ["ローカル起動"]);
+  assert.equal(added?.status, "active");
+  const records = await audits.listByInquiry({
+    inquiryId: before!.version.taxonomyVersionId,
+  });
+  assert.deepEqual(
+    records.map(({ action, actor, objectId }) => [action, actor, objectId]),
+    [["taxonomy_label.added", "tanaka", "area.development"]],
+  );
+  assert.equal((await add()).kind, "rejected");
 });
