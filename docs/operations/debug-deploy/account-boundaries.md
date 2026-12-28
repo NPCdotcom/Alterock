@@ -4,7 +4,7 @@ kind: operations
 status: agreed
 agreed_at: "2026-12-10"
 owner: project-team
-updated: 2026-12-10
+updated: 2026-12-28
 ---
 
 # Account boundaries — what the agent knows and does not
@@ -23,7 +23,7 @@ updated: 2026-12-10
 | Sikuttar 性質 | Cloudflare 失敗談共有 · Backlog 未連携 | Sikuttar README / charter |
 | Azure Phase 0（当面） | 個人無料サブ **`alterock-dev-personal`** · ID `0b450a21-6112-4fde-a986-848296e92c0e` · ディレクトリ `npcdotcomgmail.onmicrosoft.com` · Japan East · `rg-alterock-dev` · 後で AlterBooth 移設可 | 2026-12-10 案 A · `azure-dev-personal.md` |
 | Azure 最終方針 | AlterBooth 配下が正。個人無料は **一時デバッグ境界** | ADR-0005 + O-1 更新 |
-| Backlog 方針 | ログイン済み · **ソリューション未作成** | ユーザー発言 |
+| Backlog 方針 | 試験用のプロジェクトを作成済み（2026-12-10 · [識別子](azure-dev-personal.md)） | O-2 |
 | スタック方針 | SWA · Functions · Postgres · Queue · Key Vault · Bicep | Alterock charter |
 
 ## 把握していないこと（例）

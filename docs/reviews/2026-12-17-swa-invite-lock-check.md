@@ -48,6 +48,6 @@ role: builder
 
 ## Remaining
 
-- 招待 3 名のリンク受諾（期限 2026-12-24）
+- 招待 3 名のリンク受諾（期限 2026-12-24）→ 2026-12-28 に4名とも登録済みと確認
 - 5 人目が必要なら GitHub handle を指定して追加招待
 - L5 Identity picker は Alterbooth Azure Go 後のまま

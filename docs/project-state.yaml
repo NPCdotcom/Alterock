@@ -2,7 +2,7 @@
 # Session navigation: .agents/memory/state/nav.yaml
 
 current_phase: P6
-phase_note: "L-Product+G3 · Wave1/2 landed · SWA invite-lock · review workspace live · pre-enterprise (Alterbooth Azure Go pending)"
+phase_note: "L-Product+G3 · Wave1/2 landed · SWA invite-lock · review workspace live · PR 1-23 live on dev · pre-enterprise (Alterbooth Azure Go pending)"
 
 scope_focus:
   level: H3
@@ -15,7 +15,7 @@ active_pdca:
 
 gate_status:
   current: pass
-  proposal: "Alterbooth Azure Go (SWA invites · enterprise cutover); optional orphaned Functions cleanup"
+  proposal: "Alterbooth Azure Go (enterprise cutover); optional orphaned Functions cleanup"
   last_decision: "Review vessel B Go; default UI is list→question+draft→approve; SWA invite lock remains"
   last_decided_at: "2026-12-17"
   conditions:
@@ -23,9 +23,11 @@ gate_status:
     - "Catalog Postgres + Wave2 APIs landed; env remains bootstrap-only for seed"
     - "Orphaned func-alterock-worker-dev / wk-dev (eastus Y1 share) pending cleanup"
     - "Webhook query secret still allowed (Backlog UI has no HMAC secret field)"
-    - "SWA invite lock live; Takasaki-06 / fuwa-shacho / waho75 must accept invite links by 2026-12-24"
+    - "SWA invite lock live; all 4 development members accepted (checked 2026-12-28)"
+    - "Backlog reply from the API is still mock; approved answers are not posted. GitHub write-back is not wired"
+    - "Azure free trial end date unconfirmed (about 2027-01-09 at the latest)"
     - "Review workspace vessel live on SWA; GET inquiry returns body"
-    - "Review API still allows agent; UI approve/reflect gated to approver"
+    - "Approve and reflect require approver in the API; agent can still decline"
     - "Occasional stranded queue jobs need reclaim/requeue"
     - "L5 Identity binding (SWA C1 picker) deferred until Alterbooth Azure Go"
   gate_keeper: user
