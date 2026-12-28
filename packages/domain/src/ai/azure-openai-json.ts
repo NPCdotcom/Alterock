@@ -47,6 +47,12 @@ export async function askAzureOpenAIForJson(
     signal: AbortSignal.timeout(config.timeoutMs ?? 120_000),
   });
   if (!response.ok) {
+    const failure = (await response.json().catch(() => null)) as {
+      error?: { code?: string };
+    } | null;
+    if (failure?.error?.code === "content_filter") {
+      throw new Error("azure openai safety filter refused the text (content_filter)");
+    }
     throw new Error(`azure openai http ${response.status}`);
   }
   const payload = (await response.json()) as {

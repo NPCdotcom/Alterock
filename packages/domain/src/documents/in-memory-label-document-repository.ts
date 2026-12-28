@@ -6,12 +6,14 @@ import {
   type LabelDocumentRecord,
   type LabelDocumentRepository,
   type LabelDocumentUpdate,
+  type ReceivedMaterial,
   type ReferenceAnswer,
 } from "./store-types.js";
 
 export class InMemoryLabelDocumentRepository implements LabelDocumentRepository {
   readonly records = new Map<string, LabelDocumentRecord>();
   readonly answers = new Map<string, Map<string, string>>();
+  readonly received = new Map<string, ReceivedMaterial>();
 
   /** Search results come from this repository, so publishing writes there too. */
   constructor(private readonly documents: KnowledgeDocumentRepository) {}
@@ -78,6 +80,13 @@ export class InMemoryLabelDocumentRepository implements LabelDocumentRepository 
     return structuredClone(waiting ?? null);
   }
 
+  async findDocumentToCheck(before: string) {
+    const due = [...this.records.values()].find(
+      (item) => item.state === "published" && (item.sourceCheck?.at ?? "") < before,
+    );
+    return structuredClone(due ?? null);
+  }
+
   async updateDocument(input: Parameters<LabelDocumentRepository["updateDocument"]>[0]) {
     return this.records.get(input.documentId)?.version === input.fromVersion
       ? this.#write(input.documentId, input.update, input.now)
@@ -113,6 +122,24 @@ export class InMemoryLabelDocumentRepository implements LabelDocumentRepository 
       await this.documents.upsertDocument({ ...document, now: input.now });
     }
     return true;
+  }
+
+  async saveReceivedMaterial(input: Omit<ReceivedMaterial, "materialId">) {
+    const material = { ...structuredClone(input), materialId: randomUUID() };
+    this.received.set(material.materialId, material);
+    return structuredClone(material);
+  }
+
+  async listReceivedMaterials(home: TaxonomyHomeKey) {
+    return structuredClone(
+      [...this.received.values()]
+        .filter((item) => taxonomyNaturalKey(item.home) === taxonomyNaturalKey(home))
+        .reverse(),
+    );
+  }
+
+  async deleteReceivedMaterial(materialId: string) {
+    this.received.delete(materialId);
   }
 
   async saveReferenceAnswers(

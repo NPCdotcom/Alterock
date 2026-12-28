@@ -1,27 +1,34 @@
 import {
+  ConfirmLabelDocumentRequestSchema,
   LabelDocumentsResponseSchema,
   PublishLabelDocumentRequestSchema,
   RequestLabelDocumentRequestSchema,
+  SaveReceivedMaterialRequestSchema,
   TaxonomyHomeQuerySchema,
   type LabelDocumentsResponse,
 } from "@alterock/contracts";
 import {
   canHaveLabelDocument,
+  confirmLabelDocument,
+  deleteReceivedMaterial,
   dismissLabelDocument,
   ensureTaxonomyCatalog,
   isLabelDocumentOutdated,
   isPathCovered,
   listConfirmedAnswers,
   listHomeInquiries,
-  mayUseProductFile,
   productSourceOf,
   publishLabelDocument,
   questionsOfLabel,
   requestLabelDocument,
+  saveReceivedMaterial,
   sectionBody,
   undoLabelDocument,
+  withdrawnSourcesOf,
+  type AuditRepository,
   type ChangeLabelDocumentResult,
   type LabelDocumentDeps,
+  type LabelDocumentEvent,
   type LabelDocumentRecord,
   type TaxonomyHomeKey,
   type TenantProductCatalogRepository,
@@ -85,12 +92,13 @@ async function toView(
   home: TaxonomyHomeKey,
   deps: LabelDocumentHandlerDeps,
 ): Promise<LabelDocumentsResponse> {
-  const [{ catalog }, inquiries, answers, documents, source] = await Promise.all([
+  const [{ catalog }, inquiries, answers, documents, source, received] = await Promise.all([
     ensureTaxonomyCatalog({ home, repository: deps.taxonomy }),
     listHomeInquiries(home, deps.inquiries),
     listConfirmedAnswers(home, deps),
     deps.labelDocuments.listDocuments(home),
     productSourceOf(deps.catalog, home),
+    deps.labelDocuments.listReceivedMaterials(home),
   ]);
   const last = (documents[0]?.include ?? []).filter((path) =>
     isPathCovered(path, source?.paths ?? []),
@@ -100,12 +108,16 @@ async function toView(
     repository: source?.repository,
     // People rarely change these, so the last choice is offered again.
     include: last.length > 0 ? last : (source?.paths ?? []),
+    received: received.map(({ home: _home, ...material }) => material),
     labels: catalog.labels
       .filter((label) => label.status === "active" && canHaveLabelDocument(label.key))
       .map((label) => {
         const own = documents.filter((item) => item.labelKey === label.key);
         const published = own.find((item) => item.state === "published");
         const latest = own[0];
+        const lastOf = (...actions: LabelDocumentEvent["action"][]) =>
+          published?.events.filter(({ action }) => actions.includes(action)).at(-1);
+        const shown = lastOf("published", "restored");
         return {
           labelKey: label.key,
           displayName: label.displayName,
@@ -125,10 +137,20 @@ async function toView(
             ? {
                 documentId: published.documentId,
                 sections: published.published,
-                publishedAt: published.events.at(-1)?.at,
-                publishedBy: published.events.at(-1)?.actor,
+                publishedAt: shown?.at,
+                publishedBy: shown?.actor,
                 outdated: isLabelDocumentOutdated(published, inquiries, answers),
                 hasPrevious: own.some((item) => item.state === "superseded"),
+                version: published.version,
+                confirmedAt: lastOf("published", "confirmed")?.at,
+                sourceCheck: published.sourceCheck
+                  ? {
+                      at: published.sourceCheck.at,
+                      changed: published.sourceCheck.changed,
+                      unavailable: published.sourceCheck.unavailable === true,
+                      failed: published.sourceCheck.error !== undefined,
+                    }
+                  : null,
               }
             : null,
         };
@@ -199,11 +221,14 @@ export async function handlePublishLabelDocument(
   if (!parsed.success) return fail(400, "select at least one heading");
   // A draft may have been written before the permission ended.
   const draft = await deps.labelDocuments.getDocument(documentId);
-  const files = draft?.materials.filter(({ kind }) => kind === "file") ?? [];
-  if (draft && files.length > 0) {
-    const source = await productSourceOf(deps.catalog, draft.home);
-    if (files.some(({ url }) => !mayUseProductFile(url, source))) {
-      return fail(400, "this draft uses files that may no longer be read");
+  if (draft) {
+    const [source, received] = await Promise.all([
+      productSourceOf(deps.catalog, draft.home),
+      deps.labelDocuments.listReceivedMaterials(draft.home),
+    ]);
+    const receivedIds = new Set(received.map(({ materialId }) => materialId));
+    if (withdrawnSourcesOf(draft, [draft], { source, receivedIds }).length > 0) {
+      return fail(400, "this draft uses material that may no longer be used");
     }
   }
   return changed(
@@ -231,4 +256,56 @@ export async function handleDismissLabelDocument(
   deps: LabelDocumentHandlerDeps,
 ): Result {
   return changed(await dismissLabelDocument({ ...deps, documentId, actor }), deps);
+}
+
+export async function handleConfirmLabelDocument(
+  documentId: string,
+  rawBody: unknown,
+  actor: string,
+  deps: LabelDocumentHandlerDeps,
+): Result {
+  const parsed = ConfirmLabelDocumentRequestSchema.safeParse(rawBody);
+  if (!parsed.success) return fail(400, "version is required");
+  return changed(
+    await confirmLabelDocument({ ...deps, documentId, version: parsed.data.version, actor }),
+    deps,
+  );
+}
+
+export async function handleSaveReceivedMaterial(
+  rawBody: unknown,
+  actor: string,
+  deps: LabelDocumentHandlerDeps,
+): Result {
+  const parsed = SaveReceivedMaterialRequestSchema.safeParse(rawBody);
+  if (!parsed.success) return fail(400, "title, body, givenBy or givenOn is invalid");
+  const { tenantId, homeId, ...material } = parsed.data;
+  const home = { tenantId: tenantId ?? deps.defaultTenantId, homeId };
+  const result = await saveReceivedMaterial({ ...deps, ...material, home, actor });
+  return result.kind === "saved"
+    ? { status: 200, body: await toView(home, deps) }
+    : fail(400, result.reason);
+}
+
+export async function handleDeleteReceivedMaterial(
+  materialId: string,
+  rawBody: unknown,
+  actor: string,
+  deps: LabelDocumentHandlerDeps & { audits: AuditRepository },
+): Result {
+  const parsed = TaxonomyHomeQuerySchema.safeParse(rawBody);
+  if (!parsed.success) return fail(400, "homeId is invalid");
+  const home = {
+    tenantId: parsed.data.tenantId ?? deps.defaultTenantId,
+    homeId: parsed.data.homeId,
+  };
+  const result = await deleteReceivedMaterial({ ...deps, home, materialId, actor });
+  switch (result.kind) {
+    case "not_found":
+      return fail(404, "material not found");
+    case "rejected":
+      return fail(400, result.reason);
+    default:
+      return { status: 200, body: await toView(home, deps) };
+  }
 }

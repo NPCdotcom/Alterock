@@ -16,10 +16,13 @@ import {
 export function ProductSourceAccess({
   home: { tenantId, homeId },
   canApprove,
+  refresh,
   onChanged,
 }: {
   home: LabelHome
   canApprove: boolean
+  /** A new number loads the list again. */
+  refresh: number
   onChanged: () => void
 }) {
   const locale = useLocale()
@@ -35,7 +38,7 @@ export function ProductSourceAccess({
 
   useEffect(() => {
     void load()
-  }, [load])
+  }, [load, refresh])
 
   if (!data) {
     return message ? <p className="panel__message">{message}</p> : null
@@ -161,7 +164,7 @@ function WithdrawnList({
               : t(locale, 'srcLeftDocument', {
                   title: item.title,
                   state: t(locale, STATES.get(item.state ?? '') ?? 'srcLeftOld'),
-                  count: item.urls.length,
+                  count: item.urls.length + item.received.length,
                 })}
           </label>
         ))}

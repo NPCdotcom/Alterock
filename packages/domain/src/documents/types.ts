@@ -6,13 +6,15 @@ export type LabelDocumentQuestion = {
   body: string;
 };
 
-/** Text a statement may quote: an answer people checked, or a product file. */
+/** Text a statement may quote: a checked answer, a product file, or text we were given. */
 export type LabelDocumentMaterial = {
   ref: string;
-  kind: "answer" | "file";
+  kind: "answer" | "file" | "received";
   title: string;
   text: string;
   url?: string;
+  /** Only for text we were given. */
+  materialId?: string;
 };
 
 export type LabelDocumentStatement = {
@@ -38,7 +40,8 @@ export type LabelDocumentDraft = {
   unanswered: Array<{ questionRef: string; missing: string }>;
 };
 
-export type ProductSourceFile = { path: string; size: number };
+/** sha changes when the content does. */
+export type ProductSourceFile = { path: string; size: number; sha?: string };
 
 /** Reads one repository at one fixed commit. */
 export type ProductSourceReader = {

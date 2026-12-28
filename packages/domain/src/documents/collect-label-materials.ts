@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { isPathCovered } from "../catalog/product-source-access.js";
 import type { InquiryRecord } from "../intake/types.js";
+import type { ReceivedMaterial } from "./store-types.js";
 import type {
   LabelDocumentMaterial,
   LabelDocumentQuestion,
@@ -12,7 +13,7 @@ import type {
 /** These two gather unrelated topics, so a document would have no subject. */
 const LABELS_WITHOUT_DOCUMENT = new Set(["topic.general", "topic.defect"]);
 const MAX_FILES = 12;
-const MAX_FILE_CHARS = 24_000;
+export const MAX_FILE_CHARS = 24_000;
 const MAX_TOTAL_CHARS = 90_000;
 
 export function canHaveLabelDocument(labelKey: string): boolean {
@@ -94,6 +95,7 @@ export async function collectLabelMaterials(input: {
   /** Answers people checked, by inquiry id. */
   answers: ReadonlyMap<string, string>;
   excludedInquiryIds?: readonly string[];
+  received?: readonly ReceivedMaterial[];
   source?: { config: ProductSourceConfig; reader: ProductSourceReader };
   writer: LabelDocumentWriter;
 }): Promise<LabelMaterials> {
@@ -115,6 +117,21 @@ export async function collectLabelMaterials(input: {
     }
   }
   const notes: string[] = [];
+  let total = 0;
+  for (const { materialId, title, body } of input.received ?? []) {
+    if (total + body.length > MAX_TOTAL_CHARS) {
+      notes.push(`${title}: left out, too much text`);
+      continue;
+    }
+    total += body.length;
+    materials.push({
+      ref: `R${materials.filter((item) => item.kind === "received").length + 1}`,
+      kind: "received",
+      title,
+      text: body,
+      materialId,
+    });
+  }
   if (!input.source || questions.length === 0) {
     return { questions, materials, notes };
   }
@@ -146,7 +163,6 @@ export async function collectLabelMaterials(input: {
       ...(await reader.readFile({ repository, commit, path })),
     })),
   );
-  let total = 0;
   for (const { path, text, url } of texts) {
     const cut = text.slice(0, MAX_FILE_CHARS);
     if (total + cut.length > MAX_TOTAL_CHARS) {

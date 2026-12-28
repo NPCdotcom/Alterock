@@ -289,3 +289,49 @@ test("reference answers are saved together, and a later save replaces them", asy
     [id(3), "e"],
   ]);
 });
+
+for (const [name, open] of [
+  ["memory", memoryStores],
+  ["postgres", postgresStores],
+] as const) {
+  test(`${name}: received materials and the day of the last comparison are kept`, async () => {
+    const stores = await open();
+    const { labelDocuments } = stores;
+    const { draft, publish } = await setUp(stores);
+    const save = (title: string, homeId = home.homeId) =>
+      labelDocuments.saveReceivedMaterial({
+        home: { ...home, homeId },
+        title,
+        body: "text",
+        givenBy: "team",
+        givenOn: "2026-12-28",
+        savedBy: "user:a",
+        savedAt: tick(),
+      });
+    const first = await save("a");
+    await save("b");
+    await save("c", "other");
+    const titles = async () =>
+      (await labelDocuments.listReceivedMaterials(home)).map((item) => item.title);
+    assert.deepEqual(await titles(), ["b", "a"]);
+    assert.deepEqual((await labelDocuments.listReceivedMaterials(home))[1], first);
+    await labelDocuments.deleteReceivedMaterial(first.materialId);
+    assert.deepEqual(await titles(), ["b"]);
+
+    const before = "2026-12-28T00:00:00.000Z";
+    const document = await draft(["h"]);
+    assert.equal(await labelDocuments.findDocumentToCheck(before), null);
+    await publish(document.documentId, [["s1", "h"]]);
+    const due = await labelDocuments.findDocumentToCheck(before);
+    assert.equal(due?.documentId, document.documentId);
+    await labelDocuments.updateDocument({
+      documentId: due!.documentId,
+      fromVersion: due!.version,
+      update: { sourceCheck: { at: before, changed: ["a.ts"] } },
+      now: tick(),
+    });
+    assert.equal(await labelDocuments.findDocumentToCheck(before), null);
+    const later = await labelDocuments.findDocumentToCheck("2026-12-29T00:00:00.000Z");
+    assert.deepEqual(later?.sourceCheck?.changed, ["a.ts"]);
+  });
+}

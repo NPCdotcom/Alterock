@@ -14,6 +14,9 @@ import {
   runNextLabelDocument,
 } from "@alterock/domain";
 import {
+  handleConfirmLabelDocument,
+  handleDeleteReceivedMaterial,
+  handleSaveReceivedMaterial,
   handleDismissLabelDocument,
   handleGetLabelDocuments,
   handlePublishLabelDocument,
@@ -264,4 +267,79 @@ test("a draft is dropped when the permission ends while it is written", async ()
     },
   });
   assert.ok(result.kind === "failed" && result.document.draft === undefined);
+});
+
+test("a product without readable files gets a document from text we were given", async () => {
+  const deps = await makeDeps();
+  const audits = new InMemoryAuditRepository();
+  const material = {
+    ...home,
+    title: "メモ",
+    body: "Sessions end after thirty days.",
+    givenBy: "開発チーム",
+    givenOn: "2026-12-28",
+  };
+  assert.equal((await handleSaveReceivedMaterial({ ...material, body: " " }, "u", deps)).status, 400);
+  const saved = await handleSaveReceivedMaterial(material, "user:b", deps);
+  assert.ok(saved.status === 200);
+  const { materialId } = saved.body.received[0]!;
+
+  const request = { ...home, labelKey: "area.auth", include: [], receivedIds: [materialId] };
+  assert.equal(
+    (await handleRequestLabelDocument({ ...request, receivedIds: ["x"] }, "u", deps)).status,
+    409,
+  );
+  assert.equal((await handleRequestLabelDocument(request, "user:a", deps)).status, 202);
+  const never = () => assert.fail("a file was asked for");
+  const result = await runNextLabelDocument({
+    ...deps,
+    sourceOf: (key) => productSourceOf(deps.catalog, key),
+    reader: { latestCommit: never, listFiles: never, readFile: never },
+    writer: {
+      model: "m",
+      promptVersion: "p",
+      selectFiles: never,
+      write: async ({ materials }) => {
+        assert.deepEqual(materials.map((item) => [item.ref, item.text]), [["R1", material.body]]);
+        return {
+          sections: [
+            {
+              heading: "期限",
+              statements: [
+                { text: "30日で切れます", citations: [{ ref: "R1", quote: "end after thirty days" }] },
+              ],
+              questionRefs: ["Q1", "Q2"],
+            },
+          ],
+        };
+      },
+    },
+  });
+  assert.ok(result.kind === "ready");
+  const id = result.document.documentId;
+  const sections = [{ sectionId: "s1", heading: "期限", body: "30日で切れます" }];
+  const published = await handlePublishLabelDocument(id, { sections }, "user:b", deps);
+  assert.ok(published.status === 200);
+  const view = published.body.labels.find((item) => item.labelKey === "area.auth")!.published!;
+  assert.equal(view.sourceCheck, null);
+  const confirmed = await handleConfirmLabelDocument(id, { version: view.version }, "user:c", deps);
+  assert.ok(confirmed.status === 200);
+  const after = confirmed.body.labels.find((item) => item.labelKey === "area.auth")!.published!;
+  // Confirming does not change who published it.
+  assert.equal(after.publishedBy, "user:b");
+  assert.equal((await handleConfirmLabelDocument(id, { version: view.version }, "u", deps)).status, 409);
+
+  // Asked for with a material that is deleted before the draft is written.
+  assert.equal((await handleRequestLabelDocument(request, "user:a", deps)).status, 202);
+  const remove = () =>
+    handleDeleteReceivedMaterial(materialId, home, "user:b", { ...deps, audits });
+  assert.equal((await remove()).status, 200);
+  assert.equal((await remove()).status, 404);
+  const late = await runNextLabelDocument({
+    ...deps,
+    sourceOf: async () => null,
+    reader: { latestCommit: never, listFiles: never, readFile: never },
+    writer: { model: "m", promptVersion: "p", selectFiles: never, write: never },
+  });
+  assert.ok(late.kind === "failed" && late.document.error?.includes("deleted"));
 });

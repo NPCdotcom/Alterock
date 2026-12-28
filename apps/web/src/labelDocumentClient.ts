@@ -14,7 +14,7 @@ export type DraftSection = {
   questions: string[]
   citations: Array<{
     title: string
-    kind: 'answer' | 'file' | 'unknown'
+    kind: 'answer' | 'file' | 'received' | 'unknown'
     url?: string
     quote: string
   }>
@@ -45,10 +45,30 @@ export type LabelDocument = {
     publishedBy?: string
     outdated: boolean
     hasPrevious: boolean
+    version: number
+    /** When a person last published it or confirmed that it is right. */
+    confirmedAt?: string
+    sourceCheck: {
+      at: string
+      changed: string[]
+      unavailable: boolean
+      failed: boolean
+    } | null
   } | null
 }
 
+export type ReceivedMaterialInput = {
+  title: string
+  body: string
+  givenBy: string
+  /** YYYY-MM-DD */
+  givenOn: string
+}
+
+export type ReceivedMaterial = ReceivedMaterialInput & { materialId: string }
+
 export type LabelDocuments = {
+  received: ReceivedMaterial[]
   repository?: string
   include: string[]
   labels: LabelDocument[]
@@ -70,6 +90,7 @@ export const requestLabelDocument = (
     labelKey: string
     include: string[]
     excludedInquiryIds: string[]
+    receivedIds: string[]
   },
   fetchImpl?: typeof fetch,
 ) => post<LabelDocuments>('/api/label-documents', input, fetchImpl)
@@ -95,6 +116,30 @@ export const undoLabelDocument = (documentId: string, fetchImpl?: typeof fetch) 
 
 export const dismissLabelDocument = (documentId: string, fetchImpl?: typeof fetch) =>
   act(documentId, 'dismiss', {}, fetchImpl)
+
+export const confirmLabelDocument = (
+  documentId: string,
+  version: number,
+  fetchImpl?: typeof fetch,
+) => act(documentId, 'confirm', { version }, fetchImpl)
+
+export const saveReceivedMaterial = (
+  { tenantId, homeId }: LabelHome,
+  input: ReceivedMaterialInput,
+  fetchImpl?: typeof fetch,
+) =>
+  post<LabelDocuments>('/api/received-materials', { tenantId, homeId, ...input }, fetchImpl)
+
+export const deleteReceivedMaterial = (
+  { tenantId, homeId }: LabelHome,
+  materialId: string,
+  fetchImpl?: typeof fetch,
+) =>
+  post<LabelDocuments>(
+    `/api/received-materials/${encodeURIComponent(materialId)}/delete`,
+    { tenantId, homeId },
+    fetchImpl,
+  )
 
 export function parseInclude(text: string): string[] {
   return [...new Set(text.split('\n').map((line) => line.trim()).filter(Boolean))]

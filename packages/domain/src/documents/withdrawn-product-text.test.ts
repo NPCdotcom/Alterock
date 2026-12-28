@@ -6,7 +6,13 @@ import { InMemoryKnowledgeDocumentRepository } from "../retrieval/in-memory-docu
 import { indexKnowledgeDocument } from "../retrieval/index-knowledge-document.js";
 import { searchDocumentsByLabels } from "../retrieval/search-documents-by-labels.js";
 import { InMemoryLabelDocumentRepository } from "./in-memory-label-document-repository.js";
-import { publishLabelDocument, undoLabelDocument } from "./label-document-flow.js";
+import {
+  confirmLabelDocument,
+  publishLabelDocument,
+  undoLabelDocument,
+} from "./label-document-flow.js";
+import { checkSourceChanges } from "./check-source-changes.js";
+import { deleteReceivedMaterial, saveReceivedMaterial } from "./received-materials.js";
 import {
   deleteWithdrawnProductText,
   listWithdrawnProductText,
@@ -181,4 +187,119 @@ test("nothing is deleted when the list is out of date or the permission is back"
   const stale = await deleteWithdrawnProductText({ ...deps, source: null, items });
   assert.equal(stale.kind, "conflict");
   assert.equal((await list(null)).length, 2);
+});
+
+test("changed files are found once a day, and a person can confirm the text", async () => {
+  const { deps, draft, publish } = await setup();
+  const one = await draft("docs/a.md");
+  await publish(one.documentId);
+  const two = await draft("docs/b.md", "area.other");
+  await publish(two.documentId);
+  const none = await draft(null, "area.third");
+  await publish(none.documentId);
+
+  let head = "abc";
+  const trees: Record<string, Array<[string, string]>> = {
+    abc: [["docs/a.md", "1"], ["docs/b.md", "1"]],
+    def: [["docs/a.md", "2"], ["docs/b.md", "1"]],
+    end: [["docs/a.md", "2"]],
+  };
+  const calls: string[] = [];
+  const run = (now: string, allowed: typeof source | null = source) =>
+    checkSourceChanges({
+      ...deps,
+      sourceOf: async () => allowed,
+      now,
+      reader: {
+        latestCommit: async () => head,
+        listFiles: async ({ commit }) => {
+          calls.push(commit);
+          if (!trees[commit]) throw new Error("github source http 500");
+          return trees[commit]!.map(([path, sha]) => ({ path, sha, size: 1 }));
+        },
+      },
+    });
+  const changedOf = (documentId: string) =>
+    deps.labelDocuments.records.get(documentId)!.sourceCheck?.changed;
+
+  assert.deepEqual(await run("2026-12-29T00:00:00.000Z"), { checked: 3, changed: 0, failed: 0 });
+  assert.deepEqual(calls, ["abc"]);
+  head = "def";
+  assert.equal((await run("2026-12-29T01:00:00.000Z")).checked, 0);
+  assert.equal((await run("2026-12-30T01:00:00.000Z")).changed, 1);
+  assert.deepEqual([changedOf(one.documentId), changedOf(two.documentId)], [["docs/a.md"], []]);
+  assert.equal(
+    deps.labelDocuments.records.get(none.documentId)!.sourceCheck?.unavailable,
+    true,
+  );
+
+  // GitHub fails: what is known stays, and the answer is not "unchanged".
+  head = "down";
+  assert.equal((await run("2026-12-31T02:00:00.000Z")).failed, 2);
+  assert.deepEqual(changedOf(one.documentId), ["docs/a.md"]);
+
+  const seen = deps.labelDocuments.records.get(one.documentId)!;
+  const confirm = (version: number) =>
+    confirmLabelDocument({ ...deps, documentId: one.documentId, version });
+  assert.equal((await confirm(seen.version - 1)).kind, "conflict");
+  assert.equal((await confirm(seen.version)).kind, "done");
+  assert.deepEqual(changedOf(one.documentId), []);
+
+  // Compared with the confirmed version from now on; a deleted file is a change.
+  head = "end";
+  await run("2027-01-02T00:00:00.000Z");
+  assert.deepEqual([changedOf(one.documentId), changedOf(two.documentId)], [[], ["docs/b.md"]]);
+  const before = calls.length;
+  await run("2027-01-04T00:00:00.000Z", null);
+  assert.equal(calls.length, before);
+});
+
+test("text we were given is no evidence, and deleting it shows what quotes it", async () => {
+  const { deps, draft, publish, search, list } = await setup();
+  const save = (change: object = {}) =>
+    saveReceivedMaterial({
+      ...deps,
+      title: "仕様メモ",
+      body: "original memo",
+      givenBy: "開発チーム",
+      givenOn: "2026-12-28",
+      ...change,
+    });
+  for (const bad of [
+    { title: " " },
+    { givenBy: "" },
+    { givenOn: "2026-02-30" },
+    { body: "a".repeat(24_001) },
+    { home: { ...home, homeId: "_company" } },
+  ]) {
+    assert.equal((await save(bad)).kind, "rejected");
+  }
+  const saved = await save();
+  assert.ok(saved.kind === "saved");
+  const { materialId } = saved.material;
+  assert.deepEqual(await search(source), []);
+
+  const document = await draft(null);
+  await deps.labelDocuments.updateDocument({
+    documentId: document.documentId,
+    fromVersion: document.version,
+    update: { materials: [{ ref: "R1", kind: "received", title: "仕様メモ", materialId }] },
+    now,
+  });
+  await publish(document.documentId);
+  assert.deepEqual(await list(null), []);
+
+  const remove = (key: typeof home) =>
+    deleteReceivedMaterial({ ...deps, home: key, materialId });
+  assert.equal((await remove({ ...home, homeId: "other" })).kind, "not_found");
+  assert.equal((await remove(home)).kind, "deleted");
+  const [record] = await deps.audits.listByInquiry({ inquiryId: materialId });
+  assert.ok(!JSON.stringify(record).includes("original"));
+  const items = await list(source);
+  assert.deepEqual(items.map((item) => item.received), [["仕様メモ"]]);
+  assert.equal(
+    (await deleteWithdrawnProductText({ ...deps, source, items })).kind,
+    "deleted",
+  );
+  assert.deepEqual(await search(source), []);
 });

@@ -33,4 +33,19 @@ CREATE TABLE IF NOT EXISTS reference_answers (
 
 CREATE INDEX IF NOT EXISTS reference_answers_home_idx
   ON reference_answers (tenant_id, home_id);
+
+CREATE TABLE IF NOT EXISTS received_materials (
+  material_id UUID PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  home_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  given_by TEXT NOT NULL,
+  given_on TEXT NOT NULL,
+  saved_by TEXT NOT NULL,
+  saved_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS received_materials_home_idx
+  ON received_materials (tenant_id, home_id, saved_at);
 `;

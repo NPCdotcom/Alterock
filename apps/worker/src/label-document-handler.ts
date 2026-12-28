@@ -1,5 +1,6 @@
 import { createProductSourceReaderFromEnv } from "@alterock/connectors";
 import {
+  checkSourceChanges,
   createLabelDocumentWriterFromEnv,
   productSourceOf,
   runNextLabelDocument,
@@ -42,14 +43,20 @@ async function createDeps(): Promise<Deps> {
   };
 }
 
-export async function runLabelDocuments(): Promise<RunLabelDocumentResult> {
+async function getDeps(): Promise<Deps> {
   depsPromise ??= createDeps();
-  let deps: Deps;
   try {
-    deps = await depsPromise;
+    return await depsPromise;
   } catch (error) {
     depsPromise = null;
     throw error;
   }
-  return runNextLabelDocument(deps);
+}
+
+export async function runLabelDocuments(): Promise<RunLabelDocumentResult> {
+  return runNextLabelDocument(await getDeps());
+}
+
+export async function runSourceCheck(): ReturnType<typeof checkSourceChanges> {
+  return checkSourceChanges(await getDeps());
 }

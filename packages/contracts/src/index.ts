@@ -853,6 +853,8 @@ export const SourceAccessResponseSchema = z.object({
       version: z.string().min(1),
       title: z.string(),
       urls: z.array(z.string()),
+      /** Titles of deleted received materials. */
+      received: z.array(z.string()),
       state: z.string().optional(),
     }),
   ),
@@ -877,6 +879,19 @@ export const RequestLabelDocumentRequestSchema = TaxonomyHomeQuerySchema.extend(
   labelKey: z.string().min(1),
   include: SourcePathsSchema,
   excludedInquiryIds: z.array(z.string().min(1)).max(500).default([]),
+  receivedIds: z.array(z.string().min(1)).max(50).default([]),
+});
+
+/** Text the product team handed over. Drafts may quote it; search never finds it. */
+export const SaveReceivedMaterialRequestSchema = TaxonomyHomeQuerySchema.extend({
+  title: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1),
+  givenBy: z.string().trim().min(1).max(200),
+  givenOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+export const ConfirmLabelDocumentRequestSchema = z.object({
+  version: z.number().int().positive(),
 });
 
 export const PublishLabelDocumentRequestSchema = z.object({
@@ -904,6 +919,17 @@ export const LabelDocumentsResponseSchema = z.object({
   /** The repository that may be read. Absent when reading is not allowed. */
   repository: z.string().optional(),
   include: z.array(z.string()),
+  received: z.array(
+    z.object({
+      materialId: z.string().min(1),
+      title: z.string(),
+      body: z.string(),
+      givenBy: z.string(),
+      givenOn: z.string(),
+      savedBy: z.string(),
+      savedAt: z.string(),
+    }),
+  ),
   labels: z.array(
     z.object({
       labelKey: z.string().min(1),
@@ -932,7 +958,7 @@ export const LabelDocumentsResponseSchema = z.object({
               citations: z.array(
                 z.object({
                   title: z.string(),
-                  kind: z.enum(["answer", "file", "unknown"]),
+                  kind: z.enum(["answer", "file", "received", "unknown"]),
                   url: z.string().optional(),
                   quote: z.string(),
                 }),
@@ -957,6 +983,18 @@ export const LabelDocumentsResponseSchema = z.object({
           publishedBy: z.string().optional(),
           outdated: z.boolean(),
           hasPrevious: z.boolean(),
+          version: z.number().int().positive(),
+          /** When a person last published it or confirmed that it is right. */
+          confirmedAt: z.string().optional(),
+          /** Null until the files were compared for the first time. */
+          sourceCheck: z
+            .object({
+              at: z.string(),
+              changed: z.array(z.string()),
+              unavailable: z.boolean(),
+              failed: z.boolean(),
+            })
+            .nullable(),
         })
         .nullable(),
     }),

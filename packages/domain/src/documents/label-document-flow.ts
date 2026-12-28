@@ -132,7 +132,17 @@ export async function runNextLabelDocument(
     if (refusal) {
       throw new Error(refusal);
     }
+    const receivedIds = claimed.receivedIds ?? [];
+    const receivedNow = async () => {
+      const all = receivedIds.length > 0 ? await input.labelDocuments.listReceivedMaterials(home) : [];
+      const chosen = all.filter((item) => receivedIds.includes(item.materialId));
+      if (chosen.length < receivedIds.length) {
+        throw new Error("received material was deleted");
+      }
+      return chosen;
+    };
     const result = await draftLabelDocument({
+      received: await receivedNow(),
       label,
       inquiries,
       answers,
@@ -163,12 +173,13 @@ export async function runNextLabelDocument(
         throw new Error(ended);
       }
     }
+    await receivedNow();
     const { questions, materials, notes } = result.materials;
     update = {
       state: "ready",
       draft: result.draft,
       questions: questions.map(({ ref, inquiryId, title }) => ({ ref, inquiryId, title })),
-      materials: materials.map(({ ref, kind, title, url }) => ({ ref, kind, title, url })),
+      materials: materials.map(({ text: _text, ...material }) => material),
       notes,
       questionsHash: questionsHash(questions, answers),
       inputHash: result.inputHash,
@@ -209,6 +220,7 @@ export async function requestLabelDocument(
     /** What may be read of this product now, or null. */
     source: ProductSource | null;
     excludedInquiryIds: string[];
+    receivedIds?: string[];
     actor: string;
     now?: string;
   },
@@ -223,11 +235,19 @@ export async function requestLabelDocument(
   if (refusal) {
     return { kind: "rejected", reason: refusal };
   }
+  const receivedIds = [...new Set(input.receivedIds)];
+  if (receivedIds.length > 0) {
+    const known = await input.labelDocuments.listReceivedMaterials(home);
+    if (receivedIds.some((id) => !known.some((item) => item.materialId === id))) {
+      return { kind: "conflict", reason: "received material was deleted" };
+    }
+  }
   const { document } = await input.labelDocuments.createDocument({
     home,
     labelKey,
     include: input.include,
     excludedInquiryIds: input.excludedInquiryIds,
+    receivedIds,
     createdBy: input.actor,
     now: input.now ?? new Date().toISOString(),
   });
@@ -431,6 +451,36 @@ export async function dismissLabelDocument(input: {
         })
       : null;
   return dismissed ? { kind: "done", document: dismissed } : CONFLICT;
+}
+
+/** A person read the published text again and it is still right. */
+export async function confirmLabelDocument(input: {
+  labelDocuments: LabelDocumentRepository;
+  documentId: string;
+  /** What the person saw, including which files had changed. */
+  version: number;
+  actor: string;
+  now?: string;
+}): Promise<ChangeLabelDocumentResult> {
+  const now = input.now ?? new Date().toISOString();
+  const document = await input.labelDocuments.getDocument(input.documentId);
+  if (!document) {
+    return { kind: "not_found" };
+  }
+  if (document.state !== "published" || document.version !== input.version) {
+    return CONFLICT;
+  }
+  const confirmed = await input.labelDocuments.updateDocument({
+    documentId: document.documentId,
+    fromVersion: document.version,
+    update: {
+      confirmedCommit: document.sourceCheck?.commit ?? document.confirmedCommit,
+      sourceCheck: document.sourceCheck && { ...document.sourceCheck, changed: [] },
+      events: [...document.events, { action: "confirmed", actor: input.actor, at: now }],
+    },
+    now,
+  });
+  return confirmed ? { kind: "done", document: confirmed } : CONFLICT;
 }
 
 /** True when the questions or answers changed after the document was written. */

@@ -78,7 +78,10 @@ import {
   type TaxonomyProposalDeps,
 } from "./taxonomy-proposal-handler.js";
 import {
+  handleConfirmLabelDocument,
+  handleDeleteReceivedMaterial,
   handleDismissLabelDocument,
+  handleSaveReceivedMaterial,
   handleGetLabelDocuments,
   handlePublishLabelDocument,
   handleRequestLabelDocument,
@@ -1518,6 +1521,26 @@ labelDocumentRoute(
   "label-documents/{documentId}/dismiss",
   "approver",
   (input, deps) => handleDismissLabelDocument(input.documentId, input.actor, deps),
+);
+labelDocumentRoute(
+  "confirmLabelDocument",
+  "label-documents/{documentId}/confirm",
+  "approver",
+  (input, deps) =>
+    handleConfirmLabelDocument(input.documentId, input.body, input.actor, deps),
+);
+labelDocumentRoute("saveReceivedMaterial", "received-materials", "approver", (input, deps) =>
+  handleSaveReceivedMaterial(input.body, input.actor, deps),
+);
+labelDocumentRoute(
+  "deleteReceivedMaterial",
+  "received-materials/{documentId}/delete",
+  "approver",
+  async (input, deps) =>
+    handleDeleteReceivedMaterial(input.documentId, input.body, input.actor, {
+      ...deps,
+      audits: await getAuditRepository(),
+    }),
 );
 
 app.http("listKnowledgeGenerations", {

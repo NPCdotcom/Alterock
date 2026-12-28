@@ -50,14 +50,14 @@ export class GitHubSourceReader implements ProductSourceReader {
     );
     const body = (await response.json()) as {
       truncated?: boolean;
-      tree?: Array<{ path: string; type: string; size?: number }>;
+      tree?: Array<{ path: string; type: string; size?: number; sha?: string }>;
     };
     if (body.truncated) {
       throw new Error("github file list is incomplete; the repository is too large");
     }
     return (body.tree ?? [])
       .filter((entry) => entry.type === "blob")
-      .map((entry) => ({ path: entry.path, size: entry.size ?? 0 }));
+      .map((entry) => ({ path: entry.path, size: entry.size ?? 0, sha: entry.sha }));
   }
 
   async readFile(input: { repository: string; commit: string; path: string }) {
