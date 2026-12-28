@@ -314,7 +314,7 @@ export const KnowledgeDocumentSourceInputSchema = z.object({
 });
 
 export const KnowledgeDocumentSourceViewSchema = z.object({
-  type: z.enum(["manual", "backlog", "github", "wiki", "generated"]),
+  type: z.enum(["manual", "backlog", "github", "wiki", "generated", "web"]),
   externalId: z.string().optional(),
   url: z.string().optional(),
   title: z.string().optional(),
@@ -358,7 +358,9 @@ export const RegisteredDocumentsResponseSchema = z.object({
       title: z.string(),
       body: z.string(),
       labels: z.array(z.string()),
-      sourceType: z.enum(["manual", "backlog", "github", "wiki"]),
+      sourceType: z.enum(["manual", "backlog", "github", "wiki", "web"]),
+      /** Where a registered page came from. */
+      url: z.string().optional(),
       updatedAt: z.string(),
     }),
   ),
@@ -367,6 +369,26 @@ export const RegisteredDocumentsResponseSchema = z.object({
 export type RegisteredDocumentsResponse = z.infer<
   typeof RegisteredDocumentsResponseSchema
 >;
+
+/** Questions the material could not answer in full. */
+export const AnswerGapsResponseSchema = z.object({
+  gaps: z.array(
+    z.object({
+      inquiryId: z.string().min(1),
+      issueKey: z.string(),
+      title: z.string(),
+      missing: z.array(z.string()).min(1),
+    }),
+  ),
+});
+
+export type AnswerGapsResponse = z.infer<typeof AnswerGapsResponseSchema>;
+
+export const RegisterReferenceRequestSchema = z.object({
+  tenantId: z.string().min(1).optional(),
+  homeId: z.string().min(1).default("_company"),
+  url: z.string().trim().min(1).max(2000),
+});
 
 export const DeleteRegisteredDocumentRequestSchema = z.object({
   /** `updatedAt` as it was shown. */

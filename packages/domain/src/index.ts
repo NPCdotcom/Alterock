@@ -240,6 +240,11 @@ export {
   promoteApprovedAnswerToKnowledge,
 } from "./retrieval/promote-approved-answer-to-knowledge.js";
 export type { PromoteApprovedAnswerToKnowledgeResult } from "./retrieval/promote-approved-answer-to-knowledge.js";
+export { registerReference } from "./retrieval/register-reference.js";
+export type {
+  ReadReference,
+  ReferenceRejection,
+} from "./retrieval/register-reference.js";
 export { InMemoryKnowledgeDocumentRepository } from "./retrieval/in-memory-document-repository.js";
 export type {
   DocumentShareBasis,

@@ -93,7 +93,13 @@ import {
   handleExportCatalogSnapshot,
   handleImportCatalogSnapshot,
 } from "./wave2-catalog-handler.js";
-import { createGitHubOrgListerFromEnv } from "@alterock/connectors";
+import {
+  createGitHubOrgListerFromEnv,
+  createReferenceReader,
+  GitHubSourceReader,
+  referenceHostsFromEnv,
+  resolveGitHubTokenFromEnv,
+} from "@alterock/connectors";
 import {
   handleCancelPoisonJob,
   handleListOperationsInquiries,
@@ -111,7 +117,9 @@ import {
 import {
   handleDeleteRegisteredDocument,
   handleIndexKnowledgeDocument,
+  handleListAnswerGaps,
   handleListRegisteredDocuments,
+  handleRegisterReference,
   handleSearchByLabels,
   handleSearchForInquiry,
 } from "./retrieval-handler.js";
@@ -1018,6 +1026,64 @@ app.http("listRegisteredDocuments", {
       await registeredDocumentDeps(),
     );
     return { status: result.status, jsonBody: result.body };
+  },
+});
+
+const readReference = createReferenceReader({
+  hosts: referenceHostsFromEnv(process.env),
+  files: new GitHubSourceReader({ token: resolveGitHubTokenFromEnv() || undefined }),
+});
+
+app.http("registerReference", {
+  methods: ["POST"],
+  authLevel: "anonymous",
+  route: "knowledge/references",
+  handler: async (request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "approver");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const catalog = await getCatalogRepository();
+    const result = await handleRegisterReference(await request.json().catch(() => null), {
+      ...(await registeredDocumentDeps()),
+      readReference,
+      repositoryOf: async ({ tenantId, homeId }) =>
+        (await catalog.getCatalog())?.products.find(
+          (item) => item.tenantId === tenantId && item.productId === homeId,
+        )?.githubRepository ?? null,
+    });
+    context.log("register reference", {
+      actor: authz.decision.actorHint ?? defaultServiceActor,
+      status: result.status,
+    });
+    return { status: result.status, jsonBody: result.body };
+  },
+});
+
+app.http("listAnswerGaps", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  route: "knowledge/gaps",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const authz = requireAuthz(request, "authenticated");
+    if (authz.denied) {
+      return authz.denied;
+    }
+    const [inquiries, drafts, defaultTenantId] = await Promise.all([
+      getIntakeRepository(),
+      getAnswerDraftRepository(),
+      getDefaultTenantId(),
+    ]);
+    return {
+      status: 200,
+      jsonBody: await handleListAnswerGaps(
+        {
+          tenantId: request.query.get("tenantId") ?? undefined,
+          homeId: request.query.get("homeId") ?? undefined,
+        },
+        { inquiries, drafts, defaultTenantId },
+      ),
+    };
   },
 });
 

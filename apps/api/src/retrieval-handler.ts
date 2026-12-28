@@ -1,11 +1,14 @@
 import {
+  AnswerGapsResponseSchema,
   DeleteRegisteredDocumentRequestSchema,
   IndexKnowledgeDocumentRequestSchema,
   IndexKnowledgeDocumentResponseSchema,
   KnowledgeDocumentViewSchema,
   RegisteredDocumentsResponseSchema,
+  RegisterReferenceRequestSchema,
   SearchByLabelsRequestSchema,
   SearchByLabelsResponseSchema,
+  type AnswerGapsResponse,
   type IndexKnowledgeDocumentResponse,
   type RegisteredDocumentsResponse,
   type SearchByLabelsResponse,
@@ -14,8 +17,10 @@ import {
   deleteRegisteredDocument,
   indexKnowledgeDocument,
   listRegisteredDocuments,
+  registerReference,
   searchDocumentsByLabels,
   searchDocumentsForInquiry,
+  type AnswerDraftRepository,
   type AuditRepository,
   type IntakeWorkerRepository,
   type KnowledgeDocumentRecord,
@@ -23,6 +28,7 @@ import {
   type KnowledgeGenerationRepository,
   type KnowledgeHomeKey,
   type LabelSearchResult,
+  type ReadReference,
   type TaxonomyRepository,
 } from "@alterock/domain";
 
@@ -154,6 +160,7 @@ async function registeredDocuments(
         body: document.body,
         labels: document.labelKeys.map((key) => names.get(key) ?? key),
         sourceType: document.source.type,
+        url: document.source.url,
         updatedAt: document.updatedAt,
       })),
     }),
@@ -171,6 +178,66 @@ export async function handleListRegisteredDocuments(
     },
     deps,
   );
+}
+
+/** Questions whose latest answer says that something is missing. */
+export async function handleListAnswerGaps(
+  query: { tenantId?: string; homeId?: string },
+  deps: {
+    inquiries: IntakeWorkerRepository;
+    drafts: AnswerDraftRepository;
+    defaultTenantId: string;
+  },
+): Promise<AnswerGapsResponse> {
+  const homeId = query.homeId?.trim() || "_company";
+  const inquiries = (
+    await deps.inquiries.listInquiries({
+      tenantId: query.tenantId?.trim() || deps.defaultTenantId,
+    })
+  ).filter(({ productIds }) =>
+    homeId === "_company" ? productIds.length === 0 : productIds.includes(homeId),
+  );
+  const summaries = await deps.drafts.listReviewSummaries(
+    inquiries.map((inquiry) => inquiry.inquiryId),
+  );
+  return AnswerGapsResponseSchema.parse({
+    gaps: inquiries.flatMap(({ inquiryId, issueKey, title }) => {
+      const missing = (summaries.get(inquiryId)?.draft?.segments ?? [])
+        .filter((segment) => segment.kind === "missing")
+        .map((segment) => segment.text);
+      return missing.length > 0 ? [{ inquiryId, issueKey, title, missing }] : [];
+    }),
+  });
+}
+
+/** Reads a page or product file at the given address and saves it as evidence. */
+export async function handleRegisterReference(
+  rawBody: unknown,
+  deps: RetrievalHandlerDeps & {
+    readReference: ReadReference;
+    repositoryOf: (home: KnowledgeHomeKey) => Promise<string | null>;
+  },
+): Promise<RegisteredDocumentsResult> {
+  const parsed = RegisterReferenceRequestSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return failure(400, "invalid_input", "invalid_url");
+  }
+  const home = {
+    tenantId: parsed.data.tenantId ?? deps.defaultTenantId,
+    homeId: parsed.data.homeId,
+  };
+  const result = await registerReference({
+    home,
+    url: parsed.data.url,
+    repository: await deps.repositoryOf(home),
+    read: deps.readReference,
+    documents: deps.documents,
+    generations: deps.generations,
+    now: deps.now,
+  });
+  return result.kind === "rejected"
+    ? failure(400, "invalid_input", result.reason)
+    : registeredDocuments(home, deps);
 }
 
 export async function handleDeleteRegisteredDocument(

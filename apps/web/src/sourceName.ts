@@ -7,6 +7,7 @@ const NAMES = new Map<string, MessageKey>([
   ['backlog', 'regSourceAnswer'],
   ['github', 'regSourceGithub'],
   ['wiki', 'regSourceWiki'],
+  ['web', 'regSourceWeb'],
 ])
 
 /** What people call a kind of document. An unknown kind is shown as it is. */

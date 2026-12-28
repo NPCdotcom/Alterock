@@ -8,6 +8,10 @@ import {
   type ComposeAnswerDraftResult,
 } from "./answer-draft-composer.js";
 import {
+  createInquiryReaderFromEnv,
+  withInquiryReading,
+} from "./understand-inquiry.js";
+import {
   AzureOpenAIUnifiedInquiryComposer,
   resolveInquiryPipelineMode,
 } from "./unified-inquiry-composer.js";
@@ -32,6 +36,15 @@ export function createPipelineAwareDraftComposerFromEnv(
     assigner?: LabelAssigner;
   },
 ): AnswerDraftComposer {
+  const composer = createComposer(env, deps);
+  const read = composer.mode === "azure_openai" && createInquiryReaderFromEnv(env);
+  return read ? withInquiryReading(composer, read) : composer;
+}
+
+function createComposer(
+  env: Parameters<typeof createPipelineAwareDraftComposerFromEnv>[0],
+  deps: Parameters<typeof createPipelineAwareDraftComposerFromEnv>[1],
+): AnswerDraftComposer {
   const base = createAnswerDraftComposerFromEnv(env);
   if (resolveInquiryPipelineMode(env.INQUIRY_PIPELINE) !== "unified") {
     return base;
@@ -51,7 +64,7 @@ export function createPipelineAwareDraftComposerFromEnv(
     deployment,
     apiVersion: env.AZURE_OPENAI_API_VERSION,
     promptVersion:
-      env.AZURE_OPENAI_PROMPT_VERSION ?? "azure-openai-unified-inquiry@2",
+      env.AZURE_OPENAI_PROMPT_VERSION ?? "azure-openai-unified-inquiry@3",
     assigner,
     composer: base,
   });
@@ -62,8 +75,7 @@ export function createPipelineAwareDraftComposerFromEnv(
       input: ComposeAnswerDraftInput,
     ): Promise<ComposeAnswerDraftResult> {
       const result = await unified.compose({
-        inquiry: input.inquiry,
-        hits: input.hits,
+        ...input,
         pipeline: "unified",
       });
       return {

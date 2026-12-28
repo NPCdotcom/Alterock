@@ -253,3 +253,45 @@ test("activation refuses an empty generation and documents without an active lab
 
   assert.equal((await activate(true)).kind, "activated");
 });
+
+test("a registered page without labels does not stop a switch", async () => {
+  const documents = new InMemoryKnowledgeDocumentRepository();
+  const generations = new InMemoryKnowledgeGenerationRepository();
+  const taxonomy = new InMemoryTaxonomyRepository();
+  await indexKnowledgeDocument({
+    ...home,
+    title: "クローン",
+    body: "手順",
+    labelKeys: [],
+    source: { type: "web", externalId: "https://docs.github.com/a" },
+    repository: documents,
+    generationRepository: generations,
+  });
+  const active = await ensureKnowledgeGeneration({ home, repository: generations });
+  const successor = await createKnowledgeGenerationSuccessor({
+    home,
+    repository: generations,
+  });
+  assert.equal(successor.kind, "created");
+  const generationId = successor.generation.generationId;
+  await reindexDocumentsIntoGeneration({
+    sourceGenerationId: active.generation.generationId,
+    targetGenerationId: generationId,
+    documentRepository: documents,
+    generationRepository: generations,
+  });
+  const aligned = await alignGenerationDocumentLabels({
+    generationId,
+    documentRepository: documents,
+    generationRepository: generations,
+    taxonomyRepository: taxonomy,
+  });
+  assert.ok(aligned.kind === "aligned" && aligned.skipped === 0);
+  const switched = await activateKnowledgeGeneration({
+    generationId,
+    repository: generations,
+    documentRepository: documents,
+    taxonomyRepository: taxonomy,
+  });
+  assert.equal(switched.kind, "activated");
+});

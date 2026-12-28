@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { InquiryRecord } from "../intake/types.js";
+import type {
+  AnswerDraftComposer,
+  ComposeAnswerDraftInput,
+} from "./answer-draft-composer.js";
+import { draftHit } from "./draft-hit.fixture.js";
+import { createInquiryReader, withInquiryReading } from "./understand-inquiry.js";
+
+const inquiry = {
+  inquiryId: "inq-1",
+  productIds: ["sikuttar"],
+  title: "github難しい",
+  body: "",
+  labels: [],
+} as unknown as InquiryRecord;
+const guide = draftHit("clone", 1);
+guide.document.source.type = "web";
+const hits = [draftHit("login", 1), guide];
+
+function reader(answer: unknown, seen: string[] = []) {
+  return createInquiryReader({
+    endpoint: "https://example.openai.azure.com",
+    apiKey: "key",
+    deployment: "mini",
+    fetchImpl: async (_url, init) => {
+      seen.push(String(init?.body));
+      return Response.json({
+        choices: [{ message: { content: JSON.stringify(answer) } }],
+      });
+    },
+  });
+}
+
+function recordingComposer() {
+  const inputs: ComposeAnswerDraftInput[] = [];
+  const composer: AnswerDraftComposer = {
+    mode: "azure_openai",
+    async compose(input) {
+      inputs.push(input);
+      return { segments: [], composerMode: "azure_openai", promptVersion: "p@1" };
+    },
+  };
+  return { composer, inputs };
+}
+
+test("the reply is written only from the evidence that helps", async () => {
+  const { composer, inputs } = recordingComposer();
+  const result = await withInquiryReading(
+    composer,
+    reader({ need: "GitHub の始め方を知りたい", subject: "tool", evidence: ["E1", "E2", "E9"] }),
+  ).compose({ inquiry, hits });
+  assert.deepEqual(
+    inputs[0]!.hits.map((hit) => hit.document.documentId),
+    ["clone"],
+  );
+  assert.equal(inputs[0]!.subject, "tool");
+  assert.equal(inputs[0]!.need, "GitHub の始め方を知りたい");
+  assert.equal(result.promptVersion, "p@1+read:tool");
+});
+
+test("the product name counts as the product", async () => {
+  const { subject, hits: picked } = await reader({
+    need: "n",
+    subject: "Sikuttar",
+    evidence: ["E1"],
+  })({ inquiry, hits, comments: [] });
+  assert.equal(subject, "product");
+  assert.equal(picked.length, 1);
+});
+
+test("reviewer comments are part of what is read", async () => {
+  const seen: string[] = [];
+  const { composer, inputs } = recordingComposer();
+  const revision = { previousReply: "前の回答", comments: ["clone の手順を足す"] };
+  await withInquiryReading(
+    composer,
+    reader({ need: "n", subject: "tool", evidence: [] }, seen),
+  ).compose({ inquiry, hits, revision });
+  assert.ok(seen[0]!.includes("clone の手順を足す"));
+  assert.deepEqual(inputs[0]!.revision, revision);
+});
+
+test("an unusable reading falls back to all evidence", async () => {
+  const { composer, inputs } = recordingComposer();
+  const result = await withInquiryReading(
+    composer,
+    reader({ need: "", subject: "other", evidence: ["E1"] }),
+  ).compose({ inquiry, hits });
+  assert.equal(inputs[0]!.hits.length, 2);
+  assert.equal(inputs[0]!.need, undefined);
+  assert.equal(result.promptVersion, "p@1+read:failed");
+});

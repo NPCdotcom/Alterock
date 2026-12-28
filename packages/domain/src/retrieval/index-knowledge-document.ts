@@ -57,7 +57,8 @@ export async function indexKnowledgeDocument(input: {
         .filter((key) => key.length > 0),
     ),
   ];
-  if (labelKeys.length === 0) {
+  const isPage = input.source.type === "web" || input.source.type === "github";
+  if (labelKeys.length === 0 && !isPage) {
     return { kind: "rejected", reason: "at least one labelKey is required" };
   }
 

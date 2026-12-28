@@ -14,6 +14,9 @@ import type {
 
 const DEFAULT_LIMIT = 20;
 const EVIDENCE_MAX_CHARS = 1200;
+/** A page is used only when it was picked for the inquiry, so it may be longer. */
+export const REFERENCE_MAX_CHARS = 6000;
+const MAX_REFERENCES = 30;
 
 function excerpt(body: string, max = 180): string {
   const normalized = body.replace(/\s+/g, " ").trim();
@@ -23,11 +26,19 @@ function excerpt(body: string, max = 180): string {
   return `${normalized.slice(0, max - 1)}…`;
 }
 
+/** A page any inquiry may use. Label search does not find it. */
+export function isReferenceHit(hit: LabelSearchHit): boolean {
+  return hit.matchedLabels.length === 0;
+}
+
 /** Longer text for draft composers. Confidential documents stay at the excerpt. */
 export function evidenceTextForHit(hit: LabelSearchHit): string {
   return hit.document.sensitivity === "confidential"
     ? hit.citation.excerpt
-    : excerpt(hit.document.body, EVIDENCE_MAX_CHARS);
+    : excerpt(
+        hit.document.body,
+        isReferenceHit(hit) ? REFERENCE_MAX_CHARS : EVIDENCE_MAX_CHARS,
+      );
 }
 
 export function resolveDocumentShareVisibility(input: {
@@ -54,6 +65,8 @@ export async function searchDocumentsByLabels(input: {
   generationId?: string;
   /** Skip the document that came from this source (e.g. the inquiry itself). */
   excludeExternalId?: string;
+  /** Adds reference pages after the label hits, with no matched label. */
+  includeReferences?: boolean;
   repository: KnowledgeDocumentRepository;
   generationRepository: KnowledgeGenerationRepository;
   /** When set, merged label keys match their surviving key. */
@@ -113,6 +126,7 @@ export async function searchDocumentsByLabels(input: {
   });
 
   const hits: LabelSearchHit[] = [];
+  const references: LabelSearchHit[] = [];
   for (const document of candidates) {
     if (
       input.excludeExternalId &&
@@ -130,10 +144,11 @@ export async function searchDocumentsByLabels(input: {
     const matchedLabels = [
       ...new Set(document.labelKeys.map(canonicalKey)),
     ].filter((key) => labelKeys.includes(key));
-    if (matchedLabels.length === 0) {
+    const isReference = document.labelKeys.length === 0;
+    if (matchedLabels.length === 0 && !(isReference && input.includeReferences)) {
       continue;
     }
-    hits.push({
+    (isReference ? references : hits).push({
       document,
       matchedLabels,
       score: matchedLabels.length / labelKeys.length,
@@ -156,7 +171,7 @@ export async function searchDocumentsByLabels(input: {
 
   return {
     criteria,
-    hits: hits.slice(0, limit),
+    hits: [...hits.slice(0, limit), ...references.slice(0, MAX_REFERENCES)],
   };
 }
 
@@ -193,6 +208,7 @@ export async function searchDocumentsForInquiry(input: {
     generationId: input.generationId,
     limit: input.limit,
     excludeExternalId: inquiry.inquiryId,
+    includeReferences: true,
     repository: input.documentRepository,
     generationRepository: input.generationRepository,
     taxonomyRepository: input.taxonomyRepository,

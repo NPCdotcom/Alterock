@@ -69,6 +69,11 @@ export async function alignGenerationDocumentLabels(input: {
     labelKeys: string[];
   }> = [];
   for (const document of documents) {
+    // A registered page has no labels and is found without them.
+    if (document.labelKeys.length === 0) {
+      unchanged += 1;
+      continue;
+    }
     const nextKeys = [
       ...new Set(
         document.labelKeys
