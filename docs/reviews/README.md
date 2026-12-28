@@ -1,11 +1,11 @@
 ---
 title: Reviews index
-updated: 2026-12-19
+updated: 2026-12-28
 ---
 
 # Reviews（P6 Check）
 
-PDCA Check 記録。個別ファイルが正本。計画は [`.agents/plans/`](../../.agents/plans/README.md)。
+PDCA Check 記録。個別ファイルが正本。本文は記録した日の状態で、今の状態は [STATUS](../STATUS.md)。2026-12-25 以降の確認は、各 PR（1–23）の本文にある。計画は [`.agents/plans/`](../../.agents/plans/README.md)。
 
 ## 2026-12-19
 

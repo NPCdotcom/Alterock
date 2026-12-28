@@ -4,7 +4,7 @@ kind: operations
 status: agreed
 agreed_at: "2026-12-10"
 owner: project-team
-updated: 2026-12-25
+updated: 2026-12-28
 sources:
   - ./phase0-roadmap.md
   - ./account-boundaries.md
@@ -152,8 +152,8 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
 | 方針 | GitHub ログイン + 招待ロール `agent` / `approver`（兼任可）。**招待なしでは閲覧不可** |
 | エッジ | `staticwebapp.config.json` — webhook/health/`/.auth/*` 以外は `agent` または `approver` |
 | 許可メンバー | Charter 共同者: `NPCdotcom` · `Takasaki-06` · `waho75` · `fuwa-shacho`（メンター言及の 5 枠のうち 4） |
-| 招待 | 2026-12-17 発行（有効 7 日 · リンクは `.deploy/swa-invites.json` · 未 commit） |
-| API | `ALTEROCK_AUTHZ_MODE=swa` · reflect は approver のみ · BYO 向け `ALTEROCK_SWA_ROLE_OVERRIDES` |
+| 招待 | 上の4名は受諾済み（2026-12-28 にユーザー一覧で確認）。リンクは `.deploy/swa-invites.json`（未 commit） |
+| API | `ALTEROCK_AUTHZ_MODE=swa` · 採用と reflect は approver のみ · BYO 向け `ALTEROCK_SWA_ROLE_OVERRIDES` |
 | API の前提 | App Service 認証（Easy Auth）が有効であること。`WEBSITE_AUTH_ENABLED=True` か `ALTEROCK_PLATFORM_AUTH=enforced` が無いと、権限が必要な API は 401。後者は Easy Auth の有効を確認してから設定する |
 | 通常 UI | レビュー器（`ReviewWorkspace`）。従来パネルは Debug。2026-12-17 に SWA + API 反映 |
 | Check | [`../../reviews/2026-12-12-mvp-g2-swa-auth-check.md`](../../reviews/2026-12-12-mvp-g2-swa-auth-check.md) · 運用メモ [`../../reviews/2026-12-17-swa-invite-lock-check.md`](../../reviews/2026-12-17-swa-invite-lock-check.md) · [`../../reviews/2026-12-17-review-workspace-vessel-check.md`](../../reviews/2026-12-17-review-workspace-vessel-check.md) |
@@ -192,6 +192,7 @@ AlterBooth 配下サブが用意できたら **同 Bicep を差し替えて移�
 - Orphan worker（eastus）削除
 - Queue stranded reclaim 自動化
 - Japan East の Y1 quota 申請（任意）
-- SWA 招待 3 名の受諾（期限 2026-12-24）
+- 無料試用の終了日の確認（遅くとも 2027-01-09 ごろの見込み）
+- API の Backlog 返信は mock 固定（投稿されない）。live の接続は未実装
 - GitHub token を durable PAT/App へ
 - L5 Identity picker は Alterbooth Azure Go 後

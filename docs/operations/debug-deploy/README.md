@@ -3,7 +3,7 @@ title: Debug deploy — operations index
 status: agreed
 agreed_at: "2026-12-10"
 owner: project-team
-updated: 2026-12-17
+updated: 2026-12-28
 ---
 
 # Debug deploy — operations index

@@ -1,6 +1,6 @@
 ---
 title: Alterock project documentation
-updated: 2026-12-17
+updated: 2026-12-28
 ---
 
 # Alterock — プロジェクトドキュメント
@@ -33,13 +33,15 @@ updated: 2026-12-17
 実装計画（PDCA）: [`.agents/plans/`](../.agents/plans/README.md)  
 Git: [`.agents/docs/GIT_WORKFLOW.md`](../.agents/docs/GIT_WORKFLOW.md)
 
-## 現状（要約 · 2026-12-17）
+## 現状（要約 · 2026-12-28）
 
 - **到達**: L-Algo · L-Debug · L-Product（G1+G2）· G3 · **Wave 1/2**（catalog Postgres · AOAI draft/classify · GitHub discovery · unified pipeline）
-- **SWA**: GitHub ログインだけでは入れない。招待ロール `agent`/`approver` の開発メンバー限定
-- **画面**: 通常はレビュー器（一覧 → 質問+草案 → 承認）。従来パネルは Debug。SWA に反映済み
+- **SWA**: GitHub ログインだけでは入れない。招待ロール `agent`/`approver` の開発メンバー限定（4名とも受諾済み）
+- **画面**: 通常はレビュー器（一覧 → 質問+草案 → 承認）。管理画面は Debug。SWA に反映済み
+- **2026-12-25 以降**: AI のラベル案 · ラベル文書 · 公式ページと受け取った資料の利用 · 資料を読む許可 · 運用から学ぶ仕組み（PR 1–23、反映済み）
+- **未接続**: 採用した回答の Backlog への投稿（テスト接続）と、GitHub への書き戻し
 - **企業接続前**: Alterbooth Azure Go / L5 Identity は保留
-- **正本プログラム**: [`design/programs/durable-binding-and-ai-adapters.md`](design/programs/durable-binding-and-ai-adapters.md)
+- **正本プログラム**: [`design/README.md`](design/README.md) の H3 の行
 - **定例 2026-12-17**: [`design/programs/standup-2026-12-17-deliberation.md`](design/programs/standup-2026-12-17-deliberation.md)（draft · 会議認識と実装のずれ · レビュー器 B 実装）
 - **設計ギャップ**: capability 別 H1–H4 本文は後回し可（STATUS §6）
 
