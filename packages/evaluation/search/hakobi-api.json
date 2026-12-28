@@ -1,0 +1,604 @@
+{
+  "productId": "hakobi-api",
+  "documents": [
+    {
+      "id": "address",
+      "type": "manual",
+      "title": "住所の書き方",
+      "labels": [
+        "request"
+      ],
+      "body": "postal_code はハイフンなしの7桁。都道府県から番地までを address1、建物と部屋番号を address2 に入れる。"
+    },
+    {
+      "id": "size",
+      "type": "manual",
+      "title": "大きさと重さ",
+      "labels": [
+        "request"
+      ],
+      "body": "3辺の合計は160cm、重さは25kgまで。超えると 422 と size_exceeded を返す。"
+    },
+    {
+      "id": "pickup",
+      "type": "manual",
+      "title": "集荷の時間帯",
+      "labels": [
+        "request"
+      ],
+      "body": "pickup_window は午前、午後、夕方の3つ。当日の集荷は、11時までに作った荷物だけ。"
+    },
+    {
+      "id": "cancel",
+      "type": "manual",
+      "title": "荷物の取り消し",
+      "labels": [
+        "request"
+      ],
+      "body": "集荷の前なら DELETE で取り消せる。集荷の後は 409 を返すので、返品の荷物を作る。"
+    },
+    {
+      "id": "label",
+      "type": "manual",
+      "title": "送り状の印刷",
+      "labels": [
+        "request"
+      ],
+      "body": "GET /shipments/{id}/label が PDF の URL を返す。大きさは A6。URL は1時間で使えなくなる。"
+    },
+    {
+      "id": "cool",
+      "type": "manual",
+      "title": "冷蔵と冷凍",
+      "labels": [
+        "request"
+      ],
+      "body": "temperature に chilled か frozen を入れる。離島には送れない。"
+    },
+    {
+      "id": "cod",
+      "type": "manual",
+      "title": "代金引換",
+      "labels": [
+        "request"
+      ],
+      "body": "cod_amount に円で入れる。上限は30万円。手数料は受け取る人が払う。"
+    },
+    {
+      "id": "insurance",
+      "type": "manual",
+      "title": "荷物の補償",
+      "labels": [
+        "request"
+      ],
+      "body": "1個につき30万円まで補償する。超える品物は declared_value を入れて上乗せする。"
+    },
+    {
+      "id": "batch",
+      "type": "manual",
+      "title": "まとめて作る",
+      "labels": [
+        "request"
+      ],
+      "body": "POST /shipments/batch で一度に100件まで作れる。1件が失敗しても残りは作られる。失敗した分は errors に並ぶ。"
+    },
+    {
+      "id": "rates",
+      "type": "manual",
+      "title": "送料の見積もり",
+      "labels": [
+        "request"
+      ],
+      "body": "POST /rates は荷物を作らず、料金だけを返す。金額は税込み。"
+    },
+    {
+      "id": "island",
+      "type": "manual",
+      "title": "離島への配送",
+      "labels": [
+        "request"
+      ],
+      "body": "通常より2日から5日多くかかる。追加の料金は1個1,200円。"
+    },
+    {
+      "id": "date",
+      "type": "manual",
+      "title": "届ける日の指定",
+      "labels": [
+        "request"
+      ],
+      "body": "delivery_date は、作った日の翌々日から14日先まで。範囲の外は 422 を返す。"
+    },
+    {
+      "id": "banned",
+      "type": "manual",
+      "title": "送れない品物",
+      "labels": [
+        "request"
+      ],
+      "body": "電池だけの荷物、スプレー缶、現金は送れない。見つかると差出人に戻し、送料は返さない。"
+    },
+    {
+      "id": "errors",
+      "type": "manual",
+      "title": "エラーの形",
+      "labels": [
+        "request"
+      ],
+      "body": "code、message、field が入る。field は間違っている項目の名前。"
+    },
+    {
+      "id": "timeout",
+      "type": "manual",
+      "title": "応答の時間",
+      "labels": [
+        "request"
+      ],
+      "body": "通常は1秒以内に返す。30秒を過ぎると打ち切り、504 を返す。"
+    },
+    {
+      "id": "version",
+      "type": "manual",
+      "title": "API の版",
+      "labels": [
+        "request"
+      ],
+      "body": "Hakobi-Version ヘッダーに日付を入れる。省くと、キーを作った日の版になる。古い版は2年間使える。"
+    },
+    {
+      "id": "charset",
+      "type": "manual",
+      "title": "文字の種類",
+      "labels": [
+        "request"
+      ],
+      "body": "UTF-8 だけを受け付ける。絵文字と機種依存文字は送り状に印刷できず、「?」に変わる。"
+    },
+    {
+      "id": "test-data",
+      "type": "manual",
+      "title": "テスト用の住所",
+      "labels": [
+        "request"
+      ],
+      "body": "郵便番号 0000001 は必ず配達済み、0000002 は必ず失敗になる。テスト用のキーだけで使える。"
+    },
+    {
+      "id": "billing",
+      "type": "manual",
+      "title": "請求の締め",
+      "labels": [
+        "request"
+      ],
+      "body": "月末に締め、翌月末に口座から引き落とす。荷物ごとの料金は GET /invoices で取れる。"
+    },
+    {
+      "id": "return",
+      "type": "manual",
+      "title": "返品の荷物",
+      "labels": [
+        "request"
+      ],
+      "body": "return_of に元の荷物の番号を入れる。宛先と差出人が入れ替わる。着払いも選べる。"
+    },
+    {
+      "id": "filter",
+      "type": "manual",
+      "title": "一覧の絞り込み",
+      "labels": [
+        "request"
+      ],
+      "body": "created_from と created_to で期間、status で状態を選ぶ。期間は最長90日。"
+    },
+    {
+      "id": "edit",
+      "type": "manual",
+      "title": "宛先の変更",
+      "labels": [
+        "request"
+      ],
+      "body": "集荷の前は PATCH で直せる。集荷の後は、配送会社に電話で伝える。"
+    },
+    {
+      "id": "metadata",
+      "type": "manual",
+      "title": "自由に使える項目",
+      "labels": [
+        "request"
+      ],
+      "body": "metadata に注文番号などを20個まで入れられる。Webhook にも同じ値が入る。"
+    },
+    {
+      "id": "endpoint",
+      "type": "manual",
+      "title": "通知先の登録",
+      "labels": [
+        "webhook"
+      ],
+      "body": "管理画面の「通知先」で5つまで登録できる。https の URL だけを使える。"
+    },
+    {
+      "id": "ip",
+      "type": "manual",
+      "title": "送信元の IP アドレス",
+      "labels": [
+        "webhook"
+      ],
+      "body": "Webhook は決まった3つの IP アドレスから送る。ファイアウォールで許可する。一覧は管理画面にある。"
+    },
+    {
+      "id": "order",
+      "type": "manual",
+      "title": "通知の順番",
+      "labels": [
+        "webhook"
+      ],
+      "body": "届く順番は決まっていない。occurred_at を比べて、古いものは無視する。"
+    },
+    {
+      "id": "resend",
+      "type": "manual",
+      "title": "通知の再送",
+      "labels": [
+        "webhook"
+      ],
+      "body": "管理画面の「通知の記録」から、過去7日分を手で送り直せる。"
+    },
+    {
+      "id": "failed",
+      "type": "manual",
+      "title": "配達できなかったとき",
+      "labels": [
+        "tracking"
+      ],
+      "body": "不在のときは failed になり、翌日もう一度運ぶ。3回続くと差出人に戻る。"
+    },
+    {
+      "id": "page",
+      "type": "manual",
+      "title": "受け取る人向けのページ",
+      "labels": [
+        "tracking"
+      ],
+      "body": "tracking_url を渡すと、ログインなしで状況を見られる。配達から30日で消える。"
+    },
+    {
+      "id": "proof",
+      "type": "manual",
+      "title": "受け取りの証明",
+      "labels": [
+        "tracking"
+      ],
+      "body": "delivered の荷物は、proof に時刻とサインの画像が入る。90日間残る。"
+    },
+    {
+      "id": "eta",
+      "type": "manual",
+      "title": "到着の予定",
+      "labels": [
+        "tracking"
+      ],
+      "body": "estimated_at に予定の時刻が入る。天候や渋滞による遅れは反映されない。"
+    },
+    {
+      "id": "rotate",
+      "type": "manual",
+      "title": "キーの入れ替え",
+      "labels": [
+        "auth"
+      ],
+      "body": "新しいキーを作っても、古いキーは72時間使える。漏れたときは「すぐ止める」を押す。"
+    },
+    {
+      "id": "scope",
+      "type": "manual",
+      "title": "キーの権限",
+      "labels": [
+        "auth"
+      ],
+      "body": "読むだけのキーで使えるのは GET だけ。書き込むと 403 を返す。"
+    }
+  ],
+  "questions": [
+    {
+      "id": "HKS-01",
+      "use": "tune",
+      "kind": "similar",
+      "labels": [
+        "request"
+      ],
+      "title": "冷蔵の荷物を離島に送れますか",
+      "body": "冷蔵の品物を離島のお客様に送りたいです。",
+      "right": [
+        "cool"
+      ]
+    },
+    {
+      "id": "HKS-02",
+      "use": "check",
+      "kind": "similar",
+      "labels": [
+        "request"
+      ],
+      "title": "返品の荷物の作り方",
+      "body": "お客様から返品の連絡がありました。宛先と差出人を入れ替えて作るのですか。",
+      "right": [
+        "return"
+      ]
+    },
+    {
+      "id": "HKS-03",
+      "use": "tune",
+      "kind": "similar",
+      "labels": [
+        "request"
+      ],
+      "title": "絵文字が ? に変わります",
+      "body": "宛名に絵文字を入れたら、送り状の印刷で ? に変わっていました。",
+      "right": [
+        "charset"
+      ]
+    },
+    {
+      "id": "HKS-04",
+      "use": "tune",
+      "kind": "similar",
+      "labels": [
+        "tracking"
+      ],
+      "title": "通知の再送はできますか",
+      "body": "こちらのサーバーが止まっていて、昨日の配達済みの通知を受け取れませんでした。",
+      "right": [
+        "resend"
+      ]
+    },
+    {
+      "id": "HKS-05",
+      "use": "check",
+      "kind": "similar",
+      "labels": [
+        "request"
+      ],
+      "title": "荷物を作ると 403 になります",
+      "body": "読むだけのキーです。GET は使えますが、POST では 403 が返ります。",
+      "right": [
+        "scope"
+      ]
+    },
+    {
+      "id": "HKS-06",
+      "use": "check",
+      "kind": "similar",
+      "labels": [
+        "webhook"
+      ],
+      "title": "failed の通知が来ました",
+      "body": "受け取る人が不在だったようです。翌日もう一度運んでもらえますか。",
+      "right": [
+        "failed"
+      ]
+    },
+    {
+      "id": "HKS-07",
+      "use": "tune",
+      "kind": "reworded",
+      "labels": [
+        "request"
+      ],
+      "title": "小笠原までどのくらいかかりますか",
+      "body": "父島のお客様から注文が入りました。日数と費用を知りたいです。",
+      "right": [
+        "island"
+      ]
+    },
+    {
+      "id": "HKS-08",
+      "use": "check",
+      "kind": "reworded",
+      "labels": [
+        "request"
+      ],
+      "title": "名前の一部が別の記号になります",
+      "body": "珍しい漢字の名字の方で、伝票の字がおかしくなっていました。",
+      "right": [
+        "charset"
+      ]
+    },
+    {
+      "id": "HKS-09",
+      "use": "tune",
+      "kind": "reworded",
+      "labels": [
+        "request"
+      ],
+      "title": "秘密の文字列を GitHub に載せてしまいました",
+      "body": "公開の場所に置いてしまい、誰かに使われないか心配です。",
+      "right": [
+        "rotate"
+      ]
+    },
+    {
+      "id": "HKS-10",
+      "use": "tune",
+      "kind": "reworded",
+      "labels": [
+        "request"
+      ],
+      "title": "社内のサーバーまで届きません",
+      "body": "外からの通信を遮断しています。どこから来るものを通せばよいですか。",
+      "right": [
+        "ip"
+      ]
+    },
+    {
+      "id": "HKS-11",
+      "use": "tune",
+      "kind": "reworded",
+      "labels": [
+        "request"
+      ],
+      "title": "買った人に今どこにあるか見せたい",
+      "body": "自分で画面を作らずに済む方法はありますか。",
+      "right": [
+        "page"
+      ]
+    },
+    {
+      "id": "HKS-12",
+      "use": "check",
+      "kind": "reworded",
+      "labels": [
+        "webhook"
+      ],
+      "title": "届いていないと言われました",
+      "body": "確かに渡したことを示せるものはありますか。",
+      "right": [
+        "proof"
+      ]
+    },
+    {
+      "id": "HKS-13",
+      "use": "check",
+      "kind": "plain",
+      "labels": [
+        "request"
+      ],
+      "title": "28kg の荷物を作れません",
+      "body": "422 が返ってきます。重さの上限はありますか。",
+      "right": [
+        "size"
+      ]
+    },
+    {
+      "id": "HKS-14",
+      "use": "check",
+      "kind": "plain",
+      "labels": [
+        "request"
+      ],
+      "title": "荷物を取り消したい",
+      "body": "間違えて作りました。まだ集荷に来ていません。",
+      "right": [
+        "cancel"
+      ]
+    },
+    {
+      "id": "HKS-15",
+      "use": "tune",
+      "kind": "plain",
+      "labels": [
+        "webhook"
+      ],
+      "title": "通知先を2つにしたい",
+      "body": "本番と検証の両方のサーバーで受け取りたいです。",
+      "right": [
+        "endpoint"
+      ]
+    },
+    {
+      "id": "HKS-16",
+      "use": "check",
+      "kind": "plain",
+      "labels": [
+        "tracking"
+      ],
+      "title": "estimated_at が変わりません",
+      "body": "大雪で遅れているはずなのに、予定の時刻が同じままです。",
+      "right": [
+        "eta"
+      ]
+    },
+    {
+      "id": "HKS-17",
+      "use": "tune",
+      "kind": "plain",
+      "labels": [
+        "auth"
+      ],
+      "title": "キーを新しくしたい",
+      "body": "サービスを止めずに入れ替えられますか。",
+      "right": [
+        "rotate"
+      ]
+    },
+    {
+      "id": "HKS-18",
+      "use": "tune",
+      "kind": "plain",
+      "labels": [
+        "request"
+      ],
+      "title": "一度に80件作りたい",
+      "body": "1件ずつ送ると時間がかかります。",
+      "right": [
+        "batch"
+      ]
+    },
+    {
+      "id": "HKS-19",
+      "use": "check",
+      "kind": "none",
+      "labels": [
+        "request"
+      ],
+      "title": "海外に送れますか",
+      "body": "台湾のお客様から注文がありました。",
+      "right": []
+    },
+    {
+      "id": "HKS-20",
+      "use": "tune",
+      "kind": "none",
+      "labels": [
+        "webhook"
+      ],
+      "title": "Slack に直接つなげますか",
+      "body": "間にサーバーを置かずに、チャンネルに出したいです。",
+      "right": []
+    },
+    {
+      "id": "HKS-21",
+      "use": "tune",
+      "kind": "none",
+      "labels": [
+        "tracking"
+      ],
+      "title": "運転手の電話番号を知りたい",
+      "body": "急ぎなので、直接話したいです。",
+      "right": []
+    },
+    {
+      "id": "HKS-22",
+      "use": "tune",
+      "kind": "none",
+      "labels": [
+        "auth"
+      ],
+      "title": "社員ごとに別のアカウントを作れますか",
+      "body": "管理画面に入る人を分けたいです。",
+      "right": []
+    },
+    {
+      "id": "HKS-23",
+      "use": "tune",
+      "kind": "none",
+      "labels": [
+        "request"
+      ],
+      "title": "GraphQL はありますか",
+      "body": "必要な項目だけを取りたいです。",
+      "right": []
+    },
+    {
+      "id": "HKS-24",
+      "use": "check",
+      "kind": "none",
+      "labels": [
+        "request"
+      ],
+      "title": "段ボールを買えますか",
+      "body": "梱包の材料も一緒に頼みたいです。",
+      "right": []
+    }
+  ]
+}

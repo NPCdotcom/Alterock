@@ -1,0 +1,725 @@
+{
+  "productId": "hakobi-api",
+  "questions": [
+    {
+      "id": "HKR-01",
+      "round": 2,
+      "labels": [
+        "request"
+      ],
+      "title": "アイスを送りたい",
+      "body": "溶けないように運べますか。",
+      "right": [
+        "cool"
+      ]
+    },
+    {
+      "id": "HKR-02",
+      "round": 3,
+      "labels": [
+        "request"
+      ],
+      "title": "冷やしたまま運びたい",
+      "body": "チーズを送ります。島にも届きますか。",
+      "right": [
+        "cool"
+      ]
+    },
+    {
+      "id": "HKR-03",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "生ものを凍ったまま届けたい",
+      "body": "どの項目に何を入れますか。",
+      "right": [
+        "cool"
+      ]
+    },
+    {
+      "id": "HKR-04",
+      "round": 2,
+      "labels": [
+        "request"
+      ],
+      "title": "お客様が送り返したいそうです",
+      "body": "元の番号を使って作れますか。",
+      "right": [
+        "return"
+      ]
+    },
+    {
+      "id": "HKR-05",
+      "round": 3,
+      "labels": [
+        "request"
+      ],
+      "title": "送り返す分の送料",
+      "body": "お客様に払ってもらう形にできますか。",
+      "right": [
+        "return"
+      ]
+    },
+    {
+      "id": "HKR-06",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "不良品を送り返してもらいたい",
+      "body": "新しく荷物を作るとき、何を指定しますか。",
+      "right": [
+        "return"
+      ]
+    },
+    {
+      "id": "HKR-07",
+      "round": 2,
+      "labels": [
+        "request"
+      ],
+      "title": "宛名の記号が消えます",
+      "body": "ハートを付けた名前です。",
+      "right": [
+        "charset"
+      ]
+    },
+    {
+      "id": "HKR-08",
+      "round": 3,
+      "labels": [
+        "request"
+      ],
+      "title": "「髙」が ? になります",
+      "body": "伝票に正しく出したいです。",
+      "right": [
+        "charset"
+      ]
+    },
+    {
+      "id": "HKR-09",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "伝票の丸数字が化けます",
+      "body": "①と書いた所が違う字になります。",
+      "right": [
+        "charset"
+      ]
+    },
+    {
+      "id": "HKR-10",
+      "round": 2,
+      "labels": [
+        "tracking"
+      ],
+      "title": "昨日の分をもう一度受け取りたい",
+      "body": "受け取る側のプログラムが落ちていました。",
+      "right": [
+        "resend"
+      ]
+    },
+    {
+      "id": "HKR-11",
+      "round": 3,
+      "labels": [
+        "tracking"
+      ],
+      "title": "受け取り損ねた分を取り直したい",
+      "body": "3日前の配達の知らせです。",
+      "right": [
+        "resend"
+      ]
+    },
+    {
+      "id": "HKR-12",
+      "round": "used",
+      "labels": [
+        "tracking"
+      ],
+      "title": "受け取る側が落ちていた間の知らせ",
+      "body": "今からでも取れますか。",
+      "right": [
+        "resend"
+      ]
+    },
+    {
+      "id": "HKR-13",
+      "round": 2,
+      "labels": [
+        "request"
+      ],
+      "title": "読めるのに書けません",
+      "body": "一覧は取れますが、登録すると断られます。",
+      "right": [
+        "scope"
+      ]
+    },
+    {
+      "id": "HKR-14",
+      "round": 3,
+      "labels": [
+        "request"
+      ],
+      "title": "登録だけ断られます",
+      "body": "403 です。一覧は問題なく取れます。",
+      "right": [
+        "scope"
+      ]
+    },
+    {
+      "id": "HKR-15",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "取り消しが 403 で断られます",
+      "body": "荷物の情報は読めています。",
+      "right": [
+        "scope"
+      ]
+    },
+    {
+      "id": "HKR-16",
+      "round": 2,
+      "labels": [
+        "webhook"
+      ],
+      "title": "留守だったようです",
+      "body": "荷物はこの後どうなりますか。",
+      "right": [
+        "failed"
+      ]
+    },
+    {
+      "id": "HKR-17",
+      "round": 3,
+      "labels": [
+        "webhook"
+      ],
+      "title": "2回続けて留守でした",
+      "body": "次はいつ来ますか。",
+      "right": [
+        "failed"
+      ]
+    },
+    {
+      "id": "HKR-18",
+      "round": "used",
+      "labels": [
+        "webhook"
+      ],
+      "title": "受け取る人がずっと留守です",
+      "body": "荷物は戻ってきますか。",
+      "right": [
+        "failed"
+      ]
+    },
+    {
+      "id": "HKR-19",
+      "round": 2,
+      "labels": [
+        "request"
+      ],
+      "title": "沖縄の離れた島に送ります",
+      "body": "何日みておけばよいですか。",
+      "right": [
+        "island"
+      ]
+    },
+    {
+      "id": "HKR-20",
+      "round": 3,
+      "labels": [
+        "request"
+      ],
+      "title": "佐渡島への料金",
+      "body": "普通より高くなりますか。",
+      "right": [
+        "island"
+      ]
+    },
+    {
+      "id": "HKR-21",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "五島列島へ送る場合",
+      "body": "いつもより遅くなりますか。",
+      "right": [
+        "island"
+      ]
+    },
+    {
+      "id": "HKR-22",
+      "round": 2,
+      "labels": [
+        "request"
+      ],
+      "title": "キーが漏れたかもしれません",
+      "body": "退職した人が知っています。",
+      "right": [
+        "rotate"
+      ]
+    },
+    {
+      "id": "HKR-23",
+      "round": 3,
+      "labels": [
+        "request"
+      ],
+      "title": "キーをすぐ使えなくしたい",
+      "body": "間違えて外の人に送りました。",
+      "right": [
+        "rotate"
+      ]
+    },
+    {
+      "id": "HKR-24",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "キーをチャットに貼ってしまいました",
+      "body": "古いほうを今すぐ無効にしたいです。",
+      "right": [
+        "rotate"
+      ]
+    },
+    {
+      "id": "HKR-25",
+      "round": 2,
+      "labels": [
+        "request"
+      ],
+      "title": "ファイアウォールに何を書けばよいですか",
+      "body": "そちらから来る通信を許したいです。",
+      "right": [
+        "ip"
+      ]
+    },
+    {
+      "id": "HKR-26",
+      "round": 3,
+      "labels": [
+        "request"
+      ],
+      "title": "許可する番号を教えてください",
+      "body": "会社の決まりで、相手を登録しないと通せません。",
+      "right": [
+        "ip"
+      ]
+    },
+    {
+      "id": "HKR-27",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "会社のファイアウォールで止まります",
+      "body": "相手の番号を登録する必要があります。",
+      "right": [
+        "ip"
+      ]
+    },
+    {
+      "id": "HKR-28",
+      "round": 2,
+      "labels": [
+        "request"
+      ],
+      "title": "注文した人が自分で見られるようにしたい",
+      "body": "荷物の今の場所です。",
+      "right": [
+        "page"
+      ]
+    },
+    {
+      "id": "HKR-29",
+      "round": 3,
+      "labels": [
+        "request"
+      ],
+      "title": "注文した人に送る URL はありますか",
+      "body": "会員登録なしで見せたいです。",
+      "right": [
+        "page"
+      ]
+    },
+    {
+      "id": "HKR-30",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "注文した人から「今どこ」と聞かれます",
+      "body": "自分で確かめてもらえる方法はありますか。",
+      "right": [
+        "page"
+      ]
+    },
+    {
+      "id": "HKR-31",
+      "round": 2,
+      "labels": [
+        "webhook"
+      ],
+      "title": "受け取ったかどうかでもめています",
+      "body": "サインは残っていますか。",
+      "right": [
+        "proof"
+      ]
+    },
+    {
+      "id": "HKR-32",
+      "round": 3,
+      "labels": [
+        "webhook"
+      ],
+      "title": "サインを見たい",
+      "body": "先月届けた分です。",
+      "right": [
+        "proof"
+      ]
+    },
+    {
+      "id": "HKR-33",
+      "round": "used",
+      "labels": [
+        "webhook"
+      ],
+      "title": "サインの画像はいつまで取れますか",
+      "body": "お客様から受け取っていないと言われました。",
+      "right": [
+        "proof"
+      ]
+    },
+    {
+      "id": "HKR-34",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "今日中に取りに来てほしい",
+      "body": "昼過ぎに作っても間に合いますか。",
+      "right": [
+        "pickup"
+      ]
+    },
+    {
+      "id": "HKR-35",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "伝票を紙に出したい",
+      "body": "どこから取れますか。",
+      "right": [
+        "label"
+      ]
+    },
+    {
+      "id": "HKR-36",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "届いたときに払ってもらいたい",
+      "body": "10万円の品物です。",
+      "right": [
+        "cod"
+      ]
+    },
+    {
+      "id": "HKR-37",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "50万円の時計を送ります",
+      "body": "壊れたときが心配です。",
+      "right": [
+        "insurance"
+      ]
+    },
+    {
+      "id": "HKR-38",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "いくらかかるか先に知りたい",
+      "body": "まだ送るかどうか決めていません。",
+      "right": [
+        "rates"
+      ]
+    },
+    {
+      "id": "HKR-39",
+      "round": "used",
+      "labels": [
+        "request"
+      ],
+      "title": "急に返ってくる形が変わりました",
+      "body": "何も直していません。",
+      "right": [
+        "version"
+      ]
+    },
+    {
+      "id": "HKR-40",
+      "round": "used",
+      "labels": [
+        "tracking"
+      ],
+      "title": "配達済みの後に輸送中が来ました",
+      "body": "どちらが新しいのですか。",
+      "right": [
+        "order"
+      ]
+    },
+    {
+      "id": "HKR-41",
+      "round": "used",
+      "labels": [
+        "tracking"
+      ],
+      "title": "住所を間違えました",
+      "body": "まだ取りに来ていません。",
+      "right": [
+        "edit"
+      ]
+    },
+    {
+      "id": "HKV-01",
+      "round": "seen",
+      "labels": [
+        "request"
+      ],
+      "title": "ケーキを送ります",
+      "body": "常温だと傷むので、温度を指定したいです。",
+      "right": [
+        "cool"
+      ]
+    },
+    {
+      "id": "HKV-02",
+      "round": "seen",
+      "labels": [
+        "request"
+      ],
+      "title": "サイズが合わない服を戻してもらいます",
+      "body": "お客様の住所から倉庫へ送る荷物を作れますか。",
+      "right": [
+        "return"
+      ]
+    },
+    {
+      "id": "HKV-03",
+      "round": "seen",
+      "labels": [
+        "request"
+      ],
+      "title": "送り状の名前に「?」が混ざります",
+      "body": "「﨑」という字を使っています。",
+      "right": [
+        "charset"
+      ]
+    },
+    {
+      "id": "HKV-04",
+      "round": "seen",
+      "labels": [
+        "tracking"
+      ],
+      "title": "夜中の障害で通知を取りこぼしました",
+      "body": "もう一度送ってもらえますか。",
+      "right": [
+        "resend"
+      ]
+    },
+    {
+      "id": "HKV-05",
+      "round": "seen",
+      "labels": [
+        "request"
+      ],
+      "title": "GET は通るのに POST が通りません",
+      "body": "同じキーを使っています。",
+      "right": [
+        "scope"
+      ]
+    },
+    {
+      "id": "HKV-06",
+      "round": "seen",
+      "labels": [
+        "webhook"
+      ],
+      "title": "届け先が不在でした",
+      "body": "もう一度行ってもらえますか。",
+      "right": [
+        "failed"
+      ]
+    },
+    {
+      "id": "HKV-07",
+      "round": "seen",
+      "labels": [
+        "request"
+      ],
+      "title": "石垣島に届けたい",
+      "body": "追加でお金がかかりますか。",
+      "right": [
+        "island"
+      ]
+    },
+    {
+      "id": "HKV-08",
+      "round": "seen",
+      "labels": [
+        "request"
+      ],
+      "title": "キーを公開の場所に載せてしまいました",
+      "body": "急いで使えなくしたいです。",
+      "right": [
+        "rotate"
+      ]
+    },
+    {
+      "id": "HKV-09",
+      "round": "seen",
+      "labels": [
+        "request"
+      ],
+      "title": "社内の決まりで、知らない相手からの通信を受けられません",
+      "body": "通知はどこから来ますか。",
+      "right": [
+        "ip"
+      ]
+    },
+    {
+      "id": "HKV-10",
+      "round": "seen",
+      "labels": [
+        "request"
+      ],
+      "title": "買った人に荷物の様子を見せたい",
+      "body": "ログインさせずに済む方法はありますか。",
+      "right": [
+        "page"
+      ]
+    },
+    {
+      "id": "HKV-11",
+      "round": "seen",
+      "labels": [
+        "webhook"
+      ],
+      "title": "届いていないと言われました",
+      "body": "渡した証拠はありますか。",
+      "right": [
+        "proof"
+      ]
+    },
+    {
+      "id": "HKV-12",
+      "round": "unseen",
+      "labels": [
+        "request"
+      ],
+      "title": "来月の誕生日に着くようにしたい",
+      "body": "3週間先の日付を入れられますか。",
+      "right": [
+        "date"
+      ]
+    },
+    {
+      "id": "HKV-13",
+      "round": "unseen",
+      "labels": [
+        "request"
+      ],
+      "title": "モバイルバッテリーを送りたい",
+      "body": "電池だけでも運んでもらえますか。",
+      "right": [
+        "banned"
+      ]
+    },
+    {
+      "id": "HKV-14",
+      "round": "unseen",
+      "labels": [
+        "request"
+      ],
+      "title": "開発中に、届いた状態を試したい",
+      "body": "本物の荷物は作りたくありません。",
+      "right": [
+        "test-data"
+      ]
+    },
+    {
+      "id": "HKV-15",
+      "round": "unseen",
+      "labels": [
+        "request"
+      ],
+      "title": "先月使った分の支払いはいつですか",
+      "body": "荷物ごとの金額も知りたいです。",
+      "right": [
+        "billing"
+      ]
+    },
+    {
+      "id": "HKV-16",
+      "round": "unseen",
+      "labels": [
+        "request"
+      ],
+      "title": "先週作った荷物だけを取り出したい",
+      "body": "今は全部返ってきます。",
+      "right": [
+        "filter"
+      ]
+    },
+    {
+      "id": "HKV-17",
+      "round": "unseen",
+      "labels": [
+        "request"
+      ],
+      "title": "自分のサーバーの注文番号を一緒に持たせたい",
+      "body": "入れる場所はありますか。",
+      "right": [
+        "metadata"
+      ]
+    },
+    {
+      "id": "HKV-18",
+      "round": "unseen",
+      "labels": [
+        "tracking"
+      ],
+      "title": "返事が来ないまま切れました",
+      "body": "504 と出ています。",
+      "right": [
+        "timeout"
+      ]
+    },
+    {
+      "id": "HKV-19",
+      "round": "unseen",
+      "labels": [
+        "auth"
+      ],
+      "title": "断られた理由を画面に出したい",
+      "body": "どの項目が悪いのか分かりますか。",
+      "right": [
+        "errors"
+      ]
+    }
+  ]
+}

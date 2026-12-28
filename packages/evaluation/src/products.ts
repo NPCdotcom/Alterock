@@ -26,7 +26,7 @@ const QuestionSchema = z.object({
   good: z.string().min(1),
 });
 
-const ProductSchema = z.object({
+export const ProductSchema = z.object({
   productId: z.string().min(1),
   /** Names that must not appear in rules shared by all products. */
   names: z.array(z.string().min(1)).min(1),

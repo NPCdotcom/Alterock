@@ -1,0 +1,725 @@
+{
+  "productId": "tsumugi-keihi",
+  "questions": [
+    {
+      "id": "TMR-01",
+      "round": 2,
+      "labels": [
+        "apply"
+      ],
+      "title": "パーキング代を払いました",
+      "body": "取引先のビルに車を置いた分です。",
+      "right": [
+        "parking"
+      ]
+    },
+    {
+      "id": "TMR-02",
+      "round": 3,
+      "labels": [
+        "apply"
+      ],
+      "title": "車を止めたお金",
+      "body": "訪問先の近くで2時間止めました。出せますか。",
+      "right": [
+        "parking"
+      ]
+    },
+    {
+      "id": "TMR-03",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "訪問先でコインパーキングを使いました",
+      "body": "600円かかりました。経費になりますか。",
+      "right": [
+        "parking"
+      ]
+    },
+    {
+      "id": "TMR-04",
+      "round": 2,
+      "labels": [
+        "apply"
+      ],
+      "title": "3部署で分けたい",
+      "body": "懇親会のお金を、参加した3つの部署で分けます。",
+      "right": [
+        "split"
+      ]
+    },
+    {
+      "id": "TMR-05",
+      "round": 3,
+      "labels": [
+        "apply"
+      ],
+      "title": "割り勘のように入れたい",
+      "body": "うちと営業で6対4にしたいです。",
+      "right": [
+        "split"
+      ]
+    },
+    {
+      "id": "TMR-06",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "共同購入した機械の代金",
+      "body": "二つの課で持ち合うことになりました。どう入力しますか。",
+      "right": [
+        "split"
+      ]
+    },
+    {
+      "id": "TMR-07",
+      "round": 2,
+      "labels": [
+        "login"
+      ],
+      "title": "銀行を変えたい",
+      "body": "新しい銀行で受け取りたいです。どの画面で直しますか。",
+      "right": [
+        "account"
+      ]
+    },
+    {
+      "id": "TMR-08",
+      "round": 3,
+      "labels": [
+        "login"
+      ],
+      "title": "振り込まれる先を直したい",
+      "body": "引っ越して銀行を替えました。",
+      "right": [
+        "account"
+      ]
+    },
+    {
+      "id": "TMR-09",
+      "round": "used",
+      "labels": [
+        "login"
+      ],
+      "title": "受け取る銀行の支店が変わりました",
+      "body": "登録し直す場所が分かりません。",
+      "right": [
+        "account"
+      ]
+    },
+    {
+      "id": "TMR-10",
+      "round": 2,
+      "labels": [
+        "apply"
+      ],
+      "title": "レシートをなくしたかもしれません",
+      "body": "財布を探しても見つかりません。",
+      "right": [
+        "lost"
+      ]
+    },
+    {
+      "id": "TMR-11",
+      "round": 3,
+      "labels": [
+        "apply"
+      ],
+      "title": "紙を捨ててしまいました",
+      "body": "コンビニでもらったレシートです。どうすれば出せますか。",
+      "right": [
+        "lost"
+      ]
+    },
+    {
+      "id": "TMR-12",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "レシートが見当たりません",
+      "body": "先週の昼食の分です。証明するものがありません。",
+      "right": [
+        "lost"
+      ]
+    },
+    {
+      "id": "TMR-13",
+      "round": 2,
+      "labels": [
+        "apply"
+      ],
+      "title": "会社のカードで払いました",
+      "body": "自分で入力する必要がありますか。",
+      "right": [
+        "card"
+      ]
+    },
+    {
+      "id": "TMR-14",
+      "round": 3,
+      "labels": [
+        "apply"
+      ],
+      "title": "会社のカードの分が出てきません",
+      "body": "おととい新幹線の切符を買いました。",
+      "right": [
+        "card"
+      ]
+    },
+    {
+      "id": "TMR-15",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "会社のクレジットカードを使った分",
+      "body": "一覧にまだ表示されません。いつ出ますか。",
+      "right": [
+        "card"
+      ]
+    },
+    {
+      "id": "TMR-16",
+      "round": 2,
+      "labels": [
+        "apply"
+      ],
+      "title": "席を外したら最初の画面に戻りました",
+      "body": "書きかけの分は消えましたか。",
+      "right": [
+        "logout"
+      ]
+    },
+    {
+      "id": "TMR-17",
+      "round": 3,
+      "labels": [
+        "apply"
+      ],
+      "title": "会議から戻ると切れていました",
+      "body": "途中まで書いた内容が心配です。",
+      "right": [
+        "logout"
+      ]
+    },
+    {
+      "id": "TMR-18",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "昼休みの後、入り直しになりました",
+      "body": "半分まで書いた申請はどこにありますか。",
+      "right": [
+        "logout"
+      ]
+    },
+    {
+      "id": "TMR-19",
+      "round": 2,
+      "labels": [
+        "apply"
+      ],
+      "title": "お知らせを止めたい",
+      "body": "受信箱がいっぱいになります。",
+      "right": [
+        "notify"
+      ]
+    },
+    {
+      "id": "TMR-20",
+      "round": 3,
+      "labels": [
+        "apply"
+      ],
+      "title": "お知らせの種類を選びたい",
+      "body": "差し戻しのときだけ受け取りたいです。",
+      "right": [
+        "notify"
+      ]
+    },
+    {
+      "id": "TMR-21",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "受信箱がお知らせで埋まります",
+      "body": "必要なものだけにできますか。",
+      "right": [
+        "notify"
+      ]
+    },
+    {
+      "id": "TMR-22",
+      "round": 2,
+      "labels": [
+        "apply"
+      ],
+      "title": "パスワードが分かりません",
+      "body": "しばらく使っていませんでした。",
+      "right": [
+        "password"
+      ]
+    },
+    {
+      "id": "TMR-23",
+      "round": 3,
+      "labels": [
+        "apply"
+      ],
+      "title": "パスワードを作り直したい",
+      "body": "何度入れても違うと言われます。",
+      "right": [
+        "password"
+      ]
+    },
+    {
+      "id": "TMR-24",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "パスワードを忘れて困っています",
+      "body": "今日が締め切りの申請があります。",
+      "right": [
+        "password"
+      ]
+    },
+    {
+      "id": "TMR-25",
+      "round": 2,
+      "labels": [
+        "apply"
+      ],
+      "title": "今月で退職します",
+      "body": "立て替えた分は、いつまでに出せばよいですか。",
+      "right": [
+        "leaving"
+      ]
+    },
+    {
+      "id": "TMR-26",
+      "round": 3,
+      "labels": [
+        "apply"
+      ],
+      "title": "退職した後でも受け取れますか",
+      "body": "最後の月の交通費が残っています。",
+      "right": [
+        "leaving"
+      ]
+    },
+    {
+      "id": "TMR-27",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "退職の日が決まりました",
+      "body": "まだ出していない出張費があります。",
+      "right": [
+        "leaving"
+      ]
+    },
+    {
+      "id": "TMR-28",
+      "round": 2,
+      "labels": [
+        "apply"
+      ],
+      "title": "レシートの金額が違います",
+      "body": "1,280円なのに7,280円になりました。",
+      "right": [
+        "ocr"
+      ]
+    },
+    {
+      "id": "TMR-29",
+      "round": 3,
+      "labels": [
+        "apply"
+      ],
+      "title": "レシートの日付がおかしいです",
+      "body": "撮り直しても去年の日付になります。",
+      "right": [
+        "ocr"
+      ]
+    },
+    {
+      "id": "TMR-30",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "レシートを撮ると桁が増えます",
+      "body": "手で直してもよいですか。",
+      "right": [
+        "ocr"
+      ]
+    },
+    {
+      "id": "TMR-31",
+      "round": 2,
+      "labels": [
+        "apply"
+      ],
+      "title": "スマホを新しくしました",
+      "body": "確認の番号が届きません。",
+      "right": [
+        "code"
+      ]
+    },
+    {
+      "id": "TMR-32",
+      "round": 3,
+      "labels": [
+        "apply"
+      ],
+      "title": "スマホをなくしました",
+      "body": "番号を出せないので入れません。",
+      "right": [
+        "code"
+      ]
+    },
+    {
+      "id": "TMR-33",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "スマホの機種変更をしたら進めません",
+      "body": "番号を入れる画面で止まります。",
+      "right": [
+        "code"
+      ]
+    },
+    {
+      "id": "TMR-34",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "自分の車で出張しました",
+      "body": "ガソリン代はどう計算しますか。",
+      "right": [
+        "car"
+      ]
+    },
+    {
+      "id": "TMR-35",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "課長が入院しました",
+      "body": "承認が止まっています。",
+      "right": [
+        "absent"
+      ]
+    },
+    {
+      "id": "TMR-36",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "毎月同じ内容を入れています",
+      "body": "先月の分を使って楽をしたいです。",
+      "right": [
+        "copy"
+      ]
+    },
+    {
+      "id": "TMR-37",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "お客様の仕事の番号がまだありません",
+      "body": "先に出しても大丈夫ですか。",
+      "right": [
+        "project"
+      ]
+    },
+    {
+      "id": "TMR-38",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "セミナーの参加費",
+      "body": "来月の講座に申し込みたいです。",
+      "right": [
+        "training"
+      ]
+    },
+    {
+      "id": "TMR-39",
+      "round": "used",
+      "labels": [
+        "payment"
+      ],
+      "title": "家で働いた月の手当",
+      "body": "自分で出す必要がありますか。",
+      "right": [
+        "remote"
+      ]
+    },
+    {
+      "id": "TMR-40",
+      "round": "used",
+      "labels": [
+        "payment"
+      ],
+      "title": "先にお金を借りたい",
+      "body": "海外出張で現金が必要です。",
+      "right": [
+        "advance"
+      ]
+    },
+    {
+      "id": "TMR-41",
+      "round": "used",
+      "labels": [
+        "apply"
+      ],
+      "title": "小さな店の領収書に番号がありません",
+      "body": "T で始まる番号が見つかりません。",
+      "right": [
+        "invoice"
+      ]
+    },
+    {
+      "id": "TMV-01",
+      "round": "seen",
+      "labels": [
+        "apply"
+      ],
+      "title": "打ち合わせ先に車で行きました",
+      "body": "駐車した分の800円は出せますか。",
+      "right": [
+        "parking"
+      ]
+    },
+    {
+      "id": "TMV-02",
+      "round": "seen",
+      "labels": [
+        "apply"
+      ],
+      "title": "備品を隣の課と一緒に買いました",
+      "body": "半分ずつ払うことにしたいです。",
+      "right": [
+        "split"
+      ]
+    },
+    {
+      "id": "TMV-03",
+      "round": "seen",
+      "labels": [
+        "login"
+      ],
+      "title": "別の銀行で受け取りたくなりました",
+      "body": "この画面で口座番号を直せますか。",
+      "right": [
+        "account"
+      ]
+    },
+    {
+      "id": "TMV-04",
+      "round": "seen",
+      "labels": [
+        "apply"
+      ],
+      "title": "領収書を洗濯してしまいました",
+      "body": "読めないので付けられません。",
+      "right": [
+        "lost"
+      ]
+    },
+    {
+      "id": "TMV-05",
+      "round": "seen",
+      "labels": [
+        "apply"
+      ],
+      "title": "昨日、法人カードで備品を買いました",
+      "body": "まだ何も出てきませんが、自分で入れるのですか。",
+      "right": [
+        "card"
+      ]
+    },
+    {
+      "id": "TMV-06",
+      "round": "seen",
+      "labels": [
+        "apply"
+      ],
+      "title": "電話から戻ったら、また社員番号を聞かれました",
+      "body": "入力していた出張費は残っていますか。",
+      "right": [
+        "logout"
+      ]
+    },
+    {
+      "id": "TMV-07",
+      "round": "seen",
+      "labels": [
+        "apply"
+      ],
+      "title": "承認のたびにメールが来ます",
+      "body": "減らす方法はありますか。",
+      "right": [
+        "notify"
+      ]
+    },
+    {
+      "id": "TMV-08",
+      "round": "seen",
+      "labels": [
+        "apply"
+      ],
+      "title": "休み明けで合言葉を思い出せません",
+      "body": "新しくするにはどうしますか。",
+      "right": [
+        "password"
+      ]
+    },
+    {
+      "id": "TMV-09",
+      "round": "seen",
+      "labels": [
+        "apply"
+      ],
+      "title": "来週が最後の出勤です",
+      "body": "未提出の経費はどうなりますか。",
+      "right": [
+        "leaving"
+      ]
+    },
+    {
+      "id": "TMV-10",
+      "round": "seen",
+      "labels": [
+        "apply"
+      ],
+      "title": "写真から入った日付が違います",
+      "body": "去年になっていました。",
+      "right": [
+        "ocr"
+      ]
+    },
+    {
+      "id": "TMV-11",
+      "round": "seen",
+      "labels": [
+        "apply"
+      ],
+      "title": "携帯を水没させました",
+      "body": "確認コードを受け取れません。",
+      "right": [
+        "code"
+      ]
+    },
+    {
+      "id": "TMV-12",
+      "round": "unseen",
+      "labels": [
+        "apply"
+      ],
+      "title": "日帰りで大阪に行きました",
+      "body": "食事の分として決まった額はもらえますか。",
+      "right": [
+        "daily"
+      ]
+    },
+    {
+      "id": "TMV-13",
+      "round": "unseen",
+      "labels": [
+        "apply"
+      ],
+      "title": "取引先と食事をしました",
+      "body": "参加した人は全員書くのですか。",
+      "right": [
+        "dining"
+      ]
+    },
+    {
+      "id": "TMV-14",
+      "round": "unseen",
+      "labels": [
+        "apply"
+      ],
+      "title": "技術書を買いたい",
+      "body": "2,800円です。だれに許可を取りますか。",
+      "right": [
+        "books"
+      ]
+    },
+    {
+      "id": "TMV-15",
+      "round": "unseen",
+      "labels": [
+        "apply"
+      ],
+      "title": "訪問のときにお菓子を持っていきます",
+      "body": "いくらまで出せますか。",
+      "right": [
+        "gift"
+      ]
+    },
+    {
+      "id": "TMV-16",
+      "round": "unseen",
+      "labels": [
+        "apply"
+      ],
+      "title": "出張が中止になりました",
+      "body": "予約していたホテルの取り消しにお金がかかりました。",
+      "right": [
+        "cancel-fee"
+      ]
+    },
+    {
+      "id": "TMV-17",
+      "round": "unseen",
+      "labels": [
+        "apply"
+      ],
+      "title": "出した申請が止まっているようです",
+      "body": "今だれが見ていますか。",
+      "right": [
+        "status"
+      ]
+    },
+    {
+      "id": "TMV-18",
+      "round": "unseen",
+      "labels": [
+        "payment"
+      ],
+      "title": "夜遅くなって車で帰りました",
+      "body": "カードで払ったタクシーの分は出せますか。",
+      "right": [
+        "taxi"
+      ]
+    },
+    {
+      "id": "TMV-19",
+      "round": "unseen",
+      "labels": [
+        "receipt"
+      ],
+      "title": "今日出したら、いつ振り込まれますか",
+      "body": "26日です。",
+      "right": [
+        "closing"
+      ]
+    }
+  ]
+}

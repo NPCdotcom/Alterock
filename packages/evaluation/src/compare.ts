@@ -64,6 +64,31 @@ export const questionsFor = (target: Target, products: Product[]) =>
     .flatMap((product) => product.questions)
     .filter((question) => inTarget(target, question)).length;
 
+/** Fixed before measuring; see label-vector-loop.md. */
+const MAX_DROP = { 全体: 3, 確認用の質問: 5 };
+
+/** Whether B may take the place of A: no more errors, and hardly fewer points. */
+export function judgeNoHarm({ rows, verdict }: Comparison): { passed: boolean; detail: string } {
+  const lines = Object.entries(MAX_DROP).map(([name, limit]) => {
+    const row = rows.find((one) => one.name === name);
+    if (!row) return { passed: false, detail: `${name} は測れていない` };
+    const drop = row.points.A - row.points.B;
+    const errors = row.errors.B - row.errors.A;
+    return {
+      passed: drop <= limit && errors <= 1e-9,
+      detail: `${name} 点の低下 ${drop.toFixed(1)}（${limit}まで）、誤りの増え ${errors.toFixed(2)}`,
+    };
+  });
+  return {
+    // A missing reply would make the sides unequal.
+    passed: verdict !== "invalid" && lines.every(({ passed }) => passed),
+    detail: [
+      ...lines.map(({ detail }) => detail),
+      ...(verdict === "invalid" ? ["回答が欠けた質問がある"] : []),
+    ].join("、"),
+  };
+}
+
 const mean = (values: number[]) =>
   values.reduce((sum, value) => sum + value, 0) / values.length;
 

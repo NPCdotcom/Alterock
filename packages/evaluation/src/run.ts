@@ -8,25 +8,43 @@ import {
   InMemoryKnowledgeGenerationRepository,
   InMemoryTaxonomyRepository,
   type AnswerDraftComposer,
+  type KnowledgeDocumentRecord,
   type AnswerLesson,
 } from "@alterock/domain";
 import type { Reply, SideName } from "./compare.js";
 import type { OfficialPage, Product, Question } from "./products.js";
 import { scoreReply } from "./score.js";
 
-const TENANT = "evaluation";
+export const TENANT = "evaluation";
 const NOW = "2026-01-01T00:00:00.000Z";
 const TRIES = 3;
 
 export type Side = {
   lessons: readonly AnswerLesson[];
   deployment?: string;
+  /** Finds more documents than the labels do. */
+  more?: MoreDocuments;
+  /** Finds the labelled documents in place of the live search. */
+  instead?: FindDocuments;
 };
+
+/** Documents of the product for one question, best first; `found` are known already. */
+export type MoreDocuments = (
+  question: { title: string; body: string },
+  documents: KnowledgeDocumentRecord[],
+  found: Set<string>,
+) => Promise<KnowledgeDocumentRecord[]>;
+
+/** Labelled documents of the product for one question, best first. */
+export type FindDocuments = (
+  question: { title: string; body: string; labelKeys: string[] },
+  documents: KnowledgeDocumentRecord[],
+) => Promise<KnowledgeDocumentRecord[]>;
 
 export type AiEnv = Parameters<typeof createPipelineAwareDraftComposerFromEnv>[0];
 
 /** The product as Alterock would hold it, kept in memory only. */
-async function setUp(product: Product, officialPages: OfficialPage[]) {
+export async function setUp(product: Product, officialPages: OfficialPage[]) {
   const documents = new InMemoryKnowledgeDocumentRepository();
   const generations = new InMemoryKnowledgeGenerationRepository();
   const taxonomy = new InMemoryTaxonomyRepository();
@@ -102,6 +120,54 @@ async function setUp(product: Product, officialPages: OfficialPage[]) {
   return { documents, generations, taxonomy, inquiries };
 }
 
+const hitOf = (document: KnowledgeDocumentRecord) => ({
+  document,
+  // Without a label it would be taken for a page that anyone may use.
+  matchedLabels: [...document.labelKeys],
+  score: 0,
+  citation: {
+    documentId: document.documentId,
+    title: document.title,
+    source: { ...document.source },
+    excerpt: document.body,
+  },
+  shareBasis: {
+    scope: "company" as const,
+    reason: "company_share_default" as const,
+  },
+});
+
+/** Hands the composer other documents, as another way of searching would. */
+function withDocuments(
+  composer: AnswerDraftComposer,
+  { more, instead }: Side,
+  documents: KnowledgeDocumentRecord[],
+): AnswerDraftComposer {
+  return {
+    mode: composer.mode,
+    compose: async (input) => {
+      let { hits } = input;
+      if (instead) {
+        const { title, body, labels } = input.inquiry;
+        const labelKeys = labels.map(({ labelKey }) => labelKey);
+        const live = new Map(hits.map((hit) => [hit.document.documentId, hit]));
+        hits = [
+          ...(await instead({ title, body, labelKeys }, documents)).map(
+            (document) => live.get(document.documentId) ?? hitOf(document),
+          ),
+          // Pages without a label reach the AI whatever the search finds.
+          ...hits.filter(({ document }) => document.labelKeys.length === 0),
+        ];
+      }
+      if (more) {
+        const found = new Set(hits.map(({ document }) => document.documentId));
+        hits = [...hits, ...(await more(input.inquiry, documents, found)).map(hitOf)];
+      }
+      return composer.compose({ ...input, hits });
+    },
+  };
+}
+
 export async function runComparison(input: {
   products: Product[];
   officialPages: OfficialPage[];
@@ -124,17 +190,27 @@ export async function runComparison(input: {
   for (const { product, store } of stores) {
     for (const name of ["A", "B"] as const) {
       const side = input.sides[name];
+      const composer = createPipelineAwareDraftComposerFromEnv(
+        {
+          ...input.env,
+          ANSWER_DRAFT_COMPOSER: "azure_openai",
+          AZURE_OPENAI_DEPLOYMENT:
+            side.deployment ?? input.env.AZURE_OPENAI_DEPLOYMENT,
+        },
+        { taxonomy: store.taxonomy },
+      );
       composers.set(
         `${name}:${product.productId}`,
-        createPipelineAwareDraftComposerFromEnv(
-          {
-            ...input.env,
-            ANSWER_DRAFT_COMPOSER: "azure_openai",
-            AZURE_OPENAI_DEPLOYMENT:
-              side.deployment ?? input.env.AZURE_OPENAI_DEPLOYMENT,
-          },
-          { taxonomy: store.taxonomy },
-        ),
+        side.more || side.instead
+          ? withDocuments(
+              composer,
+              side,
+              [...store.documents.documents.values()].filter(
+                ({ homeId, labelKeys }) =>
+                  homeId === product.productId && labelKeys.length > 0,
+              ),
+            )
+          : composer,
       );
     }
   }
