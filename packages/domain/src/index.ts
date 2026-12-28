@@ -291,6 +291,23 @@ export {
   failureReason,
   type AzureOpenAIConfig,
 } from "./ai/azure-openai-json.js";
+export { cosine, createEmbed, type Embed } from "./ai/azure-openai-embeddings.js";
+export { InMemoryLabelSuggestionRepository } from "./suggest/in-memory-label-suggestion-repository.js";
+export {
+  recordLabelSuggestions,
+  type RecordLabelSuggestionsResult,
+} from "./suggest/record-label-suggestions.js";
+export {
+  summarizeLabelSuggestions,
+  type LabelSuggestionSummary,
+} from "./suggest/summarize-label-suggestions.js";
+export type {
+  DocumentVector,
+  LabelCandidate,
+  LabelSuggestionRecord,
+  LabelSuggestionRepository,
+  PendingInquiry,
+} from "./suggest/types.js";
 export { answerDraftRules } from "./draft/answer-draft-prompt.js";
 export {
   ANSWER_LESSONS,

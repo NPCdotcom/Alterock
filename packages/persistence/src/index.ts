@@ -1,4 +1,5 @@
 export { closeSharedPools } from "./shared-pool.js";
+export { createLabelSuggestionRepository } from "./create-label-suggestion-repository.js";
 export { createIntakeRepository } from "./create-intake-repository.js";
 export type { IntakeRepositoryMode, IntakeStore } from "./create-intake-repository.js";
 export { createCatalogRepository } from "./create-catalog-repository.js";

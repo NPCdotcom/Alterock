@@ -47,6 +47,13 @@ export function evidenceTextForHit(hit: LabelSearchHit): string {
       );
 }
 
+/** As much of a labelled document as the AI may be sent. */
+export function labelledEvidenceText(document: KnowledgeDocumentRecord): string {
+  return document.sensitivity === "confidential"
+    ? excerpt(document.body)
+    : excerpt(document.body, EVIDENCE_MAX_CHARS);
+}
+
 /** Best first. The language is fixed: servers of another one ordered differently. */
 function compareHits(a: LabelSearchHit, b: LabelSearchHit): number {
   return (

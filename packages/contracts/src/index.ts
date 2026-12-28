@@ -334,6 +334,20 @@ export type OperationSummaryResponse = z.infer<
   typeof OperationSummaryResponseSchema
 >;
 
+/** Counts only. strict: anything else is an error, not a leak. */
+export const LabelSuggestionSummarySchema = z
+  .object({
+    confirmed: z.number().int(),
+    added: z.number().int(),
+    addedSuggested: z.number().int(),
+    lackingReplies: z.number().int(),
+    needless: z.number().int(),
+    verdict: z.enum(["waiting", "passed", "failed"]),
+  })
+  .strict();
+
+export type LabelSuggestionSummary = z.infer<typeof LabelSuggestionSummarySchema>;
+
 /** The part of a result file of packages/evaluation that counts. */
 export const LessonTestRequestSchema = z.object({
   runs: z.number().int(),

@@ -1,60 +1,20 @@
-import type { AzureOpenAIConfig } from "@alterock/domain";
+import {
+  cosine,
+  createEmbed as createEmbedOnce,
+  type AzureOpenAIConfig,
+  type Embed,
+} from "@alterock/domain";
 import type { MoreDocuments } from "./run.js";
 import { MAX_ADDED, type Ranker, type SearchDocument } from "./search.js";
 
-/** Turns texts into vectors, in the same order. */
-export type Embed = (texts: string[]) => Promise<number[][]>;
+export { cosine, type Embed };
+
+/** One busy moment must not end a trial of many minutes. */
+export const createEmbed = (config: AzureOpenAIConfig) =>
+  createEmbedOnce(config, { tries: 3 });
 
 /** How close a document must be, chosen from the tuning questions on 2026-12-28. */
 export const VECTOR_CUTOFF = 0.35;
-
-const BATCH = 50;
-const TIMEOUT_MS = 30_000;
-const TRIES = 3;
-
-const isBusy = (status: number) => status === 429 || status >= 500;
-
-export function createEmbed(config: AzureOpenAIConfig): Embed {
-  const url = `${config.endpoint.replace(/\/$/, "")}/openai/deployments/${encodeURIComponent(config.deployment)}/embeddings?api-version=${encodeURIComponent(config.apiVersion ?? "2024-10-21")}`;
-  return async (texts) => {
-    const vectors: number[][] = [];
-    for (let start = 0; start < texts.length; start += BATCH) {
-      const input = texts.slice(start, start + BATCH);
-      const send = () =>
-        fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "api-key": config.apiKey },
-          body: JSON.stringify({ input }),
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        });
-      let response = await send();
-      // One busy moment must not end a trial of many minutes.
-      for (let tried = 1; tried < TRIES && isBusy(response.status); tried += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 5_000 * tried));
-        response = await send();
-      }
-      if (!response.ok) throw new Error(`embeddings http ${response.status}`);
-      const { data } = (await response.json()) as {
-        data: Array<{ index: number; embedding: number[] }>;
-      };
-      if (data.length !== input.length) throw new Error("embeddings are incomplete");
-      for (const { index, embedding } of data) vectors[start + index] = embedding;
-    }
-    return vectors;
-  };
-}
-
-export function cosine(a: number[], b: number[]): number {
-  let dot = 0;
-  let lengthA = 0;
-  let lengthB = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    dot += a[i]! * b[i]!;
-    lengthA += a[i]! ** 2;
-    lengthB += b[i]! ** 2;
-  }
-  return dot / (Math.sqrt(lengthA * lengthB) || 1);
-}
 
 const textOf = ({ title, body }: Omit<SearchDocument, "id">) =>
   `${title}\n${body}`;
