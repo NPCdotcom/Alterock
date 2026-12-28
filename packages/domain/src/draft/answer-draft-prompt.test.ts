@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildDraftEvidence, checkedSegmentKind } from "./answer-draft-prompt.js";
+import {
+  buildDraftEvidence,
+  checkedSegmentKind,
+  withoutUnknownUrls,
+} from "./answer-draft-prompt.js";
 import { draftHit } from "./draft-hit.fixture.js";
 
 test("evidence shows every hit, and refs resolve only to those", () => {
@@ -24,4 +28,16 @@ test("a fact without a citation becomes an inference", () => {
   assert.equal(checkedSegmentKind("fact", []), "inference");
   assert.equal(checkedSegmentKind("fact", ["doc-a"]), "fact");
   assert.equal(checkedSegmentKind("missing", []), "missing");
+});
+
+test("addresses the model was not given are removed", () => {
+  const given = "[E1] 手順: https://docs.github.com/ja/clone を見る";
+  assert.equal(
+    withoutUnknownUrls(
+      "公式文書（https://docs.github.com/ja/clone）と本（https://git-scm.com/book）を参照。",
+      given,
+    ),
+    "公式文書（https://docs.github.com/ja/clone）と本を参照。",
+  );
+  assert.equal(withoutUnknownUrls("https://example.com/a を参照。", given), " を参照。");
 });

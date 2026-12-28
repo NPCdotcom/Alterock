@@ -10,7 +10,8 @@ export type RegisteredDocument = {
   title: string
   body: string
   labels: string[]
-  sourceType: 'manual' | 'backlog' | 'github' | 'wiki'
+  sourceType: 'manual' | 'backlog' | 'github' | 'wiki' | 'web'
+  url?: string
   updatedAt: string
 }
 
@@ -19,6 +20,32 @@ export type RegisteredDocuments = { documents: RegisteredDocument[] }
 export const fetchRegisteredDocuments = (home: LabelHome, fetchImpl?: typeof fetch) =>
   request<RegisteredDocuments>(
     `/api/knowledge/documents?${homeQuery(home)}`,
+    undefined,
+    fetchImpl,
+  )
+
+/** Reads the page now. An address already registered gets the current text. */
+export const registerReference = (
+  { tenantId, homeId }: LabelHome,
+  url: string,
+  fetchImpl?: typeof fetch,
+) =>
+  post<RegisteredDocuments>(
+    '/api/knowledge/references',
+    { tenantId, homeId, url },
+    fetchImpl,
+  )
+
+export type AnswerGap = {
+  inquiryId: string
+  issueKey: string
+  title: string
+  missing: string[]
+}
+
+export const fetchAnswerGaps = (home: LabelHome, fetchImpl?: typeof fetch) =>
+  request<{ gaps: AnswerGap[] }>(
+    `/api/knowledge/gaps?${homeQuery(home)}`,
     undefined,
     fetchImpl,
   )

@@ -15,6 +15,7 @@ import type {
 import { indexKnowledgeDocument } from "../retrieval/index-knowledge-document.js";
 import { InMemoryKnowledgeDocumentRepository } from "../retrieval/in-memory-document-repository.js";
 import { editAnswerDraft } from "./edit-answer-draft.js";
+import { addReviewComment } from "./add-review-comment.js";
 import { generateAnswerDraft } from "./generate-answer-draft.js";
 import { InMemoryAnswerDraftRepository } from "./in-memory-draft-repository.js";
 import {
@@ -170,6 +171,54 @@ test("AC1 generate draft with fact inference missing kinds", async () => {
   }
   assert.ok(withoutHits.draft.segments.some((s) => s.kind === "inference"));
   assert.ok(withoutHits.draft.segments.some((s) => s.kind === "missing"));
+});
+
+test("making the answer again passes the previous reply and the comments", async () => {
+  const inquiries = new InMemoryIntakeRepository();
+  const drafts = new InMemoryAnswerDraftRepository();
+  const inquiryId = await seedConfirmedInquiry(inquiries);
+  const revisions: unknown[] = [];
+  const generate = () =>
+    generateAnswerDraft({
+      inquiryId,
+      actor: "user:alice",
+      inquiryRepository: inquiries,
+      documentRepository: new InMemoryKnowledgeDocumentRepository(),
+      generationRepository: new InMemoryKnowledgeGenerationRepository(),
+      draftRepository: drafts,
+      composer: {
+        mode: "mock",
+        async compose(input) {
+          revisions.push(input.revision);
+          return {
+            segments: [
+              { segmentId: "s", kind: "missing", text: "前の回答", citationDocumentIds: [] },
+            ],
+            composerMode: "mock",
+          };
+        },
+      },
+    });
+  const first = await generate();
+  assert.ok(first.kind === "generated");
+  const comment = (body: string, commentId: string) =>
+    addReviewComment({
+      draftId: first.draft.draftId,
+      actor: "user:bob",
+      body,
+      verdict: "needs_fix",
+      commentId,
+      draftRepository: drafts,
+    });
+  await comment("", "c0");
+  await generate();
+  await comment("手順を足してください", "c1");
+  await generate();
+  assert.deepEqual(revisions, [
+    undefined,
+    undefined,
+    { previousReply: "前の回答", comments: ["手順を足してください"] },
+  ]);
 });
 
 test("AC2 not confirmed / not found", async () => {

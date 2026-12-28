@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   acceptSourceEvent,
   confirmInquiryLabels,
+  InMemoryAnswerDraftRepository,
   InMemoryAuditRepository,
   InMemoryIntakeRepository,
   InMemoryKnowledgeDocumentRepository,
@@ -10,6 +11,7 @@ import {
   MockLabelAssigner,
   processClassifyInquiry,
   processFetchCanonicalIssue,
+  searchDocumentsByLabels,
   type BacklogIssueReader,
   type CanonicalIssue,
   type IntakeRuntimeConfig,
@@ -17,7 +19,9 @@ import {
 import {
   handleDeleteRegisteredDocument,
   handleIndexKnowledgeDocument,
+  handleListAnswerGaps,
   handleListRegisteredDocuments,
+  handleRegisterReference,
   handleSearchByLabels,
   handleSearchForInquiry,
 } from "./retrieval-handler.js";
@@ -259,5 +263,77 @@ test("registered documents are listed and deleted by id", async () => {
   assert.equal(
     (await remove(note.documentId, { expectedUpdatedAt: note.updatedAt })).status,
     404,
+  );
+});
+
+test("a registered page is found for any label, and only when asked for", async () => {
+  const deps = makeDeps();
+  let text = "clone の手順";
+  const register = (url: string) =>
+    handleRegisterReference(
+      { homeId: "sikuttar", url },
+      {
+        ...deps,
+        repositoryOf: async () => "NPCdotcom/Sikuttar",
+        readReference: async (input) =>
+          input.repository === "NPCdotcom/Sikuttar" && input.url !== "https://bad.example/"
+            ? { kind: "read", type: "web", url: input.url, title: "クローン", text }
+            : { kind: "rejected", reason: "host_not_listed" },
+      },
+    );
+  assert.equal((await register("https://docs.github.com/a")).status, 200);
+  text = "新しい手順";
+  const again = await register("https://docs.github.com/a");
+  assert.ok(again.status === 200);
+  assert.deepEqual(
+    again.body.documents.map(({ body, labels, sourceType, url }) => ({ body, labels, sourceType, url })),
+    [{ body: "新しい手順", labels: [], sourceType: "web", url: "https://docs.github.com/a" }],
+  );
+  const refused = await register("https://bad.example/");
+  assert.ok(refused.status === 400 && refused.body.message === "host_not_listed");
+
+  const search = (includeReferences?: boolean) =>
+    searchDocumentsByLabels({
+      tenantId: deps.defaultTenantId,
+      homeId: "sikuttar",
+      labelKeys: ["area.auth"],
+      includeReferences,
+      repository: deps.documents,
+      generationRepository: deps.generations,
+    });
+  const [plain, withPages] = [await search(), await search(true)];
+  assert.ok(!("kind" in plain) && plain.hits.length === 0);
+  assert.ok(!("kind" in withPages));
+  assert.deepEqual(withPages.hits.map((hit) => hit.matchedLabels), [[]]);
+});
+
+test("gaps list the questions whose latest answer says something is missing", async () => {
+  const drafts = new InMemoryAnswerDraftRepository();
+  const draft = (inquiryId: string, kind: "missing" | "fact") =>
+    drafts.createDraft({
+      draftId: `d-${inquiryId}`,
+      inquiryId,
+      tenantId: "alterbooth",
+      status: "draft",
+      title: "t",
+      segments: [{ segmentId: "s", kind, text: "資料がない点", citationDocumentIds: [] }],
+      searchCriteriaLabelKeys: [],
+      createdBy: "a",
+      updatedBy: "a",
+      createdAt: "2026-12-28T00:00:00.000Z",
+      updatedAt: "2026-12-28T00:00:00.000Z",
+    });
+  await draft("i1", "missing");
+  await draft("i2", "fact");
+  await draft("i3", "missing");
+  const row = (inquiryId: string, productIds: string[]) => ({
+    inquiryId, productIds, issueKey: inquiryId.toUpperCase(), title: "質問",
+  });
+  const inquiries = {
+    listInquiries: async () => [row("i1", ["p"]), row("i2", ["p"]), row("i3", ["other"]), row("i4", ["p"])],
+  } as unknown as InMemoryIntakeRepository;
+  assert.deepEqual(
+    await handleListAnswerGaps({ homeId: "p" }, { inquiries, drafts, defaultTenantId: "alterbooth" }),
+    { gaps: [{ inquiryId: "i1", issueKey: "I1", title: "質問", missing: ["資料がない点"] }] },
   );
 });

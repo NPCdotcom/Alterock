@@ -163,7 +163,12 @@ export function splitEvidence(
     hit.citation.source.type === 'backlog'
   const found = new Set(hits.map((hit) => hit.documentId))
   return {
-    documents: sorted.filter((hit) => !isPast(hit)),
+    // Registered pages are candidates for every inquiry, so only cited ones show.
+    documents: sorted.filter(
+      (hit) =>
+        !isPast(hit) &&
+        (hit.matchedLabels.length > 0 || numbers.has(hit.documentId)),
+    ),
     past: sorted.filter(isPast),
     /** Cited when the answer was written, but no longer found by search. */
     missingNumbers: [...numbers]

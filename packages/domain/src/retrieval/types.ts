@@ -2,7 +2,7 @@ export type KnowledgeShareScope = "company";
 
 export type KnowledgeDocumentSource = {
   /** "generated": drafted by the AI, then checked and published by a person. */
-  type: "manual" | "backlog" | "github" | "wiki" | "generated";
+  type: "manual" | "backlog" | "github" | "wiki" | "generated" | "web";
   externalId?: string;
   url?: string;
   title?: string;
@@ -16,6 +16,7 @@ export type KnowledgeDocumentRecord = {
   generationId: string;
   title: string;
   body: string;
+  /** Empty for a reference page: any inquiry may use it. */
   labelKeys: string[];
   shareScope: KnowledgeShareScope;
   sensitivity: "internal" | "confidential";

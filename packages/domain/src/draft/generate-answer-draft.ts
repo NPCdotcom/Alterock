@@ -80,10 +80,12 @@ export async function generateAnswerDraft(input: {
     };
   }
 
+  const revision = existing && (await revisionOf(existing, input.draftRepository));
   const composer = input.composer ?? new MockAnswerDraftComposer();
   const composed = await composer.compose({
     inquiry,
     hits: search.hits,
+    ...(revision && { revision }),
   });
   const draft: AnswerDraftRecord = {
     draftId: existing?.draftId ?? randomUUID(),
@@ -116,4 +118,24 @@ export async function generateAnswerDraft(input: {
 
   const created = await input.draftRepository.createDraft(draft);
   return { kind: "generated", draft: created, created: true };
+}
+
+const MAX_COMMENTS = 10;
+
+/** What reviewers asked to change. Undefined when nobody wrote anything. */
+async function revisionOf(
+  draft: AnswerDraftRecord,
+  repository: AnswerDraftRepository,
+): Promise<{ previousReply: string; comments: string[] } | undefined> {
+  const comments = (await repository.listReviewComments(draft.inquiryId))
+    .map((comment) => comment.body.trim())
+    .filter(Boolean)
+    .slice(-MAX_COMMENTS);
+  const note = draft.decisionNote?.trim();
+  if (note) comments.push(note);
+  if (comments.length === 0) return undefined;
+  return {
+    previousReply: draft.segments.map((segment) => segment.text).join("\n\n"),
+    comments,
+  };
 }

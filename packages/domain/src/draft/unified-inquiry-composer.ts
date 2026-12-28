@@ -1,16 +1,18 @@
 import type { LabelAssigner } from "../classify/assign-labels.js";
-import type { InquiryLabelAssignment, InquiryRecord } from "../intake/types.js";
+import type { InquiryLabelAssignment } from "../intake/types.js";
 import { ensureTaxonomyCatalog } from "../taxonomy/ensure-taxonomy-catalog.js";
 import type { TaxonomyRepository } from "../taxonomy/types.js";
 import { taxonomyHomeKey } from "../taxonomy/types.js";
-import type { LabelSearchHit } from "../retrieval/types.js";
 import {
   ANSWER_DRAFT_RULES,
   buildDraftEvidence,
   checkedSegmentKind,
+  draftRequestLines,
+  withoutUnknownUrls,
 } from "./answer-draft-prompt.js";
 import type {
   AnswerDraftComposer,
+  ComposeAnswerDraftInput,
   ComposeAnswerDraftResult,
 } from "./answer-draft-composer.js";
 import type { AnswerDraftSegment } from "./types.js";
@@ -45,42 +47,40 @@ export class AzureOpenAIUnifiedInquiryComposer {
   constructor(private readonly config: UnifiedInquiryComposerConfig) {
     this.apiVersion = config.apiVersion ?? "2024-10-21";
     this.promptVersion =
-      config.promptVersion ?? "azure-openai-unified-inquiry@2";
+      config.promptVersion ?? "azure-openai-unified-inquiry@3";
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
 
-  async compose(input: {
-    inquiry: InquiryRecord;
-    hits: LabelSearchHit[];
-    pipeline?: "unified" | "split";
-  }): Promise<UnifiedInquiryComposeResult> {
+  async compose(
+    input: ComposeAnswerDraftInput & { pipeline?: "unified" | "split" },
+  ): Promise<UnifiedInquiryComposeResult> {
     const pipeline = input.pipeline ?? "unified";
     if (pipeline === "split") {
-      return this.#split(input.inquiry, input.hits);
+      return this.#split(input);
     }
     try {
-      return await this.#unified(input.inquiry, input.hits);
+      return await this.#unified(input);
     } catch {
-      return this.#split(input.inquiry, input.hits);
+      return this.#split(input);
     }
   }
 
   async #split(
-    inquiry: InquiryRecord,
-    hits: LabelSearchHit[],
+    input: ComposeAnswerDraftInput,
   ): Promise<UnifiedInquiryComposeResult> {
+    const { inquiry } = input;
     const labels = await this.config.assigner.assignLabels({ inquiry });
     const draft = await this.config.composer.compose({
+      ...input,
       inquiry: { ...inquiry, labels },
-      hits,
     });
     return { labels, draft, pipeline: "split" };
   }
 
   async #unified(
-    inquiry: InquiryRecord,
-    hits: LabelSearchHit[],
+    input: ComposeAnswerDraftInput,
   ): Promise<UnifiedInquiryComposeResult> {
+    const { inquiry, hits } = input;
     const home = taxonomyHomeKey({
       tenantId: inquiry.tenantId,
       productIds: inquiry.productIds,
@@ -105,11 +105,8 @@ export class AzureOpenAIUnifiedInquiryComposer {
       ANSWER_DRAFT_RULES,
     ].join("\n");
     const user = [
-      `Product: ${inquiry.productIds.join(", ") || "(unknown)"}`,
-      `Title: ${inquiry.title}`,
-      `Body: ${inquiry.body}`,
       `Allowed labels: ${JSON.stringify(active.map((label) => label.key))}`,
-      `Evidence:\n${evidence.text}`,
+      ...draftRequestLines(input, evidence),
     ].join("\n\n");
 
     const response = await this.fetchImpl(url, {
@@ -168,7 +165,7 @@ export class AzureOpenAIUnifiedInquiryComposer {
       segments.push({
         segmentId: globalThis.crypto?.randomUUID?.() ?? `seg-${Date.now()}`,
         kind: checkedSegmentKind(row.kind, citationDocumentIds),
-        text: row.text.trim(),
+        text: withoutUnknownUrls(row.text, user).trim(),
         citationDocumentIds,
       });
     }

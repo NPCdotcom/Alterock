@@ -119,15 +119,20 @@ test('evidence is numbered in citation order and split by origin', () => {
     { segmentId: '2', kind: 'fact', text: 'y', citationDocumentIds: ['d', 'gone'] },
   ])
   assert.deepEqual([...numbers], [['p', 1], ['d', 2], ['gone', 3]])
-  const hit = (documentId: string, type: string) => ({
+  const hit = (documentId: string, type: string, matchedLabels = ['a']) => ({
     documentId,
     title: documentId,
-    matchedLabels: [],
+    matchedLabels,
     score: 1,
     citation: { documentId, title: documentId, excerpt: '', source: { type } },
   })
   const split = splitEvidence(
-    [hit('extra', 'wiki'), hit('d', 'wiki'), hit('p', 'backlog')],
+    [
+      hit('extra', 'wiki'),
+      hit('d', 'web', []),
+      hit('p', 'backlog'),
+      hit('unused page', 'web', []),
+    ],
     numbers,
   )
   assert.deepEqual(split.documents.map((h) => h.documentId), ['d', 'extra'])

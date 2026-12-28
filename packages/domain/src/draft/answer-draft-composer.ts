@@ -4,16 +4,24 @@ import {
   ANSWER_DRAFT_RULES,
   buildDraftEvidence,
   checkedSegmentKind,
+  draftRequestLines,
+  withoutUnknownUrls,
   type DraftEvidence,
 } from "./answer-draft-prompt.js";
 import { composeDraftSegments } from "./compose-draft-segments.js";
 import type { AnswerDraftSegment } from "./types.js";
+import type { InquirySubject } from "./understand-inquiry.js";
 
 export type AnswerDraftComposerMode = "mock" | "azure_openai";
 
 export type ComposeAnswerDraftInput = {
   inquiry: InquiryRecord;
   hits: LabelSearchHit[];
+  /** Set when the inquiry was read before writing. */
+  need?: string;
+  subject?: InquirySubject;
+  /** Set when reviewers commented on the reply that is being replaced. */
+  revision?: { previousReply: string; comments: string[] };
 };
 
 export type ComposeAnswerDraftResult = {
@@ -69,7 +77,7 @@ export class AzureOpenAIDraftComposer implements AnswerDraftComposer {
   constructor(private readonly config: AzureOpenAIDraftComposerConfig) {
     this.fallback = config.fallback ?? new MockAnswerDraftComposer();
     this.promptVersion =
-      config.promptVersion ?? "azure-openai-answer-draft@2";
+      config.promptVersion ?? "azure-openai-answer-draft@3";
     this.apiVersion = config.apiVersion ?? "2024-10-21";
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
@@ -112,11 +120,8 @@ export class AzureOpenAIDraftComposer implements AnswerDraftComposer {
     ].join("\n");
 
     const user = [
-      `Product: ${input.inquiry.productIds.join(", ") || "(unknown)"}`,
-      `Inquiry title: ${input.inquiry.title}`,
-      `Inquiry body: ${input.inquiry.body}`,
       `Labels: ${input.inquiry.labels.map((l) => l.labelKey).join(", ") || "(none)"}`,
-      `Evidence:\n${evidence.text}`,
+      ...draftRequestLines(input, evidence),
     ].join("\n\n");
 
     const response = await this.fetchImpl(url, {
@@ -145,13 +150,14 @@ export class AzureOpenAIDraftComposer implements AnswerDraftComposer {
     if (!content) {
       throw new Error("azure openai empty content");
     }
-    return parseComposerSegments(content, evidence);
+    return parseComposerSegments(content, evidence, user);
   }
 }
 
 function parseComposerSegments(
   content: string,
   evidence: DraftEvidence,
+  given: string,
 ): AnswerDraftSegment[] {
   const jsonText = extractJsonArray(content);
   const parsed = JSON.parse(jsonText) as unknown;
@@ -175,7 +181,7 @@ function parseComposerSegments(
     segments.push({
       segmentId: cryptoRandomId(),
       kind: checkedSegmentKind(kind, citationDocumentIds),
-      text: text.trim(),
+      text: withoutUnknownUrls(text, given).trim(),
       citationDocumentIds,
     });
   }

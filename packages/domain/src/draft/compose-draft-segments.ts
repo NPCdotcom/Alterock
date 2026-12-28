@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { InquiryRecord } from "../intake/types.js";
+import { isReferenceHit } from "../retrieval/search-documents-by-labels.js";
 import type { LabelSearchHit } from "../retrieval/types.js";
 import type { AnswerDraftSegment } from "./types.js";
 
@@ -9,8 +10,10 @@ export function composeDraftSegments(input: {
   hits: LabelSearchHit[];
 }): AnswerDraftSegment[] {
   const segments: AnswerDraftSegment[] = [];
+  // Nothing here can tell whether a page helps, so none is used.
+  const hits = input.hits.filter((hit) => !isReferenceHit(hit));
 
-  for (const hit of input.hits) {
+  for (const hit of hits) {
     segments.push({
       segmentId: randomUUID(),
       kind: "fact",
@@ -25,10 +28,10 @@ export function composeDraftSegments(input: {
     text: `推定: 問い合わせ「${input.inquiry.title}」はラベル ${input.inquiry.labels
       .map((label) => label.labelKey)
       .join(", ")} に関連し、上記根拠の手順で対応できる可能性が高い。`,
-    citationDocumentIds: input.hits.map((hit) => hit.document.documentId),
+    citationDocumentIds: hits.map((hit) => hit.document.documentId),
   });
 
-  if (input.hits.length === 0) {
+  if (hits.length === 0) {
     segments.push({
       segmentId: randomUUID(),
       kind: "missing",
@@ -37,7 +40,7 @@ export function composeDraftSegments(input: {
     });
   } else if (
     !input.inquiry.labels.some((label) =>
-      input.hits.some((hit) => hit.matchedLabels.includes(label.labelKey)),
+      hits.some((hit) => hit.matchedLabels.includes(label.labelKey)),
     )
   ) {
     segments.push({

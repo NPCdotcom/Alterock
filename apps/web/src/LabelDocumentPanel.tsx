@@ -18,6 +18,7 @@ import {
 } from './labelDocumentClient.ts'
 import type { ClientResult, LabelHome } from './labelMaintenanceClient.ts'
 import { useLocale } from './LocaleContext.tsx'
+import { AnswerGaps } from './AnswerGaps.tsx'
 import { RegisteredDocuments } from './RegisteredDocuments.tsx'
 
 const POLL_MS = 3000
@@ -37,6 +38,7 @@ export function LabelDocumentPanel() {
         {(home, roles) => (
           <>
             <HomeDocuments home={home} {...roles} />
+            <AnswerGaps home={home} />
             <RegisteredDocuments home={home} canApprove={roles.canApprove} />
           </>
         )}

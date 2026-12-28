@@ -108,6 +108,8 @@ async function findActivationGaps(input: {
     unlabeledTitles = targetDocs!
       .filter(
         (document) =>
+          // A registered page has no labels and is found without them.
+          document.labelKeys.length > 0 &&
           !document.labelKeys.some((key) =>
             resolveActiveTaxonomyKey(key, labelsByKey),
           ),
