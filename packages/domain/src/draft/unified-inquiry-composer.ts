@@ -47,7 +47,7 @@ export class AzureOpenAIUnifiedInquiryComposer {
   constructor(private readonly config: UnifiedInquiryComposerConfig) {
     this.apiVersion = config.apiVersion ?? "2024-10-21";
     this.promptVersion =
-      config.promptVersion ?? "azure-openai-unified-inquiry@3";
+      config.promptVersion ?? "azure-openai-unified-inquiry@4";
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
 

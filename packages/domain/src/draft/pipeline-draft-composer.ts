@@ -64,7 +64,7 @@ function createComposer(
     deployment,
     apiVersion: env.AZURE_OPENAI_API_VERSION,
     promptVersion:
-      env.AZURE_OPENAI_PROMPT_VERSION ?? "azure-openai-unified-inquiry@3",
+      env.AZURE_OPENAI_PROMPT_VERSION ?? "azure-openai-unified-inquiry@4",
     assigner,
     composer: base,
   });

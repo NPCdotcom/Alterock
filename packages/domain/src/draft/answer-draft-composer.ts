@@ -77,7 +77,7 @@ export class AzureOpenAIDraftComposer implements AnswerDraftComposer {
   constructor(private readonly config: AzureOpenAIDraftComposerConfig) {
     this.fallback = config.fallback ?? new MockAnswerDraftComposer();
     this.promptVersion =
-      config.promptVersion ?? "azure-openai-answer-draft@3";
+      config.promptVersion ?? "azure-openai-answer-draft@4";
     this.apiVersion = config.apiVersion ?? "2024-10-21";
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
