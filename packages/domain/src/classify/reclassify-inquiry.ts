@@ -5,13 +5,6 @@ import type { InquiryRecord, IntakeWorkerRepository } from "../intake/types.js";
 import type { LabelAssigner, LabelSource } from "./assign-labels.js";
 import { recordProposedLabels } from "./record-proposed-labels.js";
 
-export type ReclassifyInquiryQueueMessage = {
-  schemaVersion: "ReclassifyInquiryQueue.v1";
-  inquiryId: string;
-  correlationId?: string;
-  actor?: string;
-};
-
 export type ReclassifyInquiryResult =
   | {
       kind: "reclassified";
@@ -24,33 +17,6 @@ export type ReclassifyInquiryResult =
   /** Someone changed the inquiry while labels were being assigned. */
   | { kind: "conflict"; inquiryId: string }
   | { kind: "rejected"; reason: string };
-
-export function resolveReclassifyMessage(
-  raw: unknown,
-): ReclassifyInquiryQueueMessage | { error: string } {
-  if (!raw || typeof raw !== "object") {
-    return { error: "message must be an object" };
-  }
-  const message = raw as Partial<ReclassifyInquiryQueueMessage>;
-  if (message.schemaVersion !== "ReclassifyInquiryQueue.v1") {
-    return { error: "unsupported schemaVersion" };
-  }
-  if (!message.inquiryId || typeof message.inquiryId !== "string") {
-    return { error: "inquiryId is required" };
-  }
-  return {
-    schemaVersion: "ReclassifyInquiryQueue.v1",
-    inquiryId: message.inquiryId.trim(),
-    correlationId:
-      typeof message.correlationId === "string" && message.correlationId.trim()
-        ? message.correlationId.trim()
-        : undefined,
-    actor:
-      typeof message.actor === "string" && message.actor.trim()
-        ? message.actor.trim()
-        : undefined,
-  };
-}
 
 async function findBlockingDraftStatus(
   inquiryId: string,
@@ -140,27 +106,4 @@ export async function reclassifyInquiry(input: {
     inquiry: applied.inquiry,
     previousState: inquiry.state,
   };
-}
-
-export async function processReclassifyInquiry(input: {
-  message: unknown;
-  repository: IntakeWorkerRepository;
-  draftRepository: AnswerDraftRepository;
-  assigner: LabelAssigner;
-  auditRepository?: AuditRepository;
-  now?: string;
-}): Promise<ReclassifyInquiryResult> {
-  const resolved = resolveReclassifyMessage(input.message);
-  if ("error" in resolved) {
-    return { kind: "rejected", reason: resolved.error };
-  }
-  return reclassifyInquiry({
-    inquiryId: resolved.inquiryId,
-    repository: input.repository,
-    draftRepository: input.draftRepository,
-    assigner: input.assigner,
-    auditRepository: input.auditRepository,
-    correlationId: resolved.correlationId,
-    now: input.now,
-  });
 }

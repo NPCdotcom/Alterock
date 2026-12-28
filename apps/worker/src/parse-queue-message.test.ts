@@ -40,9 +40,9 @@ test("parses buffer json shape", () => {
   assert.equal(msg.jobId, "j6");
 });
 
-test("parses a reclassify object without jobId or outboxId", () => {
+test("parses an object without jobId or outboxId", () => {
   const msg = parseQueueMessage<{ inquiryId: string }>({
-    schemaVersion: "ReclassifyInquiryQueue.v1",
+    schemaVersion: "InquiryAccepted.v1",
     inquiryId: "i1",
   });
   assert.equal(msg.inquiryId, "i1");

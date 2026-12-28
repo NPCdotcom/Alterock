@@ -33,7 +33,7 @@ export function setClassifyQueueDeps(
   defaultDeps = deps;
 }
 
-export async function getClassifyQueueDeps(): Promise<ClassifyQueueHandlerDeps> {
+async function getClassifyQueueDeps(): Promise<ClassifyQueueHandlerDeps> {
   if (defaultDeps) {
     return defaultDeps;
   }

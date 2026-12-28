@@ -17,10 +17,7 @@ import { CatalogLabelAssigner } from "../taxonomy/catalog-label-assigner.js";
 import { InMemoryTaxonomyRepository } from "../taxonomy/in-memory-taxonomy-repository.js";
 import { confirmInquiryLabels } from "./confirm-inquiry-labels.js";
 import { processClassifyInquiry } from "./process-classify-inquiry.js";
-import {
-  processReclassifyInquiry,
-  reclassifyInquiry,
-} from "./reclassify-inquiry.js";
+import { reclassifyInquiry } from "./reclassify-inquiry.js";
 
 const config: IntakeRuntimeConfig = {
   tenantId: "debug",
@@ -161,31 +158,6 @@ test("AC1/AC2 reclassifyInquiry updates confirmed inquiry back to proposed with 
   assert.equal(res.inquiry.state, "classified");
   assert.equal(res.inquiry.labelConfirmationStatus, "proposed");
   assert.ok(res.inquiry.labels.some((l) => l.labelKey === "area.auth"));
-});
-
-test("AC3 processReclassifyInquiry handles ReclassifyInquiryQueue.v1 and rejects invalid schema", async () => {
-  const inquiries = new InMemoryIntakeRepository();
-  const { inquiryId, taxonomy } = await seedConfirmedInquiry(inquiries);
-
-  const bad = await processReclassifyInquiry({
-    message: { schemaVersion: "wrong", inquiryId },
-    repository: inquiries,
-    draftRepository: new InMemoryAnswerDraftRepository(),
-    assigner: new CatalogLabelAssigner(taxonomy),
-  });
-  assert.equal(bad.kind, "rejected");
-
-  const ok = await processReclassifyInquiry({
-    message: {
-      schemaVersion: "ReclassifyInquiryQueue.v1",
-      inquiryId,
-      correlationId: "corr-1",
-    },
-    repository: inquiries,
-    draftRepository: new InMemoryAnswerDraftRepository(),
-    assigner: new CatalogLabelAssigner(taxonomy),
-  });
-  assert.equal(ok.kind, "reclassified");
 });
 
 test("reclassify is blocked while a draft is in review or approved", async () => {
