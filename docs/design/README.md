@@ -15,7 +15,10 @@ H0–H5 design artifacts. See [PROJECT_LIFECYCLE.md](../PROJECT_LIFECYCLE.md).
 | H3 | durable binding + AI adapters | [`programs/durable-binding-and-ai-adapters.md`](programs/durable-binding-and-ai-adapters.md) | agreed · Wave 1/2 **landed** |
 | H3 | ラベルを基にした文書の生成 | [`programs/label-documents.md`](programs/label-documents.md) | agreed · 反映済み · Sikuttar の9ラベルで公開 |
 | H3 | 製品の資料の参照設定と専用ドキュメント | [`programs/product-source-access.md`](programs/product-source-access.md) | agreed · 段階1〜5 反映済み |
-| H3 | 運用から学ぶ仕組み | [`programs/operational-learning.md`](programs/operational-learning.md) | agreed · 段階1〜4は反映済み · 段階5は未着手 |
+| H3 | 運用から学ぶ仕組み | [`programs/operational-learning.md`](programs/operational-learning.md) | agreed · 段階1〜4は反映済み · 段階5は測定済み |
+| H3 | ベクトル検索の比較 | [`programs/vector-comparison.md`](programs/vector-comparison.md) | draft · 測定済み · 使い方は次の行の案へ |
+| H3 | ラベルとベクトルが改善し合う仕組み | [`programs/label-vector-loop.md`](programs/label-vector-loop.md) | agreed · 段階5-2 の5つの基準を満たした、本番の形（5-3）はこれから |
+| H3 | ラベルとベクトルの改善を本番に載せる設計 | [`programs/label-vector-production.md`](programs/label-vector-production.md) | draft · 段階1は作成済み、段階2〜4はこれから |
 | — | 定例 2026-12-17 審議 | [`programs/standup-2026-12-17-deliberation.md`](programs/standup-2026-12-17-deliberation.md) | **draft**（実装照合 · 図草稿 · レビュー器 B 実装済） |
 
 ## Gaps（意図的 · 後回し）

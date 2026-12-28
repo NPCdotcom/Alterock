@@ -12,6 +12,7 @@ import type {
   LabelSearchHit,
   LabelSearchResult,
 } from "./types.js";
+import { similarityScore, tokenizeForSimilarity } from "./word-similarity.js";
 
 /** What may be read of a product now, or null. */
 export type SourceOf = (home: KnowledgeHomeKey) => Promise<ProductSource | null>;
@@ -44,6 +45,35 @@ export function evidenceTextForHit(hit: LabelSearchHit): string {
         hit.document.body,
         isReferenceHit(hit) ? REFERENCE_MAX_CHARS : EVIDENCE_MAX_CHARS,
       );
+}
+
+/** Best first. The language is fixed: servers of another one ordered differently. */
+function compareHits(a: LabelSearchHit, b: LabelSearchHit): number {
+  return (
+    b.score - a.score || a.document.title.localeCompare(b.document.title, "ja")
+  );
+}
+
+/** Which hits are cut off depends on the question, not on the first letters of titles. */
+function closestFirst(hits: LabelSearchHit[], queryText: string): LabelSearchHit[] {
+  const query = tokenizeForSimilarity(queryText);
+  return hits
+    .map((hit) => ({
+      hit,
+      closeness: similarityScore(
+        query,
+        tokenizeForSimilarity(
+          `${hit.document.title}\n${hit.document.body.slice(0, EVIDENCE_MAX_CHARS)}`,
+        ),
+      ),
+    }))
+    .sort(
+      (a, b) =>
+        b.hit.score - a.hit.score ||
+        b.closeness - a.closeness ||
+        compareHits(a.hit, b.hit),
+    )
+    .map(({ hit }) => hit);
 }
 
 export function resolveDocumentShareVisibility(input: {
@@ -99,6 +129,8 @@ export async function searchDocumentsByLabels(input: {
   excludeExternalId?: string;
   /** Adds reference pages after the label hits, with no matched label. */
   includeReferences?: boolean;
+  /** Decides which hits stay when the labels hold more than the limit. */
+  queryText?: string;
   repository: KnowledgeDocumentRepository;
   generationRepository: KnowledgeGenerationRepository;
   /** When set, merged label keys match their surviving key. */
@@ -217,16 +249,15 @@ export async function searchDocumentsByLabels(input: {
     });
   }
 
-  hits.sort((a, b) => {
-    if (b.score !== a.score) {
-      return b.score - a.score;
-    }
-    return a.document.title.localeCompare(b.document.title);
-  });
+  hits.sort(compareHits);
+  const ordered =
+    input.queryText && hits.length > limit
+      ? closestFirst(hits, input.queryText)
+      : hits;
 
   return {
     criteria,
-    hits: [...hits.slice(0, limit), ...references.slice(0, MAX_REFERENCES)],
+    hits: [...ordered.slice(0, limit), ...references.slice(0, MAX_REFERENCES)],
   };
 }
 
@@ -265,6 +296,7 @@ export async function searchDocumentsForInquiry(input: {
     limit: input.limit,
     excludeExternalId: inquiry.inquiryId,
     includeReferences: true,
+    queryText: `${inquiry.title}\n${inquiry.body}`,
     repository: input.documentRepository,
     generationRepository: input.generationRepository,
     taxonomyRepository: input.taxonomyRepository,

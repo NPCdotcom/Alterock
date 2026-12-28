@@ -13,6 +13,8 @@ export type InquiryLabelsView = {
     displayName: string;
     confidence: number;
   }>;
+  /** Labels that can be added. Absent once confirmed. */
+  otherLabels?: Array<{ labelId: string; labelKey: string; displayName: string }>;
 };
 
 export type ConfirmLabelsResponse = {

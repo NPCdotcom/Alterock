@@ -238,3 +238,76 @@ test("AC5 search from confirmed inquiry labels", async () => {
   }
   assert.ok(result.hits.some((hit) => hit.document.title === "Auth playbook"));
 });
+
+test("over the limit, the question decides which documents stay; the titles do not", async () => {
+  const documents = new InMemoryKnowledgeDocumentRepository();
+  const generations = new InMemoryKnowledgeGenerationRepository();
+  const add = (title: string, body: string, labelKeys = ["area.auth"]) =>
+    indexKnowledgeDocument({
+      tenantId: "alterbooth",
+      homeId: "product-a",
+      title,
+      body,
+      labelKeys,
+      source: { type: "wiki", externalId: title },
+      repository: documents,
+      generationRepository: generations,
+    });
+  for (let n = 0; n < 24; n += 1) {
+    await add(`資料${String(n).padStart(2, "0")}`, "勤怠の締め日と振込日を説明する。");
+  }
+  await add("領収書の再発行", "紛失した領収書は経理窓口で再発行する。");
+  const search = (queryText?: string, labelKeys = ["area.auth"]) =>
+    searchDocumentsByLabels({
+      tenantId: "alterbooth",
+      homeId: "product-a",
+      labelKeys,
+      queryText,
+      repository: documents,
+      generationRepository: generations,
+    }).then((result) => {
+      assert.ok(!("kind" in result));
+      return result.hits.map(({ document }) => document.title);
+    });
+
+  const byTitle = await search();
+  assert.equal(byTitle.length, 20);
+  assert.ok(!byTitle.includes("領収書の再発行"));
+  const byQuestion = await search("領収書を紛失しました。再発行できますか");
+  assert.equal(byQuestion.length, 20);
+  assert.equal(byQuestion[0], "領収書の再発行");
+  // Without a shared word, the order is the one of the titles.
+  assert.deepEqual(await search("hello"), byTitle);
+
+  // More matching labels still come first, however close the others are.
+  await add("二つのラベル", "関係のない内容。", ["area.auth", "topic.defect"]);
+  const both = await search("領収書の再発行", ["area.auth", "topic.defect"]);
+  assert.deepEqual(both.slice(0, 2), ["二つのラベル", "領収書の再発行"]);
+});
+
+test("within the limit, the question changes nothing", async () => {
+  const documents = new InMemoryKnowledgeDocumentRepository();
+  const generations = new InMemoryKnowledgeGenerationRepository();
+  for (const title of ["あ", "い", "領収書の再発行"]) {
+    await indexKnowledgeDocument({
+      tenantId: "alterbooth",
+      homeId: "product-a",
+      title,
+      body: title,
+      labelKeys: ["area.auth"],
+      source: { type: "wiki", externalId: title },
+      repository: documents,
+      generationRepository: generations,
+    });
+  }
+  const search = (queryText?: string) =>
+    searchDocumentsByLabels({
+      tenantId: "alterbooth",
+      homeId: "product-a",
+      labelKeys: ["area.auth"],
+      queryText,
+      repository: documents,
+      generationRepository: generations,
+    });
+  assert.deepEqual(await search("領収書の再発行"), await search());
+});

@@ -565,6 +565,14 @@ input::placeholder {
   color: var(--blue);
   text-decoration: none;
 }
+.label-add {
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--field);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+}
 
 /* Evidence */
 .evidence-panel {

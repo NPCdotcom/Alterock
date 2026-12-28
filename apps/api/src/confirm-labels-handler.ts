@@ -28,8 +28,9 @@ async function toInquiryLabelsView(
 ): Promise<InquiryLabelsView> {
   // Names are only for reading: a failed lookup must not report a saved change
   // as failed, so the key is shown instead.
+  const canAdd = inquiry.labelConfirmationStatus === "proposed";
   const catalog =
-    inquiry.labels.length === 0
+    inquiry.labels.length === 0 && !canAdd
       ? null
       : await taxonomy
           .getActiveCatalog({
@@ -53,6 +54,19 @@ async function toInquiryLabelsView(
       ...label,
       displayName: names.get(label.labelKey) || label.labelKey,
     })),
+    ...(canAdd && {
+      otherLabels: (catalog?.labels ?? [])
+        .filter(
+          ({ key, status }) =>
+            status === "active" &&
+            !inquiry.labels.some(({ labelKey }) => labelKey === key),
+        )
+        .map(({ labelId, key, displayName }) => ({
+          labelId,
+          labelKey: key,
+          displayName: displayName || key,
+        })),
+    }),
   });
 }
 
@@ -195,6 +209,7 @@ export async function handleConfirmInquiryLabels(
     correlationId: parsed.data.correlationId,
     repository: deps.repository,
     auditRepository: deps.audits,
+    taxonomy: deps.taxonomy,
     now: deps.now,
   });
 
@@ -215,6 +230,16 @@ export async function handleConfirmInquiryLabels(
         error: "not_found",
         category: "not_found",
         message: `inquiry not found: ${result.inquiryId}`,
+      },
+    };
+  }
+  if (result.kind === "unknown_labels") {
+    return {
+      status: 409,
+      body: {
+        error: "labels_changed",
+        category: "conflict",
+        message: `labels are not in use for this product: ${result.labelKeys.join(", ")}`,
       },
     };
   }
